@@ -166,8 +166,8 @@ function frame() {
 
 /* ---------- 화면 ---------- */
 
-/** 설정 창의 작은 그림. 유튜브가 뽑아 둔 것. still 0 은 올린 사람이 만든 표지, 1~3 은 영상 속 프레임 */
-const stillUrl = (scene) => `https://i.ytimg.com/vi/${scene.videoId}/mq${scene.still || 'default'}.jpg`;
+/** 메뉴의 그림. 유튜브가 뽑아 둔 것. still 0 은 올린 사람이 만든 표지, 1~3 은 영상 속 프레임. 크게 보일 때는 hq */
+const stillUrl = (scene, size = 'mq') => `https://i.ytimg.com/vi/${scene.videoId}/${size}${scene.still || 'default'}.jpg`;
 
 const skip = (i) => dead.has(SCENES[i].id);
 /** 고른 장면. 못 트는 것이면 다른 것 */
@@ -395,7 +395,7 @@ function startTest() {
   tick();
 }
 
-/* ---------- 메뉴. 창 하나에 방과 설정 탭. 방 만들기는 방 탭 안에서 펼침 ---------- */
+/* ---------- 메뉴. 창 하나에 방과 설정 탭. 방 만들기는 방 탭의 같은 자리에서 바뀜 ---------- */
 
 const TABS = ['rooms', 'face'];
 
@@ -407,6 +407,7 @@ function openMenu(e) {
   fillSettings();
   fillMake();
   openMake(false);
+  showRooms();
   $('menu').showModal();
   showTab(TABS.find((id) => !$(id).hidden));
 }
@@ -424,19 +425,23 @@ function showTab(id, focus = false) {
   clearInterval(roomsTimer);
   // 방을 만드는 사이에 메뉴를 닫았으면 목록을 받지 않음
   if (id !== 'rooms' || !$('menu').open) return null;
-  if (!$('make').hidden) showFrom();
+  if (!$('make').hidden) {
+    showFrom();
+    maker.show();
+  }
   // 새 방을 만드는 동안에는 목록이 늘어 아래 칸이 밀리지 않게 쉼
   roomsTimer = setInterval(() => document.visibilityState === 'visible' && $('make').hidden && loadRooms(), ROOMS_MS);
   return loadRooms();
 }
 
-/** 방 만들기 칸을 펴고 접음 */
+/** 방 목록과 새 방 화면을 바꿈 */
 function openMake(on) {
   $('make').hidden = !on;
-  $('open-make').setAttribute('aria-expanded', String(on));
+  $('browse').hidden = on;
+  $('panes').scrollTop = 0;
   if (!on) return maker.stop();
   showFrom();
-  $('open-make').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return maker.show();
 }
 
 function onTabKey(e) {
@@ -479,7 +484,6 @@ function fillText() {
   }
   for (const el of document.querySelectorAll('[data-p]')) el.placeholder = txt(el.dataset.p);
   showSound();
-  $('room-list').replaceChildren();
   state.arrived = null;
   buildScenes();
 }
@@ -502,6 +506,7 @@ function enterRoom(next, listed = false) {
   for (const t of [...tiles.values()]) dropTile(t);
   showPeople(1);
   room.go(next.key, listed);
+  if ($('menu').open) showRooms();
   tick();
 }
 
@@ -522,48 +527,82 @@ async function askVideo(id) {
   return res;
 }
 
-/** 지금 사람이 있는 방. 새해 기본 방과 내가 있는 방은 비어도 보임 */
+/** 방마다 사람 수. 마지막으로 받은 것 */
+let roomCounts = new Map();
+
+/** 방 목록. 사람이 있는 방, 내가 있는 방, 그리고 늘 열려 있는 장면마다의 새해 방 */
 async function loadRooms() {
-  let list = [];
+  let list;
   try {
     const res = await fetch('/api/rooms', { cache: 'no-store' });
-    if (res.ok) list = await res.json();
+    if (!res.ok) return;
+    list = await res.json();
   } catch {
-    /* 못 받으면 늘 보이는 방만 */
+    return; // 못 받으면 있던 목록 그대로
   }
   for (const { key, title } of list) if (title) ownTitles.set(readRoom(key, now())?.scene.videoId, title);
-  const people = new Map(list.map(({ key, n }) => [key, n]));
+  roomCounts = new Map(list.map(({ key, n }) => [key, n]));
+  showRooms();
+}
+
+/** 답을 기다리지 않고 지금 아는 것으로 그림 */
+function showRooms() {
+  const people = new Map(roomCounts);
   const here = state.room.key;
   people.set(here, Math.max(people.get(here) || 0, state.people));
-  const keys = [...new Set([here, HOME, ...people.keys()])];
-  $('room-list').replaceChildren(...keys.map((key) => [key, readRoom(key, now())]).filter(([, r]) => r).map(([key, r]) => {
+  const always = SCENES.map((scene) => roomKey(null, scene));
+  const made = [...people.keys()].filter((key) => !always.includes(key));
+  const focused = document.activeElement?.dataset.room;
+  $('room-list').replaceChildren(...[...made, ...always].map((key) => [key, readRoom(key, now())]).filter(([, r]) => r).map(([key, r]) => {
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'room';
+    row.dataset.room = key;
     if (key === here) row.setAttribute('aria-current', 'true');
     const img = document.createElement('img');
     img.alt = '';
     img.src = stillUrl(r.scene);
     const title = document.createElement('b');
     title.textContent = nameOf(r.scene);
-    const when = document.createElement('span');
-    when.textContent = r.at === null ? '' : timeText(r.at);
-    const n = document.createElement('i');
+    const about = document.createElement('span');
+    about.textContent = [r.at === null ? '' : timeText(r.at), r.scene.work].filter(Boolean).join(', ');
+    row.append(img, title, about);
     const count = people.get(key) || 0;
-    n.append(icon('person'), String(count));
-    row.setAttribute('aria-label', [title.textContent, when.textContent || txt('newYear'), txt('here', count)].join(', '));
-    row.append(img, title, ...(when.textContent ? [when] : []), n);
+    if (count) {
+      const n = document.createElement('i');
+      n.append(icon('person'), String(count));
+      row.append(n);
+    }
+    row.setAttribute('aria-label', [title.textContent, about.textContent, txt('here', count)].filter(Boolean).join(', '));
     row.addEventListener('click', () => {
       moveTo(r);
       $('menu').close();
     });
     return row;
   }));
+  if (focused) $('room-list').querySelector(`[data-room="${focused}"]`)?.focus({ preventScroll: true });
+  showHere();
 }
 
-/** 영상 표. 한 줄이 영상 하나 */
+/** 큰 그림. 새 그림을 받는 동안 앞 영상의 그림이 남지 않게 비움 */
+function bigStill(img, scene) {
+  const src = stillUrl(scene, 'hq');
+  if (img.src === src) return;
+  img.src = '';
+  img.src = src;
+}
+
+/** 목록 옆의 지금 있는 방 */
+function showHere() {
+  const { at, scene } = state.room;
+  bigStill($('here-still'), scene);
+  $('here-title').textContent = nameOf(scene);
+  $('here-work').textContent = scene.work || '';
+  $('here-info').textContent = `${at === null ? txt('newYear') : timeText(at)}, ${txt('here', state.people)}`;
+}
+
+/** 새 방에서 고를 영상 표. 한 줄이 영상 하나 */
 function buildScenes() {
-  const picked = $('make').elements.namedItem('scene')?.value;
   $('scenes').replaceChildren(...SCENES.map((scene) => {
     const row = document.createElement('tr');
     const cell = (...inside) => {
@@ -581,16 +620,26 @@ function buildScenes() {
     radio.type = 'radio';
     radio.name = 'scene';
     radio.value = scene.id;
-    radio.checked = scene.id === picked;
     const title = document.createElement('span');
     title.textContent = nameOf(scene);
     pick.append(radio, title);
     cell(pick);
     cell(scene.work || '');
     cell(clockOf(scene.hit));
-    row.addEventListener('click', () => (radio.checked = true));
+    row.addEventListener('click', () => {
+      radio.checked = true;
+      showPicked();
+    });
     return row;
   }));
+}
+
+/** 표에서 고른 영상을 옆에 크게 */
+function showPicked() {
+  const scene = SCENES.find((x) => x.id === $('make').elements.namedItem('scene').value);
+  bigStill($('picked-still'), scene);
+  $('picked-title').textContent = nameOf(scene);
+  $('picked-work').textContent = scene.work || '';
 }
 
 /** datetime-local 칸에 넣을 글 (기기 시간대) */
@@ -605,18 +654,21 @@ function fillMake() {
   $('make-at').value = localInput(at ?? Math.ceil(now() / 3600000) * 3600000);
   $('make-at').min = localInput(now());
   box.namedItem('scene').value = scene.own ? SCENES[0].id : scene.id;
-  box.namedItem('from').value = scene.own ? 'own' : 'list';
   maker.fill(scene.own ? scene : null);
 }
 
-/** 목록과 내 영상 중 고른 쪽만 보임 */
+/** 링크를 적으면 내 영상, 비우면 표에서 고른 영상 */
+const isOwn = () => $('make-url').value.trim() !== '';
+
 function showFrom() {
-  const own = $('make').elements.namedItem('from').value === 'own';
+  const own = isOwn();
   $('scene-table').hidden = own;
+  $('picked').hidden = own;
   $('own').hidden = !own;
-  $('make-go').textContent = own ? txt('create') : txt('go');
-  if (own) maker.show();
-  else maker.stop();
+  $('make-share').hidden = !own;
+  $('make-clear').hidden = !own;
+  showPicked();
+  if (!own) maker.stop();
 }
 
 /** 칸 옆에 까닭을 띄움 */
@@ -635,18 +687,18 @@ async function makeRoom(e) {
     at = new Date($('make-at').value).getTime();
     if (!(at > now())) return wrong($('make-at'), txt('badTime'));
   }
-  const own = box.namedItem('from').value === 'own';
+  const own = isOwn();
   let scene = SCENES.find((x) => x.id === box.namedItem('scene').value);
   if (own) {
     const read = await maker.read();
-    if (!read) return;
+    // 답을 기다리는 사이에 뒤로 가거나 창을 닫았으면 만들지 않음
+    if (!read || !$('menu').open || $('make').hidden) return;
     scene = ownScene(read.id, read.hit);
     if (!scene) return wrong($('make-hit'), txt('badMoment'));
   }
   const next = readRoom(roomKey(at, scene), now());
   if (!next) return wrong($('make-at'), txt('farTime'));
   moveTo(next, own && box.namedItem('listed').value === 'yes');
-  if (!own) return $('menu').close();
   // 만든 방은 남을 부르라고 만든 것. 창을 닫지 않고 주소 복사 단추를 보임
   openMake(false);
   await showTab('rooms');
@@ -681,7 +733,9 @@ function setShow(name, on) {
 
 /** 지금 방에 있는 사람 수. 방 목록에 보임 */
 function showPeople(n) {
+  if (n === state.people) return;
   state.people = n;
+  showHere();
 }
 
 function startRoom() {
@@ -770,7 +824,15 @@ function start() {
     tick();
   });
   $('open-menu').addEventListener('click', openMenu);
-  $('open-make').addEventListener('click', () => openMake($('make').hidden));
+  $('open-make').addEventListener('click', () => {
+    openMake(true);
+    $('close-make').focus();
+  });
+  $('close-make').addEventListener('click', () => {
+    openMake(false);
+    loadRooms();
+    $('open-make').focus();
+  });
   $('close-menu').addEventListener('click', () => $('menu').close());
   for (const id of TABS) $(`tab-${id}`).addEventListener('click', () => $(id).hidden && showTab(id));
   $('tabs').addEventListener('keydown', onTabKey);
@@ -781,7 +843,13 @@ function start() {
   });
   $('face').addEventListener('change', onSetting);
   $('face').addEventListener('submit', (e) => e.preventDefault());
-  $('make').addEventListener('change', (e) => e.target.name === 'from' && showFrom());
+  $('make').addEventListener('change', (e) => e.target.name === 'scene' && showPicked());
+  $('make-url').addEventListener('input', showFrom);
+  $('make-clear').addEventListener('click', () => {
+    $('make-url').value = '';
+    showFrom();
+    $('make-url').focus();
+  });
   $('make').addEventListener('submit', makeRoom);
   $('make').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
   $('copy').addEventListener('click', copyRoom);

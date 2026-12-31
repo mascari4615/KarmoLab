@@ -34,6 +34,7 @@
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4.5h11.5l-2.5 4 2.5 4H6"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4L4.5 8.8M4.5 4.5v4.3h4.3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
@@ -80,55 +81,61 @@
   </div>
   <div class="panes" id="panes">
     <div id="rooms" class="pane" role="tabpanel" aria-labelledby="tab-rooms">
-      <div id="room-list"></div>
-      <div class="faces">
-        <button type="button" class="pill" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg><span id="copy-text" data-t="copy"></span></button>
-        <button type="button" class="pill" id="test"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span data-t="preview"></span></button>
-        <button type="button" class="pill" id="open-make" aria-expanded="false" aria-controls="make"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg><span data-t="makeRoom"></span></button>
+      <div class="split" id="browse">
+        <div class="list">
+          <button type="button" class="room" id="open-make"><span class="plus"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></span><b data-t="makeRoom"></b><span data-t="makeHint"></span></button>
+          <div id="room-list"></div>
+        </div>
+        <div class="side">
+          <img id="here-still" alt="">
+          <div><h2 id="here-title"></h2><p id="here-work"></p><p id="here-info"></p></div>
+          <button type="button" class="pill" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg><span id="copy-text" data-t="copy"></span></button>
+          <button type="button" class="pill" id="test"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span data-t="preview"></span></button>
+        </div>
       </div>
-    <form id="make" data-l="makeRoom" novalidate hidden>
-      <fieldset>
-        <legend data-t="when"></legend>
-        <div class="faces when">
-          <label><input type="radio" name="when" value="ny"><span data-t="newYear"></span></label>
-          <label><input type="radio" name="when" value="own"><span data-t="pickTime"></span></label>
-          <input type="datetime-local" id="make-at" data-l="momentAt">
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend data-t="video"></legend>
-        <div class="faces">
-          <label><input type="radio" name="from" value="list"><span data-t="fromList"></span></label>
-          <label><input type="radio" name="from" value="own"><span data-t="ownVideo"></span></label>
-        </div>
-      </fieldset>
-      <table id="scene-table">
-        <thead class="sr"><tr><th></th><th data-t="title"></th><th data-t="work"></th><th data-t="moment"></th></tr></thead>
-        <tbody id="scenes"></tbody>
-      </table>
-      <div id="own" hidden>
-        <input type="text" id="make-url" inputmode="url" data-l="link" data-p="link" autocomplete="off">
-        <div id="make-video" hidden>
-          <div class="player" id="make-player"></div>
-        </div>
-        <p data-t="markHelp"></p>
-        <div class="line">
-          <button type="button" class="pill" id="make-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flag"/></svg><span data-t="mark"></span></button>
-          <button type="button" class="pill" id="make-earlier" data-l="earlier">-0.1</button>
-          <input type="text" id="make-hit" placeholder="1:23.4" data-l="moment" autocomplete="off">
-          <button type="button" class="pill" id="make-later" data-l="later">+0.1</button>
-          <button type="button" class="pill" id="make-check"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-replay"/></svg><span id="make-check-text" data-t="check"></span></button>
-        </div>
-        <fieldset>
-          <legend data-t="shareWith"></legend>
-          <div class="faces">
-            <label><input type="radio" name="listed" value="yes" checked><span data-t="listed"></span></label>
-            <label><input type="radio" name="listed" value="no"><span data-t="unlisted"></span></label>
+      <form class="split" id="make" aria-labelledby="make-title" novalidate hidden>
+        <div class="list">
+          <div class="bar"><button type="button" class="close" id="close-make" data-l="back"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 id="make-title" data-t="makeRoom"></h2>
+            <div class="url"><input type="text" id="make-url" inputmode="url" data-l="link" data-p="linkOrPick" autocomplete="off"><button type="button" class="close" id="make-clear" data-l="clear" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></div>
           </div>
-        </fieldset>
-      </div>
-      <button type="submit" class="pill go" id="make-go"></button>
-    </form>
+          <table id="scene-table">
+            <thead class="sr"><tr><th></th><th data-t="title"></th><th data-t="work"></th><th data-t="moment"></th></tr></thead>
+            <tbody id="scenes"></tbody>
+          </table>
+          <div id="own" hidden>
+            <div id="make-video" hidden>
+              <div class="player" id="make-player"></div>
+            </div>
+            <p data-t="markHelp"></p>
+            <div class="line">
+              <button type="button" class="pill" id="make-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flag"/></svg><span data-t="mark"></span></button>
+              <button type="button" class="pill" id="make-earlier" data-l="earlier">-0.1</button>
+              <input type="text" id="make-hit" placeholder="1:23.4" data-l="moment" autocomplete="off">
+              <button type="button" class="pill" id="make-later" data-l="later">+0.1</button>
+              <button type="button" class="pill" id="make-check"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-replay"/></svg><span id="make-check-text" data-t="check"></span></button>
+            </div>
+          </div>
+        </div>
+        <div class="side">
+          <div id="picked"><img id="picked-still" alt=""><h2 id="picked-title"></h2><p id="picked-work"></p></div>
+          <fieldset id="make-when">
+            <legend data-t="when"></legend>
+            <div class="faces when">
+              <label><input type="radio" name="when" value="ny"><span data-t="newYear"></span></label>
+              <label><input type="radio" name="when" value="own"><span data-t="pickTime"></span></label>
+              <input type="datetime-local" id="make-at" data-l="momentAt">
+            </div>
+          </fieldset>
+          <fieldset id="make-share" hidden>
+            <legend data-t="shareWith"></legend>
+            <div class="faces">
+              <label><input type="radio" name="listed" value="yes" checked><span data-t="listed"></span></label>
+              <label><input type="radio" name="listed" value="no"><span data-t="unlisted"></span></label>
+            </div>
+          </fieldset>
+          <button type="submit" class="pill go" id="make-go" data-t="create"></button>
+        </div>
+      </form>
     </div>
     <form id="face" class="pane" role="tabpanel" aria-labelledby="tab-face" hidden>
       <fieldset>

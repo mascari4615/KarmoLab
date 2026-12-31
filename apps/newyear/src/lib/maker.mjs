@@ -152,7 +152,7 @@ export function createMaker({ $, askVideo, wrong, txt }) {
     /** 주소가 적혀 있으면 영상을 띄움 */
     show,
     /** 소리가 나는 중. 무대 소리와 겹치지 않게 */
-    playing: () => ready && player.getPlayerState() === 1,
+    playing: () => ready && player?.getPlayerState?.() === 1,
     /** 창을 열 때. 지금 방이 내 영상이면 그 값으로 */
     fill(scene) {
       $('make-url').value = scene ? `https://youtu.be/${scene.videoId}` : '';
