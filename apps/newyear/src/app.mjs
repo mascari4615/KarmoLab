@@ -13,7 +13,7 @@ import { targetFor, faceText, showSlot, slotMoment, sceneIndex, standIn, leadSec
 import { joinRoom, createCursors, createFlow, STAGE_W, STAGE_H } from './lib/together.mjs';
 import { ScenePlayer, loadYouTubeApi } from './lib/player.mjs';
 import { measureClock } from './lib/clock.mjs';
-import { HOME, ROOM_KEEP_MS, readRoom, roomKey, ownScene } from './lib/room.mjs';
+import { HOME, ROOM_KEEP_MS, readRoom, openRoom, roomKey, ownScene } from './lib/room.mjs';
 import { createMaker, clockOf } from './lib/maker.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -44,7 +44,7 @@ const TEST_FAIL_MS = 6000; // 테스트할 영상을 못 틀었다고 알리는 
 /** 주소에 적힌 방. 없으면 지난번에 고른 새해 방, 그것도 없으면 기본 방 */
 function firstRoom() {
   const asked = new URLSearchParams(location.search).get('r');
-  return readRoom(asked, Date.now()) || readRoom(`ny.${store.read('newyear.scene', '')}`, Date.now()) || readRoom(HOME, Date.now());
+  return openRoom(asked, Date.now()) || readRoom(`ny.${store.read('newyear.scene', '')}`, Date.now()) || readRoom(HOME, Date.now());
 }
 
 const state = {
@@ -271,6 +271,7 @@ function syncTiles() {
 }
 
 function tick() {
+  leaveClosed();
   // 화면 갱신이 멈춘 브라우저에서도 숫자와 자정 전환은 이 박자로 넘어감
   renderCount();
   showClocks();
@@ -510,6 +511,13 @@ function enterRoom(next, listed = false) {
   tick();
 }
 
+/** 시간을 정한 방이 닫히면 같은 영상의 새해 방으로. 같이 있던 사람은 모두 같은 방으로 감 */
+function leaveClosed() {
+  if (state.room.at === null || now() < state.room.at + ROOM_KEEP_MS) return;
+  enterRoom(readRoom(roomKey(null, state.room.scene), now()));
+  showRoomUrl(true);
+}
+
 function moveTo(next, listed) {
   if (next.key === state.room.key) {
     // 이미 있는 방을 목록에 올림
@@ -598,7 +606,7 @@ function showHere() {
   bigStill($('here-still'), scene);
   $('here-title').textContent = nameOf(scene);
   $('here-work').textContent = scene.work || '';
-  $('here-info').textContent = `${at === null ? txt('newYear') : timeText(at)}, ${txt('here', state.people)}`;
+  $('here-info').textContent = `${txt('localTime', at === null ? txt('newYear') : timeText(at))}, ${txt('here', state.people)}`;
 }
 
 /** 새 방에서 고를 영상 표. 한 줄이 영상 하나 */
@@ -649,7 +657,9 @@ let roomsTimer = 0;
 /** 방 만들기 칸을 지금 방의 값으로 */
 function fillMake() {
   const box = $('make').elements;
-  const { at, scene } = state.room;
+  const { scene } = state.room;
+  // 이미 지난 시간은 다시 못 쓰므로 비움
+  const at = state.room.at > now() ? state.room.at : null;
   box.namedItem('when').value = at === null ? 'ny' : 'own';
   $('make-at').value = localInput(at ?? Math.ceil(now() / 3600000) * 3600000);
   $('make-at').min = localInput(now());
@@ -858,7 +868,7 @@ function start() {
   let pressed = null;
   $('menu').addEventListener('pointerdown', (e) => (pressed = e.target));
   $('menu').addEventListener('click', (e) => e.target === $('menu') && pressed === $('menu') && $('menu').close());
-  window.addEventListener('popstate', () => enterRoom(readRoom(new URLSearchParams(location.search).get('r') || HOME, now()) || readRoom(HOME, now())));
+  window.addEventListener('popstate', () => enterRoom(openRoom(new URLSearchParams(location.search).get('r') || HOME, now()) || readRoom(HOME, now())));
   $('chat').addEventListener('submit', sendChat);
   // 마우스로 누른 단추에 초점이 남으면 다음 Enter 가 채팅이 아니라 그 단추를 다시 누름
   $('tools').addEventListener('click', (e) => e.detail > 0 && $('tools').contains(document.activeElement) && document.activeElement.blur());

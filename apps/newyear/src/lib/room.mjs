@@ -33,6 +33,9 @@ export function readRoom(key, nowMs) {
   return { key: roomKey(at, scene), at, scene };
 }
 
+/** 이름을 방으로. 시간이 지나 닫힌 방이면 같은 영상의 새해 방 */
+export const openRoom = (key, nowMs) => readRoom(key, nowMs) || readRoom((key || '').replace(/^\d+/, 'ny'), nowMs);
+
 /** 유튜브 주소나 id 에서 id. 아니면 null */
 export function videoIdOf(text) {
   const raw = text.trim();

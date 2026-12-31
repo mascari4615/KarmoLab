@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOME, readRoom, roomKey, ownScene, videoIdOf, secondsOf } from '../src/lib/room.mjs';
+import { HOME, readRoom, roomKey, ownScene, videoIdOf, secondsOf, openRoom } from '../src/lib/room.mjs';
 import { SCENES } from '../src/scenes.mjs';
 import { Lobby } from '../worker/lobby.mjs';
 
@@ -67,4 +67,14 @@ test('한 번 못 센 방은 안 잊음', async () => {
   down = false;
   clock += 10000;
   assert.deepEqual(await lobby.list(), [{ key: HOME, n: 3 }]);
+});
+
+test('닫힌 방은 같은 영상의 새해 방으로 열린다', () => {
+  const now = 30000000 * 60000;
+  const old = 30000000 - 61;
+  assert.equal(readRoom(`${old}.kick-back`, now), null);
+  assert.equal(openRoom(`${old}.kick-back`, now).key, 'ny.kick-back');
+  assert.equal(openRoom(`${old}.yt~AW5_k_Cf4wM~670`, now).key, 'ny.yt~AW5_k_Cf4wM~670');
+  assert.equal(openRoom('30000000.kick-back', now).key, '30000000.kick-back');
+  for (const bad of [null, '', 'ny.nothing', `${old}.nothing`]) assert.equal(openRoom(bad, now), null);
 });
