@@ -145,6 +145,13 @@ dialog label { position: relative; cursor: pointer; }
 .faces label:hover > span, .pill:hover { background: #3a3a3a; }
 .faces input:checked + span { background: #fff; color: #000; }
 dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px; }
+/* 아이디어의 출처. 새 방을 만드는 동안에는 칸에 자리를 내줌 */
+.source { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 24px; border-top: 1px solid #2a2a2a; color: #fff; font-size: 15px; line-height: 1.35; text-decoration: none; }
+.source:hover { background: #222; }
+.source:focus-visible { outline-offset: -4px; }
+.source img { flex: none; width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #2a2a2a; }
+.source i { font-style: normal; color: #a8a8a8; }
+dialog:has(#rooms:not([hidden]) #make:not([hidden])) .source { display: none; }
 
 /* ---------- 방. 왼쪽은 고르는 목록, 오른쪽은 고른 것과 할 일. 목록만 따로 움직임 ---------- */
 .split { display: flex; flex-direction: column; gap: 20px; }

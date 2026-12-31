@@ -62,4 +62,5 @@ export const TEXT = {
   tooFast: (sec) => `Too fast. Wait ${sec}s`,
   noLinks: 'Links cannot be sent',
   notConnected: 'Not sent. Reconnecting',
+  inspiredBy: 'Inspired by',
 };
