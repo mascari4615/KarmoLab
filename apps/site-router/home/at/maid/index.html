@@ -1,21 +1,23 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ko" class="k"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KarmoMaid</title>
 <meta name="description" content="화면 곁에 떠 있는 동반자">
 <link rel="canonical" href="https://maid.mascari4615.com/">
 <link rel="icon" href="/img/icon.webp">
 <meta property="og:type" content="website"><meta property="og:title" content="KarmoMaid"><meta property="og:description" content="화면 곁에 떠 있는 동반자"><meta property="og:url" content="https://maid.mascari4615.com/"><meta property="og:image" content="https://mascari4615.com/img/og-maid.jpg">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/karmo.css">
 <link rel="stylesheet" href="/canon.css">
 <script src="/magic.js" defer></script>
 <style>
 .desk{position:relative;aspect-ratio:16/10;background:#dfe3ea;overflow:hidden;user-select:none}.hero .desk img{position:absolute;width:var(--w);left:var(--x);top:var(--y);height:auto;border-radius:5px;outline:1px solid #0002}.desk iframe{position:absolute;inset:0;width:100%;height:100%;border:0;color-scheme:light;pointer-events:none}.desk canvas{touch-action:none}
-.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.pick button{font:500 14px/1 inherit;font-family:inherit;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-s);background:none;color:var(--sub);cursor:pointer}.pick button:hover{color:var(--ink)}.pick [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+/* 고른 마법은 진한 빨강과 크림 선 */
+.pick{display:flex;background:var(--sheet);box-shadow:var(--drop)}.pick .k-tab{height:44px;padding:0 18px;font-size:14px;font-weight:600}.pick .k-tab[aria-pressed=true]{color:var(--k-n5);background-color:light-dark(var(--k-core),transparent)}@media(max-width:520px){.pick .k-tab{padding:0 12px;flex:auto}}
 .hero>*{min-width:0}
 </style></head><body>
-<header class="head"><div class="in"><a class="name" href="#top"><img src="/img/icon.webp" alt="">KarmoMaid</a><nav><a href="#do">기능</a><a href="#need">준비물</a></nav><a class="btn" href="https://launcher.mascari4615.com/">받기</a></div></header>
+<header class="head"><div class="in"><a class="name" href="#top"><img src="/img/icon.webp" alt="">KarmoMaid</a><nav><a href="#do">기능</a><a href="#need">준비물</a></nav><a class="k-pill k-quiet" href="https://launcher.mascari4615.com/">받기<span><svg class="k-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a></div></header>
 <main id="top">
-<div class="in hero"><div><h1>KarmoMaid</h1><p class="lead">화면 곁에 떠 있는 동반자</p><a class="btn" href="https://launcher.mascari4615.com/">Karmo Launcher에서 받기</a></div>
+<div class="in hero"><div><h1>KarmoMaid</h1><p class="lead">화면 곁에 떠 있는 동반자</p><a class="k-pill" href="https://launcher.mascari4615.com/">Karmo Launcher에서 받기<span><svg class="k-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a></div>
 <div><div class="shot desk" role="img" aria-label="바탕화면의 창 위에 걸린 마법"><img src="/img/a.webp" alt="" style="--w:56%;--x:5%;--y:36%"><img src="/img/b.webp" alt="" style="--w:44%;--x:51%;--y:58%"></div><div class="pick" role="group" aria-label="마법 고르기"></div></div></div>
 <section id="do" class="in"><h2>기능</h2><ul class="rows">
 <li><b>마법</b><span>빈 소원을 그 자리에서 지어 창 위에 걸기</span></li>

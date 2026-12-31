@@ -71,8 +71,8 @@ test('메이드 장의 마법은 KarmoMaid 것 그대로', () => {
 test('소개 장은 정본 CSS 를 쓰고 색을 새로 칠하지 않는다', () => {
   for (const host of PAGE_HOSTS) {
     const page = read(`../home/at/${host}/index.html`);
-    assert.match(page, /<link rel="stylesheet" href="\/canon\.css">/, host);
-    assert.doesNotMatch(page, /--(bg|ink|sub|line|band):/, host);
+    assert.match(page, /<html lang="ko" class="k">[\s\S]*<link rel="stylesheet" href="\/karmo\.css">\n<link rel="stylesheet" href="\/canon\.css">/, host);
+    assert.doesNotMatch(page, /--k-[\w-]+:/, host);
   }
 });
 
@@ -99,7 +99,7 @@ test('소개 장 호스트: 제 장, 같이 쓰는 그림, 없는 경로는 404'
     assert.equal(page.status, 200);
     assert.equal(page.headers.get('x-site-router'), host);
     assert.match(await page.text(), new RegExp(`canonical" href="https://${host}\\.mascari4615\\.com/"`));
-    assert.equal((await get('/canon.css')).status, 200);
+    for (const css of ['/karmo.css', '/canon.css']) assert.equal(await (await get(css)).text(), read(`../home${css}`), css);
     for (const [, p] of read(`../home/at/${host}/index.html`).matchAll(/(?:src|href)="(\/[^"#]+)"/g)) if (p !== '/download') assert.equal((await get(p)).status, 200, `${host} ${p}`);
     assert.equal((await get('/nope')).status, 404);
   }

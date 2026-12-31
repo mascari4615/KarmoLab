@@ -67,7 +67,7 @@ if (still) {
   pick.remove();
 } else {
   for (const [id, name] of SPELLS) {
-    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'k-tab k-in', textContent: name });
     b.dataset.id = id;
     b.addEventListener('click', () => cast(id));
     pick.append(b);
