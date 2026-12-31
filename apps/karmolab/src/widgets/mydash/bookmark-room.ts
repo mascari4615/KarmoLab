@@ -769,7 +769,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const add = detailEl.querySelector<HTMLElement>('[data-act="decknew"]');
     if (!add) return;
     add.hidden = !name || [...detailEl.querySelectorAll<HTMLElement>('[data-tag="deck"]')].some((b) => b.dataset.value === name);
-    add.textContent = '새 덱 ' + name;
+    add.textContent = '"' + name + '" 덱 만들기';
     add.dataset.value = name;
   }
   function openDecks(on: boolean): void {
