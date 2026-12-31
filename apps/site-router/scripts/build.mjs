@@ -17,7 +17,7 @@ const CLOCKS = { newyear: '', 'karmo-dash': ' data-now' };
 const scene = SCENES[0];
 const SCENE = `<img class="scene" src="https://i.ytimg.com/vi/${scene.videoId}/hq${scene.still || 'default'}.jpg" alt="">`;
 /** 스토어가 둘이면 고르는 단추 둘. 그림을 누르면 지금 쓰는 브라우저의 스토어로 */
-const stores = (s) => [['chrome', 'Chrome', s.url], ['edge', 'Edge', s.edge]].map(([id, name, to]) => `<a href="${esc(to)}" title="${name} 에 추가"><img src="/img/${id}.svg" alt="" width="18" height="18">${name}</a>`).join('');
+const stores = (s) => [['chrome', 'Chrome', s.url], ['edge', 'Edge', s.edge]].map(([id, name, to]) => `<a href="${esc(to)}" class="k-pill k-quiet" title="${name} 에 추가"><img src="/img/${id}.svg" alt="" width="18" height="18">${name}</a>`).join('');
 const row = (s) => {
   const pic = s.id in CLOCKS
     ? `<div class="shot clock" aria-hidden="true">${s.id === 'newyear' ? SCENE : ''}<time${CLOCKS[s.id]}></time></div>`

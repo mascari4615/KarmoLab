@@ -1,25 +1,45 @@
-:root{color-scheme:light dark;--fg:#1d1f24;--muted:#5d6470;--bg:#fbfbfc;--card:#fff;--line:#e3e5ea;--accent:#2f5bd3;--blank:#fff1b8}
-@media (prefers-color-scheme:dark){:root{--fg:#e7e9ee;--muted:#9aa1ad;--bg:#14161a;--card:#1c1f25;--line:#2c3038;--accent:#8aa8ff;--blank:#5a4a00}}
+/* 고객센터. 색, 글자 크기, 단추는 /karmo.css (디자인 정본). 긴 글은 글 전체를 판 하나 위에, 줄은 43rem 까지 */
+/* 밝은 화면: 밝은 쪽을 고른 기기에는 같은 24색을 뒤집음. site-router, help, portfolio 가 똑같은 줄을 쓰고 시험이 봄 */
+:root.k{color-scheme:light dark;
+--k-ground:light-dark(color-mix(in srgb,var(--k-n5),var(--k-n4) 25%),var(--k-n0));--k-solid:light-dark(var(--k-n5),color-mix(in srgb,var(--k-n0),var(--k-n1) 30%));
+--k-ink:light-dark(var(--k-n0),var(--k-n5));--k-sub:light-dark(var(--k-n2),var(--k-n4));--k-off:light-dark(var(--k-n2),var(--k-n3));--k-sub-glass:light-dark(var(--k-n1),color-mix(in srgb,var(--k-n4),var(--k-n5) 75%));
+--k-line:light-dark(var(--k-n0),var(--k-n5));--k-on-line:light-dark(var(--k-n5),var(--k-n0));
+--k-glass:light-dark(rgb(248 245 236/.78),rgb(13 14 17/.6));--k-well:light-dark(rgb(13 14 17/.07),rgb(13 14 17/.42));--k-faint:light-dark(rgb(13 14 17/.07),rgb(248 245 236/.1));--k-faint-hi:light-dark(rgb(13 14 17/.14),rgb(248 245 236/.2));
+--sheet:linear-gradient(170deg,color-mix(in srgb,var(--k-faint) 45%,transparent),transparent 55%),var(--k-solid);--drop:0 8px 18px light-dark(rgb(13 14 17/.14),rgb(0 0 0/.36))}
+/* 밝은 화면 끝 */
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-a{color:var(--accent)}
-header,main,footer{max-width:46rem;margin:0 auto;padding:0 1.1rem}
-header{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;align-items:baseline;padding-top:1.1rem;padding-bottom:.7rem;border-bottom:1px solid var(--line)}
-header .home{font-weight:700;color:var(--fg);text-decoration:none;margin-right:auto}
-header nav{display:flex;flex-wrap:wrap;gap:.2rem 1rem;font-size:.95rem}
-header nav a{text-decoration:none;color:var(--muted)}
-header nav a[aria-current]{color:var(--fg);font-weight:600}
-main{padding-top:1.4rem;padding-bottom:2.5rem}
-h1{font-size:1.6rem;line-height:1.35;margin:.4rem 0 .6rem}
-h2{font-size:1.15rem;margin:2rem 0 .5rem}
-.meta{color:var(--muted);font-size:.92rem;margin:0 0 1.4rem}
-table{width:100%;border-collapse:collapse;font-size:.93rem;margin:.6rem 0 1rem;display:block;overflow-x:auto}
-th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
-th{background:var(--card)}
-.cards{list-style:none;padding:0;display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
-.cards a{display:block;height:100%;padding:.9rem 1rem;background:var(--card);border:1px solid var(--line);border-radius:.6rem;text-decoration:none;color:var(--fg)}
-.cards a:hover,.cards a:focus-visible{border-color:var(--accent)}
-.cards strong{display:block}
-.cards span{color:var(--muted);font-size:.92rem}
-.blank{background:var(--blank);padding:0 .25rem;border-radius:.2rem}
-footer{border-top:1px solid var(--line);padding-top:1rem;padding-bottom:2rem;color:var(--muted);font-size:.88rem}
+html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--k-ground);color:var(--k-ink);font:500 16px/1.75 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration-color:var(--k-off);text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--k-line);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:2;background:var(--k-glass);-webkit-backdrop-filter:blur(var(--k-blur)) saturate(1.5);backdrop-filter:blur(var(--k-blur)) saturate(1.5)}
+header,main,footer{max-width:calc(43rem + 80px);margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;min-height:60px}
+header .home{font-size:17px;font-weight:700;letter-spacing:-.03em;text-decoration:none;margin-right:auto}
+header nav{display:flex;flex-wrap:wrap;margin-right:-12px}
+header .k-sub{height:60px;font-size:15px}
+main{padding:40px;margin-top:24px;background:var(--sheet);box-shadow:var(--drop)}
+/* 고르는 장은 판 없이 칸만 */
+main:has(>.cards){padding:12px 0;background:none;box-shadow:none}
+h1{font-size:var(--k-title);line-height:1.25;letter-spacing:-.045em;margin:0 0 8px}
+h2{font-size:var(--k-item);line-height:1.4;letter-spacing:-.03em;margin:2.2rem 0 .5rem}
+ul,ol{padding-left:1.4rem}
+li+li{margin-top:.25rem}
+li::marker{color:var(--k-off)}
+.meta{color:var(--k-sub);font-size:var(--k-small);margin:0 0 1.6rem}
+/* 표는 선 대신 한 줄 걸러 옅은 바탕 */
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.6;margin:.8rem 0 1.2rem;display:block;overflow-x:auto}
+th,td{padding:.6rem .8rem;text-align:left;vertical-align:top}
+th{font-weight:700;color:var(--k-sub);white-space:nowrap}
+tbody tr:nth-child(odd){background:color-mix(in srgb,var(--k-faint) 50%,transparent)}
+.cards{list-style:none;padding:0;margin:.9rem 0 0;display:grid;gap:var(--k-gap);grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr))}
+.cards li{margin:0}
+.cards a{display:block;height:100%;padding:16px 20px 18px;background:var(--sheet);box-shadow:var(--drop);text-decoration:none}
+.cards a:hover{background:linear-gradient(var(--k-faint),var(--k-faint)),var(--k-solid)}
+.cards strong{display:block;font-size:17px;letter-spacing:-.03em}
+.cards span{display:block;color:var(--k-sub);font-size:var(--k-small);line-height:1.55}
+.blank{background:var(--k-orange0);color:var(--k-orange2);padding:0 .25rem}
+footer{padding:24px 0 40px;color:var(--k-sub);font-size:var(--k-small)}
+@media(max-width:860px){header,main:has(>.cards),footer{margin-inline:20px}main{margin-inline:0}}
+@media(max-width:640px){/* 내리면 이름은 올라가고 차림표 42px 만 따라옴 */html{scroll-padding-top:56px}.bar{top:-42px}header{padding:12px 0 0}header nav{margin:0 -12px}header .k-sub{height:42px;font-size:var(--k-small);padding-inline:10px}header .k-sub:first-child{padding-left:12px}main{padding:28px 20px 32px;margin-top:16px}h1{font-size:26px}}

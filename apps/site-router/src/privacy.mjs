@@ -16,10 +16,9 @@ export function privacyHtml() {
 <meta name="robots" content="noindex">
 <title>Privacy</title>
 <style>
-:root{--bg:#f4f6f9;--ink:#182238}
-@media(prefers-color-scheme:dark){:root{--bg:#0f141c;--ink:#f2f4f7}}
+:root{color-scheme:light dark;--bg:light-dark(#efede4,#0d0e11);--ink:light-dark(#0d0e11,#f8f5ec)}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
-body{font:15px/1.7 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;padding:48px 24px}
+body{font:500 15px/1.7 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;padding:48px 24px}
 main{max-width:560px;margin:0 auto}
 </style></head><body><main>${rows}</main></body></html>`;
 }
