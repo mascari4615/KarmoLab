@@ -32,7 +32,7 @@ export function securityHeaders(kind) {
   const base = { 'strict-transport-security': HSTS };
   if (kind === 'dash') return { ...base, ...DASH };
   if (kind === 'lab') return { ...base, 'content-security-policy': LAB_CSP };
-  if (kind === 'portfolio') return { ...base, 'content-security-policy': PORTFOLIO_CSP };
+  if (kind === 'about') return { ...base, 'content-security-policy': PORTFOLIO_CSP };
   return base;
 }
 

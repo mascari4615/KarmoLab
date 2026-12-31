@@ -47,5 +47,5 @@ export function blogUrl(): string {
 
 /** 소개 주소. 소개와 포트폴리오는 한 장 (`apps/portfolio`), 옛 `/about/` 은 그리로 301 */
 export function aboutUrl(): string {
-    return `https://portfolio.${DOMAIN}/`;
+    return `https://about.${DOMAIN}/`;
 }

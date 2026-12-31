@@ -35,7 +35,7 @@ const HOST = {
 const BLOG_OWN = ['posts', 'feed.xml'];
 /** 제 주소로 옮긴 장. 배포 셋 모두 301 */
 const MOVED = Object.entries({
-  about: 'https://portfolio.mascari4615.com/',
+  about: 'https://about.mascari4615.com/',
   bot: 'https://byeoru.mascari4615.com/',
   // 스토어 두 곳에 개인정보처리방침 주소로 등록돼 있음. 그 내용이 있는 고객센터로
   extension: 'https://help.mascari4615.com/services/extension/',

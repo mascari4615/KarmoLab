@@ -51,7 +51,7 @@ test('help 는 고객센터 배포에서, 뿌리 그대로', async () => {
 });
 test('portfolio 는 포트폴리오 배포에서, 뿌리 그대로', async () => {
   const { originFor } = await import('../src/route.mjs');
-  assert.equal(kindOf('portfolio.mascari4615.com'), 'portfolio');
-  assert.equal(originPath('portfolio.mascari4615.com', '/'), '/');
-  assert.equal(originFor('portfolio.mascari4615.com', 'x'), 'https://karmo-portfolio.pages.dev');
+  assert.equal(kindOf('about.mascari4615.com'), 'about');
+  assert.equal(originPath('about.mascari4615.com', '/'), '/');
+  assert.equal(originFor('about.mascari4615.com', 'x'), 'https://karmo-portfolio.pages.dev');
 });

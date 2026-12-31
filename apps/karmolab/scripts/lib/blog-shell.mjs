@@ -19,7 +19,7 @@ function header() {
     '<header class="b-top">' +
     '<a class="b-home" href="/posts/">Blog</a>' +
     '<nav class="b-nav">' +
-    '<a href="https://portfolio.mascari4615.com/">소개</a>' +
+    '<a href="https://about.mascari4615.com/">소개</a>' +
     '<a href="https://lab.mascari4615.com/">KarmoLab</a>' +
     '<a href="/feed.xml">RSS</a>' +
     '</nav>' +

@@ -1,11 +1,12 @@
 {
-  "note": "서비스 이름, 한 줄, 주소의 정본. mascari4615.com 첫 화면 (apps/site-router) 이 읽고, 런처와 같은지는 시험이 봄. front: 첫 화면에 늘 보이는 것. 나머지는 개발자 모드에서만. 비공개 앱과 심사 중인 KarmoGG (그 안의 미래시 달력도) 는 넣지 않음. 규칙은 memo changes/service-structure.md",
+  "note": "서비스 이름, 한 줄, 주소의 정본. mascari4615.com 첫 화면 (apps/site-router) 이 읽고, 런처와 같은지는 시험이 봄. front: 첫 화면에 늘 보이는 것. 나머지는 개발자 모드에서만. 비공개 앱 (KarmoAI 는 사용자가 넣기로 함, 로그인 뒤) 과 심사 중인 KarmoGG (그 안의 미래시 달력도) 는 넣지 않음. 규칙은 memo changes/service-structure.md",
   "services": [
     {"id": "wm", "name": "마녀: 귀찮아!", "line": "마녀 욘과 인형들의 생존 액션 게임", "url": "https://wm.mascari4615.com/", "folder": "apps/wm"},
     {"id": "karmolab", "name": "KarmoLab", "line": "손에 잡히는 도구들이 있는 작업실", "url": "https://lab.mascari4615.com/", "folder": "apps/karmolab"},
     {"id": "arcade", "name": "오락실", "line": "버튼 셋으로 하는 짧은 게임 열 가지", "url": "https://arcade.mascari4615.com/", "folder": "apps/arcade"},
     {"id": "cuesheet", "name": "큐시트", "line": "방송하면서 바로 쓰는 투표, 룰렛, 추첨", "url": "https://cuesheet.mascari4615.com/", "folder": "apps/cuesheet"},
     {"id": "karmo-edit", "name": "KarmoEdit", "line": "이미지, 영상, 소리 편집 도구", "url": "https://edit.mascari4615.com/", "folder": "apps/karmo-edit"},
+    {"id": "karmo-ai", "name": "KarmoAI", "line": "그림을 만들고 고르는 작업실", "url": "https://ai.mascari4615.com/", "folder": ""},
     {"id": "karmolab-bot", "name": "벼루", "line": "서버의 하루를 적어 두는 디스코드 봇", "url": "https://byeoru.mascari4615.com/", "folder": "apps/discord-bots/apps/karmolab-bot"},
     {"id": "newyear", "name": "Arrivederci", "line": "새해 자정에 맞춰 트는 카운트다운", "url": "https://arrivederci.mascari4615.com/", "folder": "apps/newyear", "front": true},
     {"id": "karmo-maid", "name": "KarmoMaid", "line": "화면 곁에 떠 있는 동반자", "url": "https://maid.mascari4615.com/", "folder": "packages/karmo-maid"},

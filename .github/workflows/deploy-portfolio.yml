@@ -1,4 +1,4 @@
-name: Deploy portfolio (portfolio.mascari4615.com)
+name: Deploy portfolio (about.mascari4615.com)
 
 # 소개와 포트폴리오 (apps/portfolio) 의 Cloudflare Pages 프로젝트 karmo-portfolio 배포
 # 자료 정본은 비공개 저장소 (data/career/portfolio.json). 자료만 고쳤으면 손 실행: `gh workflow run deploy-portfolio.yml --ref main`
