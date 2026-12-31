@@ -389,6 +389,8 @@ function showSound() {
   const on = state.soundOn && !state.blocked;
   $('sound').classList.toggle('on', on);
   $('sound').classList.toggle('blocked', state.blocked);
+  // 소리가 꺼진 줄 모르고 자정을 맞지 않게. 손으로 끈 사람에게는 말하지 않음
+  $('sound').classList.toggle('ask', !on && !state.mutedByHand);
   label($('sound'), on ? txt('soundOff') : txt('soundOn'));
 }
 
@@ -1029,6 +1031,8 @@ function start() {
   setInterval(syncClock, CLOCK_GAP_MS);
   // 유튜브가 막힌 환경 (광고 차단기, 회사망) 은 자정 직전이 아니라 들어오자마자 알림
   openYouTube();
+  // 한 번도 안 누르고 기다리는 폰도. 브라우저가 거절하면 처음 누를 때 다시
+  keepAwake();
 }
 
 start();
