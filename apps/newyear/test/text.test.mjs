@@ -5,7 +5,7 @@ import { TEXT } from '../src/lib/text.mjs';
 import { clockOf, startOf } from '../src/lib/maker.mjs';
 import { secondsOf } from '../src/lib/room.mjs';
 
-test('화면이 쓰는 글이 다 있고 모두 영어다', () => {
+test('화면이 쓰는 글이 다 있고 About 의 한글 설명 말고는 영어다', () => {
   const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
   const used = [
     ...[...read('index.html').matchAll(/data-[tlp]="(\w+)"/g)],
@@ -14,7 +14,7 @@ test('화면이 쓰는 글이 다 있고 모두 영어다', () => {
   assert.ok(used.length > 40);
   for (const key of used) assert.ok(TEXT[key], key);
   for (const key of Object.keys(TEXT)) assert.ok(used.includes(key), `안 쓰는 글 ${key}`);
-  assert.doesNotMatch(Object.values(TEXT).join('') + read('index.html').replace(/<!--.*?-->/gs, ''), /[가-힣]/);
+  assert.doesNotMatch(Object.values(TEXT).join('') + read('index.html').replace(/<!--.*?-->|<div lang="ko">.*?<\/div>/gs, ''), /[가-힣]/);
 });
 
 test('찍은 순간은 적었다 읽어도 그대로', () => {
