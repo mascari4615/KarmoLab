@@ -51,6 +51,25 @@ for (const [tool, marker] of CASES) {
   await page.close();
 }
 
+/* 기다리는 그림 (마스코트) 이 도구보다 늦게 오면 열린 도구를 안 덮어야 한다
+   (2027-01-01. 위 주소들이 245번에 2번 안 열리던 까닭. 순서를 정해 줘서 매번 봄) */
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  await page.goto(`${BASE}#home`, { waitUntil: 'load' });
+  await page.waitForFunction(() => typeof Mdd !== 'undefined' && String(Mdd.spot).includes('onlyIf'));
+  const kept = await page.evaluate(async () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<p class="tb-lazy-loading">...</p>';
+    document.body.append(host);
+    const spot = Mdd.spot(host, { onlyIf: '.tb-lazy-loading' }); // 그림을 부름
+    host.innerHTML = '<b>도구</b>';                              // 그 사이에 도구가 뜸
+    await spot;                                                   // 그림이 도착
+    return host.innerHTML;
+  });
+  check(kept === '<b>도구</b>', `늦게 온 기다리는 그림이 열린 도구를 덮었다 (${kept.slice(0, 40)})`);
+  await page.close();
+}
+
 process.stdout.write('\n');
 await browser.close();
 if (frozen) await frozen.close();

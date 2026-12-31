@@ -845,6 +845,8 @@ const Mdd = (() => {
         }
         try {
             const manifest = await loadManifest();
+            /* 그림을 받는 사이에 도구가 먼저 떴으면 관둠. 안 보면 다 열린 도구를 덮음 (2027-01-01, 245번에 2번) */
+            if (!host.isConnected || (o.onlyIf && !host.querySelector(o.onlyIf))) return null;
             const wrap = document.createElement('div');
             wrap.className = 'mdd-spot';
             const av = createAvatar(PARTS_BASE, manifest, o.framing || 'bust');
