@@ -365,7 +365,7 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
     return rows.slice(0, limit);
   }
 
-  function listHtml(title: string, rows: Array<[string, number]>, fmt: (n: number) => string): string {
+  function listHtml(title: string, basis: string, rows: Array<[string, number]>, fmt: (n: number) => string): string {
     if (!rows.length) return '';
     /* 달마다 목록은 달 순서라 첫 줄이 가장 크다고 볼 수 없음 */
     const max = Math.max(...rows.map((r) => r[1])) || 1;
@@ -376,7 +376,7 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
           '<div class="au-bar" style="width:' + (v > 0 ? Math.max(2, Math.round((v / max) * 100)) : 0) + '%"></div></div>'
       )
       .join('');
-    return '<div class="au-sec"><h4>' + esc(title) + '</h4>' + body + '</div>';
+    return '<div class="au-sec"><h4 title="' + esc(basis) + '">' + esc(title) + '</h4>' + body + '</div>';
   }
 
   async function renderUsage(ctx: DashPanelCtx): Promise<void> {
@@ -410,7 +410,7 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
       const one = byHost.filter((x) => x.h === pick)[0];
       roll = one ? one.r : mergeRollups(byHost.map((x) => x.r));
       host = one ? hostLabel(one.h) : '전체 (' + byHost.map((x) => hostLabel(x.h)).join(', ') + ')';
-      status(host + ', ' + daysAgo(roll.generatedAt));
+      status(daysAgo(roll.generatedAt));
     };
     usePick();
 
@@ -490,7 +490,7 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
       );
 
       numsEl.innerHTML =
-        '<div class="au-num"><b>' + esc(usd(total.cost)) + '</b><span>환산가</span></div>' +
+        '<div class="au-num"><b>' + esc(usd(total.cost)) + '</b><span title="실제 결제액이 아니라 토큰을 정가로 환산한 값">환산가</span></div>' +
         '<div class="au-num"><b>' + esc(short(totalSessions)) + '</b><span>세션</span></div>' +
         '<div class="au-num"><b>' + esc(short(totalPrompts)) + '</b><span>프롬프트</span></div>' +
         '<div class="au-num"><b>' + esc(hours(total.activeMs)) + '</b><span>붙어 있던 시간</span></div>';
@@ -506,27 +506,16 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
       const monthRows: Array<[string, number]> = months.map((k) => [k, monthValue(roll, m.id, m.get, k)]);
 
       /* 저장소와 모델은 창별 자료가 있을 때만 칩을 따른다. 없으면 전량을 그대로 보이고
-         제목에 전체 기간이라고 적는다. 창 제목에 전량 수치를 넣으면 거짓말이 된다. */
+         제목의 title 에 전체 기간이라고 적는다. */
       const modelWin = windowedTop(roll.byModelByDay, days, (b) => b.sessions, 6);
       const repoWin = windowedTop(roll.byRepoByDay, days, m.get, 5);
       const modelRows = modelWin || topList(roll.byModel, (b) => b.sessions, 6);
       const repoRows = repoWin || topList(roll.byRepo, m.get, 5);
-      const modelTitle = modelWin ? '모델 (세션)' : '모델 (세션, 전체 기간)';
-      const repoTitle = repoWin ? '저장소 (' + m.label + ')' : '저장소 (' + m.label + ', 전체 기간)';
 
       restEl.innerHTML =
-        listHtml('달마다 (' + m.label + ')', monthRows, m.fmt) +
-        listHtml(modelTitle, modelRows, (n) => short(n) + '판') +
-        listHtml(repoTitle, repoRows, m.fmt) +
-        '<div class="au-foot">' +
-        esc(
-          '환산가는 실제 결제액이 아니라 토큰을 정가로 환산한 값이다. ' +
-            host + ', ' + daysAgo(roll.generatedAt) +
-            (roll.coverage && roll.coverage.lastHistory
-              ? ', 마지막 기록 ' + roll.coverage.lastHistory.slice(0, 10)
-              : '')
-        ) +
-        '</div>';
+        listHtml('달마다', m.label, monthRows, m.fmt) +
+        listHtml('모델', modelWin ? '세션' : '세션, 전체 기간', modelRows, (n) => short(n) + '판') +
+        listHtml('저장소', repoWin ? m.label : m.label + ', 전체 기간', repoRows, m.fmt);
     }
 
     paint();

@@ -121,6 +121,9 @@ export interface DashRepoInfo {
   branch: string;
 }
 
+/** 참이면 받아 갔음, 거짓이면 지금은 안 됨 (셸이 잠시 뒤 다시), `reopen` 이면 셸이 방을 다시 엶 */
+export type DashFresh = () => boolean | 'reopen';
+
 /** 그릴 때 셸이 건네는 것. 패널은 이것 말고 바깥을 안 본다. */
 export interface DashPanelCtx<R extends DashRepoRead = DashRepoRead> {
   /**
@@ -164,6 +167,11 @@ export interface DashPanelCtx<R extends DashRepoRead = DashRepoRead> {
    * 저장소 읽기는 `repo`. 토큰 저장과 허용 경로 밖 전송 금지
    */
   ghToken(): Promise<string | null>;
+  /**
+   * 이 방이 읽은 파일의 새 판이 뒤에서 왔을 때 부를 것. 안 맡기면 셸이 방을 다시 엶
+   * 글 치는 중, 끄는 중, 창이 열린 중은 셸이 먼저 거름. 옛 셸과 시험에는 없을 수 있음
+   */
+  onFresh?(fn: DashFresh): void;
   /** 화면을 떠날 때 치울 것 (타이머, 이벤트). 셸이 불러 준다. */
   onDispose(fn: () => void): void;
 }

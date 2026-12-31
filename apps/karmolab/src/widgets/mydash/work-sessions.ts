@@ -224,7 +224,7 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
     }
     const count = optional('[data-count]'); if (count) count.textContent = String(sessions.length);
     text('[data-title]', session?.title || (saved.selected ? '이전 대화' : ownOptimistic ? '새 작업' : '새 대화'));
-    let state = saved.selected && !session ? detailLoading ? '이전 대화 확인 중' : '대화를 불러오지 못했습니다.' : '요청을 보내면 MOIS에서 작업을 시작합니다.';
+    let state = saved.selected && !session ? detailLoading ? '이전 대화 확인 중' : '대화를 불러오지 못했습니다.' : '';
     if (session) {
       const eventAt = session.activityAt || session.turnStartedAt || session.updatedAt;
       const quietFor = Date.now() - Date.parse(eventAt);

@@ -449,7 +449,7 @@ import { loadJournal } from './journal';
         const count = root.querySelector<HTMLElement>('[data-item="career"] .mydh-n');
         if (n && count) setCountText(count, 'career', 'D-' + n.left);
         const sub = root.querySelector('[data-item="career"] .mydh-sub');
-        if (n && sub) sub.textContent = (n.company ? n.company + ' ' : '') + '마감';
+        if (n && sub) sub.textContent = n.company || '';
       })
       .catch(() => undefined);
 

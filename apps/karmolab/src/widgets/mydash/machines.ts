@@ -159,7 +159,6 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
       '.mc-ln polyline{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}',
       '.mc-ln.ram polyline{stroke:var(--text-tertiary)}',
       '.mc-ln line{stroke:var(--pl-line2);stroke-width:1;vector-effect:non-scaling-stroke}',
-      '.mc-axis{display:flex;justify-content:space-between;font-size:var(--font-size-3xs);color:var(--text-tertiary);margin-top:-4px}',
       '.mc-empty{color:var(--text-tertiary);font-size:var(--font-size-xs);padding:6px 0}',
       '.mc-row{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--pl-line2);font-size:var(--font-size-xs)}',
       '.mc-row b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -466,7 +465,7 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
     const svg = lineSvg(vals, (which === 'ram' ? 'ram' : '') + (tall ? ' tall' : ''));
     return (
       '<span class="mc-lab">' + (which === 'cpu' ? 'CPU' : 'RAM') + ' 30일</span>' +
-      (svg ? svg + '<div class="mc-axis"><span>30일 전</span><span>오늘</span></div>' : '<div class="mc-empty">30일 안에 기록 없음</div>')
+      (svg ? svg : '<div class="mc-empty">30일 안에 기록 없음</div>')
     );
   }
 
@@ -715,7 +714,7 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
         return (
           '<section class="mc-paper mc-col' + (lk.state === 'off' || lk.state === 'none' ? ' mc-off' : '') + '"' +
           ' data-open="' + esc(m.id) + '" tabindex="0" role="button" aria-label="' + esc(m.id + ' 자세히') + '">' +
-          '<div class="mc-top"><div><h2 class="mc-name">' + esc(m.id) + '</h2><span class="mc-lab">' + esc(m.role) + '</span></div>' +
+          '<div class="mc-top"><div><h2 class="mc-name" title="' + esc(m.role) + '">' + esc(m.id) + '</h2></div>' +
           stateHtml(lk, false) + '</div>' +
           numsHtml(lk, 'mc-grid4') +
           '<div class="mc-trend">' + trendHtml(m, 'cpu', false) + '</div>' +
@@ -817,19 +816,18 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
         return s ? '<dd>' + esc(s) + '</dd>' : '<dd class="hint">' + DASH + '</dd>';
       };
       return (
-        '<span class="mc-lab">메모</span>' +
+        '<span class="mc-lab" title="' + esc(MACHINES_DIR + '/' + m.id + '/notes.json') + '">메모</span>' +
         '<dl class="mc-spec"><dt>구입</dt>' + cell(n && n.purchase) + '<dt>보증</dt>' + cell(n && n.warranty) +
-        '<dt>메모</dt>' + cell(n && n.memo) + '</dl>' +
-        (n ? '' : '<div class="mc-foot">' + esc(MACHINES_DIR + '/' + m.id + '/notes.json') + ' 에 적기</div>')
+        '<dt>메모</dt>' + cell(n && n.memo) + '</dl>'
       );
     }
 
-    function basisHtml(m: Machine): string {
+    function basisText(m: Machine): string {
       const s = m.summary;
       const b: Basis = (s && (s.basis || (s.data && s.data.basis))) || {};
       const total = numOf(b.totalMB);
       if (total === null) return '';
-      return '<div class="mc-foot">메모리 % 는 총량 ' + esc(num1(total / 1024)) + ' GB 기준</div>';
+      return '총량 ' + num1(total / 1024) + ' GB';
     }
 
     function detailHtml(m: Machine): string {
@@ -845,15 +843,14 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
       const mem = memRows(m);
       const left =
         '<section class="mc-paper mc-c">' +
-        '<div class="mc-head"><h2 class="mc-name">' + esc(m.id) + '</h2>' + stateHtml(lk, true) + '</div>' +
-        '<span class="mc-lab">' + esc(m.role) + '</span>' +
+        '<div class="mc-head"><h2 class="mc-name" title="' + esc(m.role) + '">' + esc(m.id) + '</h2>' + stateHtml(lk, true) + '</div>' +
         numsHtml(lk, 'mc-nums') +
         (hasSvc || hasLocal ? '<div class="mc-sec">' + trendHtml(m, 'cpu', false) + trendHtml(m, 'ram', false) + '</div>' : '') +
-        '<div class="mc-sec"><span class="mc-lab">메모리, ' + esc(mem.head) + '</span><div class="mc-mem">' +
+        '<div class="mc-sec"><span class="mc-lab" title="' + esc([mem.head, basisText(m)].filter(Boolean).join(', ')) + '">메모리</span><div class="mc-mem">' +
         mem.rows
           .map(([k, v, u]) => '<span>' + esc(k) + '</span><span>' + esc(v) + (v !== DASH && u ? '<small>' + esc(u) + '</small>' : '') + '</span>')
           .join('') +
-        '</div>' + basisHtml(m) + '</div>' +
+        '</div></div>' +
         '<div class="mc-sec">' + verdictHtml(m) + '</div>' +
         '</section>';
       const mid = hasSvc

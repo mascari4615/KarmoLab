@@ -33,6 +33,8 @@ export function ensureStyle(): void {
 export const kstToday = (): string => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 
 const ROOM = 'journal';
+/** 새 자료로 다시 열 때 이어 쓰는 화면마다의 스크롤 */
+let kept: Map<string, number> | null = null;
 
 export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion): Promise<void> {
   ensureStyle();
@@ -107,7 +109,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
 
   /* ── 자리 ── */
   let place: Place = { view: 'all' }; let view: View | null = null; let focus = j.days[j.days.length - 1] || s.today; let edit: Edit | null = null;
-  const tops = new Map<string, number>();
+  const tops = kept || new Map<string, number>(); kept = null;
   /** 저장 안 한 채 다른 날로 간 것. 그날을 다시 고치면 이어서 */
   const drafts = new Map<string, DayRec>();
   const bar = new Bar(s, {
@@ -164,7 +166,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
       void done.finished.catch(() => undefined).then(() => { target?.style.removeProperty('view-transition-name'); if (turn !== turns) return; delete html.dataset.jr; moving = false; begin(); });
     } else put();
     bar.set(p, next.days);
-    if (p.view === 'day' && drafts.has(p.d)) bar.say('고치던 것이 남아 있음. 연필을 누르면 이어짐');
+    if (p.view === 'day' && drafts.has(p.d)) bar.say('고치던 것이 남아 있음');
   }
   /** 고친 것이 생기거나 늦게 왔을 때. 지금 화면에 그날이 있을 때만 다시 그림 */
   function fresh(days: string[]): void {
@@ -172,15 +174,16 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
     bar.renew(); if (!view || edit) return;
     if (view.renew) view.renew(); else if (days.some((d) => view!.el.querySelector('[data-d="' + d + '"]'))) show(place);
   }
-  /** 손이 닿은 뒤에는 새 판이 와도 셸이 멋대로 다시 안 그림 (`roomBusy`). 그 전에는 새 판으로 */
-  const touched = (): void => ctx.root.setAttribute('data-busy', '');
-  stage.addEventListener('input', touched);
-  // 원문 칸처럼 화면 안의 칸을 굴린 것도. scroll 은 안 올라와 내려가는 길에서
-  stage.addEventListener('scroll', (e) => { if ((e.target as Element).scrollTop > 0) touched(); }, { passive: true, capture: true });
+  /* 새 자료가 오면 보던 자리와 스크롤을 들고 다시 엶. 고치는 중, 재생 중, 저장 안 한 것이 있으면 끝난 뒤에 */
+  ctx.onFresh?.(() => {
+    if (edit || drafts.size || player || layer || after || moving) return false;
+    if (view) tops.set(hrefOf(place), view.el.scrollTop);
+    kept = tops;
+    return 'reopen';
+  });
   function go(p: Place, from: HTMLElement | null = null, how: UrlWrite = 'push'): void {
     if (layer || after) { shut(); under(() => go(p, from?.isConnected ? from : null, how)); return; }
     if (hrefOf(p) === hrefOf(place) && view) return;
-    touched();
     writeHashParts([ROOM, ...partsOf(p)], how);
     show(p, from);
   }
@@ -216,7 +219,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
   function play(days: string[]): void {
     if (!days.length) return;
     if (layer || after) { view?.back?.(); shut(); under(() => play(days)); return; }
-    shut(); touched();
+    shut();
     player = new Player(s, days, {
       open: (d) => { if (place.view === 'day' && place.d === d) stop(); else go({ view: 'day', d }); }, at: (d, on) => bar.playing(d, on), end: stop, fade: () => motion.effectOn('journal-play'),
     });
@@ -236,7 +239,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
     if (a === 'save') { const days = view?.days || []; if (place.view === 'day' || place.view === 'month' || place.view === 'year' || place.view === 'span') void savePicture(s, place, days); return; }
     if (a === 'edit' && place.view === 'day' && view) {
       if (edit) { edit.close(); edit = null; bar.press('edit', false); return; }
-      const day = place.d; const on = view; touched(); bar.press('edit', true);
+      const day = place.d; const on = view; bar.press('edit', true);
       // 다른 기기에서 고친 것과 그날 글이 온 다음에. 먼저 열면 옛 그림 위에 고쳐 덮음
       void Promise.all([events, j.year(Number(day.slice(0, 4)))]).then(() => {
         if (view !== on || edit) return;

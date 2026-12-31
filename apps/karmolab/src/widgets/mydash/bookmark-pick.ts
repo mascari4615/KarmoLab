@@ -16,6 +16,7 @@ export type PickOptions = {
   m: RoomModel;
   /** 카드가 놓인 자리 */
   host: HTMLElement;
+  isFact: (id: string) => boolean;
   /** 보이는 차례의 목록 */
   list: () => RoomItem[];
   /** 전체 선택이 고를 것. 판정하고 제자리에 남은 카드는 뺌 (다시 판정해 덮는 것 방지) */
@@ -30,9 +31,8 @@ const emptyDraft = (): Tagging => ({ intent: [], topic: [], deck: [], domain: nu
 
 export function createPicker(o: PickOptions) {
   const ids = new Set<string>();
-  const facts = new Set(o.m.items.filter((it) => it.fact).map((it) => it.id));
   /** 고른 것이 모두 사실 카드면 OK 부터 비추 */
-  const kinds = (): readonly Press[] => (ids.size && [...ids].every((id) => facts.has(id)) ? MARKS : JUDGES);
+  const kinds = (): readonly Press[] => (ids.size && [...ids].every(o.isFact) ? MARKS : JUDGES);
   let on = false, menu = false, busy = false, anchor = '';
   let draft = emptyDraft();
 
@@ -67,7 +67,7 @@ export function createPicker(o: PickOptions) {
     return '<div class="bm-pmenu" role="dialog" aria-label="고른 항목 분류"><div class="bm-pscroll">' + o.m.tagChoices().map((g) =>
       '<div class="bm-tg"><span class="bm-tgl">' + esc(g.label) + '</span>' + g.chips.map((c) =>
         '<button type="button" class="bm-tag" data-pt="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + isOn(g.axis, c.key) + '">' + esc(c.label) + '</button>').join('') + '</div>').join('') +
-      '</div><div class="bm-pfoot"><button type="button" class="bm-btn pri" data-pa="apply"' + (total ? '' : ' disabled') + '>' + ids.size + '건에 분류 ' + total + '개 추가' + (draft.domain ? ' (영역은 바꿈)' : '') + '</button><button type="button" class="bm-btn" data-pa="menu">닫기</button></div></div>';
+      '</div><div class="bm-pfoot"><button type="button" class="bm-btn pri" data-pa="apply"' + (total ? '' : ' disabled') + '>' + '추가' + (draft.domain ? ' (영역은 바꿈)' : '') + '</button><button type="button" class="bm-btn" data-pa="menu">닫기</button></div></div>';
   }
   return {
     get on(): boolean { return on; },

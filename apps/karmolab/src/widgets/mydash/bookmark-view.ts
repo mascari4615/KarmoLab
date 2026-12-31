@@ -267,8 +267,8 @@ export function activeHtml(list: Array<{ key: string; label: string }>): string 
 }
 
 export function groupHead(date: string, n: number, daysAgo: number): string {
-  if (!date) return '<div class="bm-gh2"><b>날짜 없음</b><span>' + n + '건</span></div>';
-  return '<div class="bm-gh2"><b>' + md(date) + '</b><span>' + n + '건</span><span>' + (daysAgo <= 0 ? '오늘' : daysAgo + '일 전') + '</span></div>';
+  if (!date) return '<div class="bm-gh2" title="' + n + '건"><b>날짜 없음</b></div>';
+  return '<div class="bm-gh2" title="' + n + '건, ' + (daysAgo <= 0 ? '오늘' : daysAgo + '일 전') + '"><b>' + md(date) + '</b></div>';
 }
 
 export function toastHtml(text: string, warn: boolean, undo = true): string {

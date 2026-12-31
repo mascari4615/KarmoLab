@@ -85,7 +85,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
     window.bookmarkWrites = [];
     const repo = { eventsBranch: 'events', deviceId: 'abcdef', nonce: 'abcd', readBlob: async () => (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')).blob(), list: async (d) => [...new Set(Object.keys(fs2).filter((p) => p.startsWith(d + '/')).map((p) => p.slice(d.length + 1).split('/')[0]))].map((name) => ({ name, path: d + '/' + name, type: d + '/' + name in fs2 ? 'file' : 'dir' })), readText: async (p) => fs2[p], tree: async () => [], flushOutbox: async () => ({ sent: 0 }),
       readJson: async (p) => {
-        if (p.endsWith('/summary.json')) return summary;
+        if (p.endsWith('/summary.json')) return window.nextSummary || summary;
         if (p.endsWith('/axes.json')) return axes;
         if (p.startsWith('data/kakao-daily/') && /\d{4}-11-03\.json$/.test(p)) { const e = new Error('읽기 실패'); e.kind = 'net'; throw e; }
         if (fs2[p]) return fs2[p];
@@ -95,7 +95,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
       enqueueJson: (_p, value) => { (window.queued ||= []).push(value); },
       putNewJsonMany: async (list) => { if (denyWrites || window.denyNow) { const e = new Error('권한'); e.kind = 'perm'; throw e; } if (window.failNow) throw new Error('네트워크'); window.batches = (window.batches || 0) + 1; for (const v of list) window.bookmarkWrites.push(v.value); } };
     window.menuOpened = 0;
-    await window.KarmoDash.panels.find((p) => p.id === 'bookmarks').render({ root: document.querySelector('#root'), repo, status() {}, onDispose() {}, isCurrent: () => true, setCount() {}, openItem() {}, openMenu() { window.menuOpened++; }, repoInfo: {}, mode: 'judge' });
+    await window.KarmoDash.panels.find((p) => p.id === 'bookmarks').render({ root: document.querySelector('#root'), repo, status() {}, onFresh(fn) { window.fresh = fn; }, onDispose() {}, isCurrent: () => true, setCount() {}, openItem() {}, openMenu() { window.menuOpened++; }, repoInfo: {}, mode: 'judge' });
   }, { summary: { ...summary, data: { items: [...items, ...more] } }, axes, files: { ...files, ...extra }, denyWrites, theme });
   await page.waitForSelector(cards ? '.bm-card' : '.bm-strip');
   return { page, errors, context };
@@ -950,6 +950,7 @@ test('직접 쓰는 카드는 다른 항목과 섞여 뜨고, 작업 상태가 �
 test('어느 항목이든 상세에서 새 덱 이름을 적으면 덱이 붙고 덱 칸에 뜸', async (t) => {
   const { page, errors } = await open(t);
   await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  await page.locator('[data-act="deckadd"]').click();
   await page.locator('.bm-detail [data-newdeck]').fill('WM UI');
   await page.locator('.bm-detail [data-newdeck]').press('Enter');
   await page.waitForFunction(() => window.bookmarkWrites.length === 1);
@@ -967,13 +968,40 @@ test('덱에 넣기는 분류 판정이 아니라서 대기에 남고 deck 이�
   const before = await page.locator('[data-chip="s:pending"] .bm-n').textContent();
   await page.locator('.bm-card[data-id="' + first + '"] [data-open]').click();
   const input = page.locator('.bm-detail [data-newdeck]');
+  await page.locator('[data-act="deckadd"]').click();
   await input.fill('버릴 이름');
   await input.press('Escape');
+  assert.equal(await input.count(), 0, 'Escape 는 덱 추가 판만 닫음');
+  await page.locator('[data-act="deckadd"]').click();
+  await input.fill('적다 만 이름');
+  await page.locator('.bm-dttl').click();
+  await page.locator('[data-act="deckadd"]').click();
+  await page.locator('[data-act="deckadd"]').click();
   await input.fill('WM');
   await input.press('Enter');
   await page.waitForFunction(() => window.bookmarkWrites.length >= 1);
   assert.deepEqual(await page.evaluate(() => window.bookmarkWrites.map((w) => [w.type, w.deck])), [['deck', ['WM']]]);
   assert.equal(await page.locator('[data-chip="s:pending"] .bm-n').textContent(), before);
+  assert.deepEqual(errors, []);
+});
+
+test('상세에는 이 카드가 든 덱만. 나머지는 덱 추가를 눌러 찾고, 뺀 덱은 카드를 옮길 때까지 남음', async (t) => {
+  const decks = Array.from({ length: 40 }, (_, i) => '덱 ' + String(i).padStart(2, '0'));
+  const more = decks.map((d, i) => link('dk' + i, 'edge', { axes: { intent: [], deck: i === 0 ? ['덱 00', '덱 01'] : [d], status: 'tagged' } }));
+  const { page, errors } = await open(t, { extra: more });
+  await page.locator('.bm-card[data-id="dk0"] [data-open]').click();
+  const shown = () => page.locator('.bm-detail [data-tag="deck"]:visible').evaluateAll((l) => l.map((b) => b.dataset.value));
+  assert.deepEqual(await shown(), ['덱 00', '덱 01']);
+  await page.locator('[data-act="deckadd"]').click();
+  assert.equal((await shown()).length >= 40, true);
+  await page.locator('[data-newdeck]').fill('덱 3');
+  assert.equal((await shown()).length, 12, '든 것 둘과 30 에서 39');
+  await page.locator('.bm-decklist [data-value="덱 35"]').click();
+  await page.waitForFunction(() => window.bookmarkWrites.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.bookmarkWrites[0].deck), ['덱 00', '덱 01', '덱 35']);
+  assert.deepEqual(await shown(), ['덱 00', '덱 01', '덱 35'], '고르면 덱 추가 판이 닫힘');
+  await page.locator('.bm-detail [data-tag="deck"][data-value="덱 01"]').click();
+  assert.equal(await page.locator('.bm-detail [data-tag="deck"][data-value="덱 01"]').getAttribute('aria-pressed'), 'false');
   assert.deepEqual(errors, []);
 });
 
@@ -1174,4 +1202,25 @@ test('폰: 사실 카드의 단추는 48px, 가로 넘침 없음 (목록, 격자
   const over = await page.locator('.bm-card.is-fact').evaluateAll((l) => l.some((c) => c.scrollWidth > c.clientWidth + 1));
   assert.equal(over, false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+});
+
+test('새 자료를 끼울 때 보내는 중인 판정과 거름, 펼친 덱이 남음 (접힌 시각이 판정보다 늦어도)', async (t) => {
+  const { page, errors } = await open(t);
+  await page.evaluate(() => { window.holdWrites = new Promise((ok) => { window.letGo = ok; }); document.querySelectorAll('.bm-side details').forEach((d) => { d.open = true; }); });
+  await pendingView(page);
+  const id = (await ids(page))[0], n = (await ids(page)).length;
+  await page.locator('.bm-card[data-id="' + id + '"] [data-open]').click();
+  await page.locator('.bm-jbig [data-j="soon"]').click();
+  const opened = await page.locator('.bm-side details[open]').count();
+  const next = { ...summary, foldedThrough: new Date(Date.now() + 60000).toISOString(), data: { items: [...items, link('fresh1', 'edge', { addedAt: T })] } };
+  assert.equal(await page.evaluate((v) => { window.nextSummary = v; return window.fresh(); }, next), true);
+  await page.waitForSelector('.bm-card[data-id="fresh1"]');
+  await page.locator('.bm-card[data-id="' + id + '"] [data-open]').click();
+  assert.equal(await page.locator('.bm-jbig [data-j="soon"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('[data-chip="s:pending"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.bm-side details[open]').count(), opened);
+  assert.ok((await ids(page)).length >= n);
+  await page.evaluate(() => window.letGo());
+  await page.waitForFunction(() => window.bookmarkWrites.length > 0);
+  assert.deepEqual(errors, []);
 });

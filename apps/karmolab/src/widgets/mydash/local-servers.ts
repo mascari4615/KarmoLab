@@ -618,19 +618,19 @@ export function createLocalServers(opts: { isCurrent: () => boolean }): LocalSer
 
   function noteHtml(): string {
     if (conn === 'on') return '';
-    let line = OFF_HINT;
+    let line = '';
     let btn = '';
-    if (conn === 'ask') btn = '<button type="button" class="btn" data-ls-connect="1">이 PC 에 연결</button>';
+    if (conn === 'ask') btn = '<button type="button" class="btn" title="' + OFF_HINT + '" data-ls-connect="1">이 PC 에 연결</button>';
     if (conn === 'unpaired') btn = '<button type="button" class="btn" data-ls-connect="1">연결</button>';
     if (conn === 'noapp') {
-      line = OFF_HINT + '. 지금은 앱에 못 닿음';
+      line = '앱에 못 닿음';
       btn = '<button type="button" class="btn" data-ls-connect="1">다시 보기</button>';
     }
     if (conn === 'blocked') line = '브라우저가 이 PC 연결을 막음. 주소창 왼쪽 사이트 권한에서 로컬 네트워크 허용';
     if (conn === 'pairing') line = why || '연결 중';
     if (conn === 'idle') line = '확인 중';
     const extra = why && conn !== 'pairing' && why !== '앱에 못 닿음' ? '<br>' + esc(why) : '';
-    return '<div class="ls-note">' + esc(line) + extra + (btn ? '<br>' + btn : '') + '</div>';
+    return '<div class="ls-note">' + esc(line) + extra + (btn ? (line || extra ? '<br>' : '') + btn : '') + '</div>';
   }
 
   function paintOverview(): void {

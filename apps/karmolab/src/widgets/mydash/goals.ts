@@ -33,6 +33,7 @@ import { esc } from "./kit";
 import type { DashPanelCtx, DashRepoWrite } from "./kit";
 import { t, loadNamespace } from "../../lib/i18n";
 import { effectOn } from "./motion";
+import { hasTyped, scrollMarks, typingIn, whenIdle } from "./fresh";
 
 const DATA_PATH = "data/goals/goals.json";
 const EVENTS_DIR = "goals/events";
@@ -275,12 +276,12 @@ const mountGoals = (function (): (ctx: DashPanelCtx<DashRepoWrite>) => Promise<v
     ensureStyle();
     ctx.status(t("mydash.gl.loading", undefined, "읽는 중"));
 
-    const base = await repo.readJson<Goals>(DATA_PATH);
+    let base = await repo.readJson<Goals>(DATA_PATH);
     if (!base || String(base.schema || "").split("/")[0] !== "goals")
       throw new Error(DATA_PATH + " schema 가 goals/1 이 아니다");
-    const branches: Branch[] = (base.branches || []).filter(
-      (b) => b && b.id && b.name,
-    );
+    const branchesOf = (g: Goals): Branch[] =>
+      (g.branches || []).filter((b) => b && b.id && b.name);
+    let branches = branchesOf(base);
     const brOf = (id: string): Branch =>
       branches.find((b) => b.id === id) || { id, name: id };
 
@@ -1001,7 +1002,39 @@ const mountGoals = (function (): (ctx: DashPanelCtx<DashRepoWrite>) => Promise<v
     });
 
     paint();
-    ctx.status(t("mydash.gl.events", { n: events.length }, "기록 {n}개"));
+    ctx.status("");
+
+    /* 뒤에서 온 새 목표. 열어 둔 창과 이 화면에서 누른 것을 지킴 */
+    let renewing = false;
+    const typed = (): boolean => typingIn(wrap) || hasTyped(wrap);
+    async function renew(): Promise<void> {
+      renewing = true;
+      try {
+        const next = await repo.readJson<Goals>(DATA_PATH);
+        const read = await loadEvents(repo);
+        if (!next || !(await whenIdle(ctx.isCurrent, typed))) return;
+        const seen = new Set(read.map((e) => e.dev + "/" + e.at));
+        base = next;
+        branches = branchesOf(next);
+        events = [
+          ...read,
+          ...events.filter((e) => e.dev === repo.deviceId && !seen.has(e.dev + "/" + e.at)),
+        ].sort((a, b) => a.at - b.at);
+        view = fold();
+        const back = scrollMarks(wrap);
+        paint();
+        back();
+      } catch {
+        /* 못 받았으면 보던 것 그대로 */
+      } finally {
+        renewing = false;
+      }
+    }
+    ctx.onFresh?.(() => {
+      if (renewing || typed()) return false;
+      void renew();
+      return true;
+    });
   }
 
   void loadNamespace("mydash").catch(() => undefined);
