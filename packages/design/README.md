@@ -19,4 +19,4 @@
 | `k-slot` (`k-empty`) | 끼우는 칸. 장비처럼 끼우는 것에만 |
 | `k-meter`, `k-range`, `k-field`, `k-switch`, `k-badge` | 양, 막대, 입력, 켜고 끄기, 덧붙는 표시 |
 
-쓰는 제품: KarmoGG (`apps/maple-room/public/css/karmo.css` 는 여기서 만든 사본).
+쓰는 제품은 `build.mjs` 의 `COPIES`. 앱 폴더의 `karmo.css` 는 여기서 만든 사본이라 고치지 않음.

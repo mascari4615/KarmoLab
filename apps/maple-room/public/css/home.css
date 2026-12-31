@@ -354,7 +354,7 @@ main:has(#boot:not(.hide))>.logo{display:none}
 /* 로그인 줄 (js/session.js). 첫 화면과 방 모두 맨 위 오른쪽 */
 .kl-account{display:flex;justify-content:flex-end;align-items:center;gap:var(--sp-2);max-width:1120px;margin:0 auto;padding:var(--sp-1) var(--sp-4) 0;min-height:32px;font-size:var(--fs-sm);color:var(--fg-2)}
 .kl-account button{min-height:32px;padding:0 var(--sp-3);font-size:var(--fs-sm);background:transparent}
-.kl-account button:has(svg){display:inline-flex;align-items:center;gap:6px}
+.kl-account button:has(svg){display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;border:0;border-radius:var(--pill);background:rgba(248,245,236,.13)}
 .kl-account button svg{width:16px;height:16px;flex:none;fill:currentColor}
 /* 로그인 뒤: 얼굴 하나와 그 아래 메뉴 */
 .kl-account{position:relative}
@@ -437,15 +437,13 @@ main:has(#start:not(.hide))>.logo{min-height:44px;display:flex;align-items:cente
 #home .m-row>.av{align-self:end;width:72px;height:78px;border-radius:0;box-shadow:none;background:none;font-size:30px;color:var(--fg)}
 #home .m-row>.av img{width:330%;top:58%}
 .m-nm{min-width:0}
-.m-nm>b{display:block;font-size:17px;font-weight:700;letter-spacing:-.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-nm>b{display:inline-block;max-width:calc(100% - 28px);vertical-align:bottom;font-size:17px;font-weight:700;letter-spacing:-.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-nm>small{display:block;font-size:12px;color:var(--fg-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-nm>.h-stale{display:block;margin-left:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.m-nm.mine>b{display:inline-block;max-width:calc(100% - 38px);vertical-align:bottom}
+.m-nm.mine>b{max-width:calc(100% - 66px)}
+.m-nm>.m-new{display:inline-flex;margin-left:5px;vertical-align:bottom;margin-bottom:2px}
 .m-nm.mine>.me-tag{vertical-align:bottom;margin-bottom:2px}
 /* 최근 5일 하루 등수. 높을수록 앞, 1등은 크림 */
-.m-days{display:flex;align-items:flex-end;gap:4px;width:max-content;height:26px;margin-top:5px}
-.m-days u{width:17px;height:calc(var(--h)*20% + 2px);background:rgba(248,245,236,.24)}
-.m-days u.top{background:var(--fg)}
 .m-lv{display:grid;justify-items:end;white-space:nowrap;text-shadow:0 1px 5px #000}
 .m-lv b{font-size:31px;font-weight:800;letter-spacing:-.045em;line-height:1.1}
 .m-lv em{margin-right:3px;font-style:normal;font-size:13px;font-weight:650;letter-spacing:0;color:var(--fg-2)}
@@ -459,7 +457,6 @@ main:has(#start:not(.hide))>.logo{min-height:44px;display:flex;align-items:cente
 #home .many .m-row{min-height:62px}
 #home .many .m-row>.av{height:62px;font-size:24px}
 .many .m-lv b{font-size:25px}
-.many .m-days{height:18px;margin-top:3px}
 .m-under{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .m-under .t-key{margin:0}
 .m-under .h-btn{margin:0}

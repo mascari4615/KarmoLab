@@ -21,7 +21,7 @@ import { BOLT, CROWN, EYE, FLAG, FLAME, GAP, MEDAL, TREND } from './icons.js';
 export const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 export const RIGHT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
 /** 처음 보이는 같이한 판 수 (맨 위 큰 판 하나 뒤), 메이플 순위 줄의 하루 등수 칸 수 */
-const GAMES_SHOWN = 3, DAYS_SHOWN = 5;
+const GAMES_SHOWN = 3;
 /** 이보다 많으면 순위 줄을 낮게 */
 export const ROOMY = 5;
 /** 이보다 길면 이름을 작게 */
@@ -393,23 +393,23 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   const dates = ok ? d.race.dates : [], end = dates.at(-1);
   const gains = ok ? new Map([...dailyGains(d.race)].filter(([id]) => by.has(id))) : new Map();
   const rivals = new Map([...gains].filter(([id]) => !watch.has(id)));
-  // 등수 막대, 얻은 경험치, 달리기는 모두 같은 날 (day). 오늘 = 기록의 마지막 날. 늦은 친구와, 전날이 비어 추정인 값은 셈에서 빠짐 (null)
+  // 왕관, 얻은 경험치, 달리기는 모두 같은 날 (day). 오늘 = 기록의 마지막 날. 늦은 친구와, 전날이 비어 추정인 값은 셈에서 빠짐 (null)
   const day = settledDay(rivals, dates, now), over = ok && Boolean(d.season?.over), word = over ? md(day) : day === end ? '오늘' : '어제', season = ok ? seasonNote(d) : '';
   const today = (m) => gains.get(m.id)?.find((g) => g.d === day)?.gain ?? null;
   const todayText = (m) => { const e = d.exp[m.id]; return (day === end && e?.d === end && e.todayGainText) || `${today(m) > 0 ? '+' : ''}${eok(today(m))}`; };
   const me = by.get(ui.me) ?? order[0], alone = racers.length < 2;
 
-  // 혼자면 하루 등수는 늘 1등이라 뺌
-  const days = alone ? [] : dates.slice(1, dates.indexOf(day) + 1).slice(-DAYS_SHOWN);
+  const badge = (icon, name) => `<span class="m-new" role="img" title="${name}" aria-label="${name}">${icon}</span>`;
+  // 그날 1등은 이름 옆 왕관. 혼자면 늘 1등이라 뺌
+  const crown = (m) => (!alone && dayPlace(rivals, m.id, day) === 1 ? badge(CROWN, `${word} 1등`) : '');
   const total = (q) => (ok && d.exp[q?.id]?.totalExp != null ? Number(d.exp[q.id].totalExp) / 1e8 : null);
   const rows = order.map((m, i) => {
     const e = ok ? d.exp[m.id] : null, p = lastPoint(m), out = watch.has(m.id), up = racers[i - 1], lv = e?.lv ?? p?.lv, rate = e?.rate ?? p?.rate;
     const apart = out || !up || total(m) == null || total(up) == null ? null : Math.max(0, total(up) - total(m)), pass = apart == null || !d.rivals ? undefined : passIn(d, up, m);
     const far = apart == null ? '' : apart ? eok(apart) : '같음';
-    const place = days.map((x) => dayPlace(rivals, m.id, x)), told = `최근 ${days.length}일 하루 등수: ${place.map((x) => x ?? '-').join(', ')}`;
     return `<button type="button" class="k-row m-row${order.length === 1 ? ' solo' : ''}${out ? ' out' : ''}${m === me ? ' on' : ''}${longName(m.name)}" style="--c:${colorOf(m)};--pic:url(${townOf(lv)})" data-key="me:${esc(m.id)}" aria-pressed="${m === me}">`
       + `${order.length === 1 ? '' : out ? `<i title="구경 중" role="img" aria-label="구경 중">${EYE}</i>` : `<i>${i + 1}</i>`}${face(m)}`
-      + `<span class="m-nm${m.mine ? ' mine' : ''}"><b>${esc(m.name)}</b>${m.mine ? ME : ''}${m.note ? `<small>${esc(m.note)}</small>` : ''}${fails(m)}${days.length && !out ? `<span class="m-days" role="img" title="${told}" aria-label="${told}">${place.map((x) => `<u${x === 1 ? ' class="top"' : ''} style="--h:${x ? Math.max(1, 6 - x) : 0}"></u>`).join('')}</span>` : ''}</span>`
+      + `<span class="m-nm${m.mine ? ' mine' : ''}"><b>${esc(m.name)}</b>${crown(m)}${m.mine ? ME : ''}${m.note ? `<small>${esc(m.note)}</small>` : ''}${fails(m)}</span>`
       + `<span class="m-lv"><b><em>Lv.</em>${lv ?? '-'}</b>${rate == null ? '' : `<small>${Math.floor(rate)}%</small>`}</span><span class="k-meter" style="--v:${Math.min(100, Math.max(0, rate ?? 0)).toFixed(1)}%"><i></i></span>`
       + `${far ? `<span class="k-badge m-far${pass ? ' k-hot' : ''}" title="${i}위와의 격차 ${far}">${pass ? `${BOLT}${pass}일 뒤 역전` : `${GAP}${far}`}</span>` : ''}</button>`;
   }).join('');
@@ -419,10 +419,10 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   const earnedText = (m) => { const l = earned.get(m.id); return l?.v == null ? '' : l.text ?? eok(l.v); };
   const goalText = (m, r) => (r.reached ? '도착' : r.days == null ? `${goal.target - (d.exp[m.id]?.lv ?? lastPoint(m).lv)}레벨 남음` : `${r.days}일`);
   const record = ok && day === end && (d.personalBest ?? []).some((p) => p.newToday && p.memberId === me.id && (gains.get(me.id)?.length ?? 0) > 2);
-  const best = dayPlace(rivals, me.id, day) === 1 && !alone, badge = (icon, name) => `<span class="m-new" role="img" title="${name}" aria-label="${name}">${icon}</span>`;
+  const best = !alone && dayPlace(rivals, me.id, day) === 1;
   // 고른 친구의 기록 셋. 덧붙는 표시는 배지, 올리면 뜻
   const stats = !ok ? '' : [
-    today(me) == null ? null : [TREND, `${word} 얻은 경험치`, esc(todayText(me)) + (best ? badge(CROWN, `${word} 1등`) : '') + (record ? badge(MEDAL, '하루 신기록') : '')],
+    today(me) == null ? null : [TREND, `${word} 얻은 경험치`, esc(todayText(me)) + (record ? badge(MEDAL, '하루 신기록') : '')],
     earnedText(me) ? [FLAME, '시즌에 얻은 경험치', esc(earnedText(me))] : null,
     !over && goals.has(me.id) ? [FLAG, `${goal.target}까지`, goalText(me, goals.get(me.id))] : null,
   ].filter(Boolean).map(([icon, name, v]) => `<div class="k-plate m-stat">${icon}<div><small>${name}</small><strong>${v}</strong></div></div>`).join('');

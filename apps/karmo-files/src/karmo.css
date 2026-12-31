@@ -1,0 +1,176 @@
+/* 생성물. 고칠 곳은 packages/design 의 tokens.json 과 src/, 그다음 `npm run build` */
+.k {
+  --k-n0: #0d0e11;
+  --k-n1: #2b2e34;
+  --k-n2: #535860;
+  --k-n3: #97a0a6;
+  --k-n4: #d4d5cb;
+  --k-n5: #f8f5ec;
+  --k-red0: #602633;
+  --k-red1: #c66561;
+  --k-red2: #fdc1ae;
+  --k-orange0: #61331c;
+  --k-orange1: #e29a5e;
+  --k-orange2: #e8ce99;
+  --k-green0: #174734;
+  --k-green1: #329c69;
+  --k-green2: #b4deb2;
+  --k-teal0: #004a52;
+  --k-teal1: #0398a1;
+  --k-teal2: #97e1da;
+  --k-blue0: #1c3a66;
+  --k-blue1: #458ace;
+  --k-blue2: #a2d9fc;
+  --k-violet0: #3b2e63;
+  --k-violet1: #8378cd;
+  --k-violet2: #dac6fb;
+  --k-ground: #0d0e11;
+  --k-ink: #f8f5ec;
+  --k-sub: #d4d5cb;
+  --k-off: #97a0a6;
+  --k-core: #602633;
+  --k-line: #f8f5ec;
+  --k-on-line: #0d0e11;
+  --k-danger: #fdc1ae;
+  --k-ok: #b4deb2;
+  --k-core-hi: #8b4046;
+  --k-core-lo: #22141a;
+  --k-solid: #16181c;
+  --k-sub-glass: #efede4;
+  --k-glass: rgba(13, 14, 17, 0.6);
+  --k-well: rgba(13, 14, 17, 0.42);
+  --k-faint: rgba(248, 245, 236, 0.1);
+  --k-faint-hi: rgba(248, 245, 236, 0.2);
+  --k-quick: 140ms;
+  --k-in: 240ms;
+}
+.k, .k[data-size=web] {
+  --k-small: 14px;
+  --k-body: 15px;
+  --k-item: 18px;
+  --k-title: 30px;
+  --k-top: 68px;
+  --k-control: 42px;
+  --k-dot: 36px;
+  --k-icon: 20px;
+  --k-pad: 18px;
+  --k-gap: 12px;
+  --k-mark: 4px;
+  --k-cut: 18px;
+  --k-blur: 18px;
+}
+.k[data-size=program] {
+  --k-small: 13px;
+  --k-body: 14px;
+  --k-item: 17px;
+  --k-title: 24px;
+  --k-top: 60px;
+  --k-control: 40px;
+  --k-dot: 34px;
+  --k-icon: 19px;
+  --k-pad: 16px;
+  --k-gap: 10px;
+  --k-mark: 4px;
+  --k-cut: 16px;
+  --k-blur: 18px;
+}
+.k[data-size=game] {
+  --k-small: 20px;
+  --k-body: 24px;
+  --k-item: 28px;
+  --k-title: 44px;
+  --k-top: 92px;
+  --k-control: 56px;
+  --k-dot: 48px;
+  --k-icon: 27px;
+  --k-pad: 24px;
+  --k-gap: 16px;
+  --k-mark: 5px;
+  --k-cut: 22px;
+  --k-blur: 22px;
+}
+
+/* 바탕은 그 화면이 다루는 그림. 그 위는 검정 반투명, 고른 것은 진한 빨강, 지금 자리는 크림 선 */
+.k { color-scheme: dark; }
+/* 새 화면은 k-page 도. 있던 앱에 얹을 때는 k 만 붙여 값과 부품만 씀 */
+.k-page { font: 500 var(--k-body)/1.45 "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif; letter-spacing: -0.012em; word-break: keep-all; font-variant-numeric: tabular-nums; color: var(--k-ink); background-color: var(--k-ground); }
+.k-page, .k-page * { box-sizing: border-box; }
+.k :where(.k-tab, .k-sub, .k-pill, .k-dot, .k-row, .k-slot, .k-range, .k-field, .k-switch) { box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-decoration: none; cursor: pointer; }
+.k-page :focus-visible { outline: 2px solid var(--k-line); outline-offset: 2px; }
+/* 아이콘. --i 에 그림 */
+.k-i { display: block; flex: none; width: var(--k-icon); height: var(--k-icon); background: currentColor; -webkit-mask: var(--i) 50%/contain no-repeat; mask: var(--i) 50%/contain no-repeat; }
+
+/* 위 띠와 판. 뒤에 그림이 있으면 비치고, 없으면 solid */
+.k-top, .k-plate { --k-sub: var(--k-sub-glass); background: var(--k-glass); -webkit-backdrop-filter: blur(var(--k-blur)) saturate(1.5); backdrop-filter: blur(var(--k-blur)) saturate(1.5); }
+.k-top { display: flex; align-items: center; gap: var(--k-gap); height: var(--k-top); padding: 0 var(--k-pad); }
+.k-plate { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+.k-solid { background: var(--k-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* 그림이나 아이콘으로 고르는 것. 고르면 빨강이 차오르고 크림 선. k-side 는 세로로 늘어선 것, k-in 은 선을 안쪽에 */
+.k-tab { position: relative; display: grid; place-items: center; align-content: center; gap: 4px; line-height: 1.25; color: var(--k-sub); }
+.k-top > .k-tab { height: 100%; padding: 0 var(--k-pad); }
+.k-tab:hover { color: var(--k-ink); }
+.k-tab:is(.on, [aria-pressed=true], [aria-selected=true], [aria-current=page]) { color: var(--k-ink); background: linear-gradient(transparent -40%, var(--k-core-hi)); }
+.k-tab:is(.on, [aria-pressed=true], [aria-selected=true], [aria-current=page])::after { content: ""; position: absolute; z-index: 1; inset: auto 0 calc(var(--k-mark) * -1) 0; height: var(--k-mark); background: var(--k-line); }
+.k-tab.k-side:is(.on, [aria-pressed=true], [aria-selected=true], [aria-current=page]) { background: linear-gradient(90deg, transparent -40%, var(--k-core-hi)); }
+.k-tab.k-side:is(.on, [aria-pressed=true], [aria-selected=true], [aria-current=page])::after { inset: 0 calc(var(--k-mark) * -1) 0 auto; width: var(--k-mark); height: auto; }
+.k-tab.k-in:is(.on, [aria-pressed=true], [aria-selected=true], [aria-current=page])::after { bottom: 0; }
+/* 글로 된 차림표는 선만 */
+.k-sub { display: inline-flex; align-items: center; gap: 8px; height: var(--k-control); padding: 0 12px; font-weight: 600; color: var(--k-sub); }
+.k-sub:hover { color: var(--k-ink); }
+.k-sub:is(.on, [aria-pressed=true], [aria-selected=true], [aria-current=page]) { color: var(--k-ink); box-shadow: inset 0 calc(var(--k-mark) * -0.75) 0 var(--k-line); }
+
+/* 단추. 크림 알약은 한 자리에 하나, 그다음은 k-quiet. 아이콘은 뒤의 span 에 */
+.k-pill { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: var(--k-control); padding: 0 6px 0 var(--k-pad); border-radius: calc(var(--k-control) / 2); font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; color: var(--k-on-line); background: var(--k-line); box-shadow: 0 5px 12px rgba(0, 0, 0, 0.36); transition: filter var(--k-quick), translate var(--k-quick); }
+.k .k-pill { padding: 0 6px 0 var(--k-pad); border-radius: calc(var(--k-control) / 2); color: var(--k-on-line); background: var(--k-line); font-weight: 700; }
+.k .k-pill:not(:has(> span)) { justify-content: center; padding: 0 var(--k-pad); }
+.k-pill:hover { filter: brightness(1.06); }
+.k-pill:active { translate: 0 1px; }
+.k-pill > span, .k-dot { display: grid; place-items: center; flex: none; border-radius: 50%; }
+.k-pill > span { width: calc(var(--k-control) - 12px); aspect-ratio: 1; color: var(--k-line); background: var(--k-on-line); }
+.k-pill > span .k-i { width: 56%; height: 56%; }
+.k .k-pill.k-quiet { flex-direction: row-reverse; padding: 0 var(--k-pad); color: var(--k-ink); background: var(--k-faint); box-shadow: none; }
+.k .k-pill.k-quiet:hover { background: var(--k-faint-hi); }
+.k-pill.k-quiet > span { width: auto; aspect-ratio: auto; color: inherit; background: none; }
+.k-pill.k-quiet > span .k-i { width: calc(var(--k-icon) * 0.9); height: calc(var(--k-icon) * 0.9); }
+/* 아이콘뿐인 단추. 덜 중요하면 k-ghost. 이름은 title 과 aria-label 로 */
+.k .k-dot { width: var(--k-dot); height: var(--k-dot); border-radius: 50%; color: var(--k-on-line); background: var(--k-line); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.36); }
+.k .k-dot.k-ghost { color: var(--k-sub); background: none; box-shadow: none; }
+.k .k-dot.k-ghost:hover { color: var(--k-ink); background: var(--k-faint); }
+.k :is(.k-pill, .k-dot, .k-tab, .k-sub):disabled { opacity: 0.42; pointer-events: none; }
+
+/* 목록의 줄. 단단한 판이고 --pic 은 오른쪽 끝에서만 은은하게, 고르면 또렷하게. --c 는 그 줄의 색 */
+.k .k-row { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--k-gap); min-height: calc(var(--k-control) * 1.6); padding: 0 var(--k-pad); text-align: start; background: linear-gradient(100deg, color-mix(in srgb, var(--c, transparent) 26%, var(--k-solid)), var(--k-solid) 36%); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.36); }
+.k-row::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 auto; width: 45%; background: var(--pic, none) 74% 50%/cover; opacity: 0.34; -webkit-mask: linear-gradient(90deg, transparent, currentColor); mask: linear-gradient(90deg, transparent, currentColor); }
+.k .k-row:is(.on, [aria-pressed=true], [aria-selected=true], [aria-current=page]) { background: linear-gradient(100deg, var(--k-core-hi), var(--k-core) 70%); }
+/* 고른 줄의 글은 오른쪽 끝에 있으니 거기만 다시 어둡게 */
+.k-row:is(.on, [aria-pressed=true], [aria-selected=true], [aria-current=page])::before { width: 62%; opacity: 1; background-image: linear-gradient(90deg, transparent 30%, var(--k-glass) 78%), var(--pic, none); }
+.k-row > .k-meter { position: absolute; inset: auto 0 0; }
+
+/* 끼우는 칸. 한 모서리가 깎이고 빈 칸은 파임. 든 것의 그림은 칸을 넘어 나옴. --c 는 등급 */
+.k .k-slot { position: relative; display: grid; place-items: center; filter: drop-shadow(0 8px 9px rgba(0, 0, 0, 0.36)); }
+.k-slot::before { content: ""; position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%); background: linear-gradient(var(--c, var(--k-line)), var(--c, var(--k-line))) 0 100%/100% var(--k-mark) no-repeat, linear-gradient(160deg, var(--k-n2), var(--k-n1) 78%); }
+.k-slot > * { position: relative; }
+.k .k-slot.k-empty { color: var(--k-off); filter: none; }
+.k-slot.k-empty::before { background: var(--k-well); box-shadow: inset 0 9px 12px -4px rgba(0, 0, 0, 0.55); }
+
+/* 찬 만큼과 밀어서 고르는 것. 손잡이도 크림 선. 막대의 바탕은 --g (밀었을 때의 결과) */
+.k-meter { height: var(--k-mark); background: var(--k-well); }
+.k-meter > i { display: block; width: var(--v, 0%); height: 100%; background: var(--c, var(--k-line)); }
+.k .k-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 24px; background: var(--g, var(--k-faint-hi)) 0 50%/100% 8px no-repeat; cursor: pointer; }
+.k-range::-webkit-slider-runnable-track { height: 24px; }
+.k-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 24px; border-radius: 0; background: var(--k-line); box-shadow: 0 0 0 3px var(--k-ground); }
+.k-range::-moz-range-thumb { width: 6px; height: 24px; border: 0; border-radius: 0; background: var(--k-line); box-shadow: 0 0 0 3px var(--k-ground); }
+
+.k .k-field { width: 100%; height: var(--k-control); padding: 0 12px; color: var(--k-ink); background: var(--k-well); }
+.k .k-switch { -webkit-appearance: none; appearance: none; flex: none; width: 44px; height: 24px; background: linear-gradient(var(--k-line), var(--k-line)) 0 0/6px 100% no-repeat var(--k-faint-hi); cursor: pointer; transition: background-position var(--k-quick); }
+.k .k-switch:checked { background-color: var(--k-core-hi); background-position: 100% 0; }
+/* 덧붙는 표시. 글을 늘리지 않고 title 로 */
+.k-badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 7px; border-radius: 12px; font-size: var(--k-small); font-weight: 650; color: var(--k-ink); background: var(--k-ground); box-shadow: 0 3px 7px rgba(0, 0, 0, 0.35); }
+.k-badge.k-hot { background: var(--k-core-hi); }
+.k-badge .k-i { width: 14px; height: 14px; }
+
+.k-small { font-size: var(--k-small); color: var(--k-sub); }
+.k-item { font-size: var(--k-item); font-weight: 700; letter-spacing: -0.03em; }
+.k-title { font-size: var(--k-title); font-weight: 700; line-height: 1.2; letter-spacing: -0.045em; }
+@media (prefers-reduced-motion: reduce) { .k * { transition: none !important; } }

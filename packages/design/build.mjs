@@ -6,8 +6,8 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-/** 이 폴더를 못 읽는 앱에 두는 사본. KarmoGG 는 제 폴더만 받아 배포함 */
-export const COPIES = ['../../apps/maple-room/public/css/karmo.css'];
+/** 앱마다 제 폴더의 파일만 싣거나 배포하므로 두는 사본 */
+export const COPIES = ['maple-room/public/css', 'karmolab/css', 'karmo-launcher/ui', 'karmo-files/src', 'site-router/home', 'help/src', 'portfolio/src'].map((d) => `../../apps/${d}/karmo.css`);
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 export const tokens = JSON.parse(read('tokens.json'));

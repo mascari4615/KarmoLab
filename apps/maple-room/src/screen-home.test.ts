@@ -140,6 +140,9 @@ describe('메이플 시즌 끝날', () => {
   });
 });
 
+/** 왕관이 이름 옆에 붙은 친구 */
+const crowned = (html: string) => [...html.matchAll(/<b>([^<]*)<\/b><span class="m-new"[^>]*title="오늘 1등"/g)].map((x) => x[1]);
+
 describe('메이플 첫 화면', () => {
   const person = (i: number) => ({ id: 'm' + i, name: '친구' + i, cls: '비숍', image: `/img/char/${i}`, series: [{ d: '2026-12-19', lv: 270, rate: 1, power: 100 }, { d: '2026-12-20', lv: 271 - i * 0.1, rate: 1, power: 110 }] });
   const room = (n: number) => { core.state.room = { code: 'abcdefghij', members: Array.from({ length: n }, (_, i) => person(i)), canEdit: false }; return core.state.room; };
@@ -170,13 +173,13 @@ describe('메이플 첫 화면', () => {
     assert.match(html, /data-key="retry"/);
     assert.doesNotMatch(html, /data-key="more"/);
   });
-  it('순위 줄은 전부, 고른 친구가 제 레벨의 마을에. 오늘 1등일 때만 표시', () => {
+  it('순위 줄은 전부, 고른 친구가 제 레벨의 마을에. 왕관은 오늘 1등의 이름 옆에만', () => {
     const html = v.mapleHome(room(9), result(9), ui());
     assert.equal((html.match(/class="k-row m-row[ "]/g) ?? []).length, 9);
     assert.match(html, /class="map" src="\/img\/scene\/town-arcs"/);
     assert.match(html, /m-me" title="친구0/);
-    assert.doesNotMatch(html, /오늘 1등/);
-    assert.match(v.mapleHome(room(9), result(9), ui({ me: 'm8' })), /m-me" title="친구8[\s\S]*\+9억[\s\S]*title="오늘 1등"/);
+    assert.deepEqual(crowned(html), ['친구8']);
+    assert.match(v.mapleHome(room(9), result(9), ui({ me: 'm8' })), /m-me" title="친구8[\s\S]*\+9억/);
     assert.doesNotMatch(html, /undefined|null|NaN|Infinity/);
   });
   it('바로 위와의 격차: 며칠 새 벌어졌나 좁혀졌나, 역전 예상. 승패는 안 셈', () => {
@@ -224,16 +227,15 @@ describe('메이플 첫 화면', () => {
   it('구경만 하는 친구는 맨 아래, 번호와 오늘 1등과 격차에서 빠짐', () => {
     const d = { ...result(3), spectators: ['m2'] };
     const html = v.mapleHome(room(3), d, ui({ me: 'm2' }));
-    assert.doesNotMatch(html, /오늘 1등/);
+    assert.deepEqual(crowned(html), ['친구1']);
     assert.match(html, /m-row out on"[^>]*data-key="me:m2"[^>]*><i title="구경 중"/);
     assert.equal((html.match(/class="m-duel"/g) ?? []).length, 1);
-    assert.match(v.mapleHome(room(3), d, ui({ me: 'm1' })), /오늘 1등/);
   });
   it('전날이 추정값이면 오늘 1등이 아님', () => {
     const d = result(2) as any;
     d.race.lines[1].filled = ['2026-12-19'];
     const html = v.mapleHome(room(2), d, ui({ run: 'day' }));
-    assert.match(html, /m-me" title="친구0[\s\S]*오늘 1등/);
+    assert.deepEqual(crowned(html), ['친구0']);
     assert.match(seen(html), /친구1: 하루치를 셀 기록 없음/);
   });
   it('챌린저스와 본서버: 둘 다 있을 때만 단추, 고른 서버끼리 순위', () => {
