@@ -64,16 +64,18 @@ function page(rel) {
   const url = urlOf(rel);
   // 두 번 채움: doc-meta 가 넣은 빈칸까지 처리
   const body = fill(fill(raw.slice(head[0].length), docId), docId);
-  const nav = NAV.map(([href, name]) => `<a href="${href}"${url.startsWith(href) ? ' aria-current="page"' : ''}>${name}</a>`).join('');
+  const nav = NAV.map(([href, name]) => `<a class="k-sub" href="${href}"${url.startsWith(href) ? ' aria-current="page"' : ''}>${name}</a>`).join('');
   const full = url === '/' ? site.name : `${title} | ${site.name}`;
   return { url, html: `<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ko" class="k"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(full)}</title>
 <meta name="description" content="${esc(site.name)}: ${esc(title)}">
 <link rel="canonical" href="${site.origin}${url}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/karmo.css">
 <link rel="stylesheet" href="/help.css">
 </head><body>
-<header><a class="home" href="/">${esc(site.name)}</a><nav>${nav}</nav></header>
+<div class="bar"><header><a class="home" href="/">${esc(site.name)}</a><nav>${nav}</nav></header></div>
 <main>
 ${body.trim()}
 </main>
@@ -93,7 +95,7 @@ export function build() {
     fs.writeFileSync(file, html);
     urls.push(url);
   }
-  fs.copyFileSync(path.join(src, 'help.css'), path.join(out, 'help.css'));
+  for (const f of ['karmo.css', 'help.css']) fs.copyFileSync(path.join(src, f), path.join(out, f));
   fs.writeFileSync(path.join(out, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${site.origin}/sitemap.xml\n`);
   fs.writeFileSync(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${site.origin}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
   return { urls, missing: [...missing].sort() };
