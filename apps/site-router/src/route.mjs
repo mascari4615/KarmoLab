@@ -6,8 +6,8 @@
  *   dash.*  뿌리를 전용 front (`/dash/`) 로. KarmoLab 셸을 안 싣는 제 장
  *   mascari4615.com (apex, www) 는 서비스 소개 한 장 (`home/`). 원본으로 안 감
  *   blog.*  뿌리를 글 목록 (`/posts/`) 으로
- *   byeoru.* (옛 yon.*), launcher.*, maid.*  소개 한 장씩 (`home/at/`). 원본으로 안 감
- *   portfolio.*  소개와 포트폴리오 한 장 (`apps/portfolio`). blog, lab, dash 의 `/about/` 도 여기로
+ *   byeoru.*, launcher.*, maid.*  소개 한 장씩 (`home/at/`). 원본으로 안 감
+ *   about.*  소개와 포트폴리오 한 장 (`apps/portfolio`). blog, lab, dash 의 `/about/` 도 여기로
  * 그 외 경로는 그대로. 되돌리기는 DNS 삭제
  */
 export const ROOT_BY_HOST = {
@@ -16,7 +16,7 @@ export const ROOT_BY_HOST = {
   blog: '/',
   edit: '/',
   help: '/',
-  portfolio: '/',
+  about: '/',
 };
 
 /* 호스트마다 **제 배포**로 (Cloudflare Pages 프로젝트 셋, 2026-09-23).
@@ -30,7 +30,7 @@ export const ORIGIN_BY_HOST = {
   // 고객센터 (apps/help)
   help: 'https://karmo-help.pages.dev',
   // 소개와 포트폴리오 (apps/portfolio)
-  portfolio: 'https://karmo-portfolio.pages.dev',
+  about: 'https://karmo-portfolio.pages.dev',
 };
 
 export function originFor(host, fallback) {
@@ -40,9 +40,6 @@ export function originFor(host, fallback) {
 
 /** 이 저장소의 파일 (`home/at/<이름>/`) 로 답하는 소개 장. bot.* 은 봇 서버 API 라 벼루는 byeoru.* */
 export const PAGE_HOSTS = ['byeoru', 'launcher', 'maid'];
-
-/** 이름이 바뀐 호스트. 디스코드의 봇 이름은 벼루 (2026-12-31 하루 yon.* 이었음) */
-export const RENAMED_HOSTS = { yon: 'byeoru' };
 
 /** 런처 설치 파일. 최신 판 번호는 런처가 스스로 업데이트할 때 읽는 파일에서 */
 export const LAUNCHER_LATEST = 'https://github.com/mascari4615/KarmoLab/releases/download/launcher-updater/latest.json';

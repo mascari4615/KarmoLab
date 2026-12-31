@@ -6,7 +6,7 @@
  * 캐시: 원본 응답의 cache-control 을 그대로 넘긴다. 여기서 더 잡아 두지 않는다 (배포 직후 옛 판이 남지 않게).
  * 호스트 헤더: 원본에는 origin 호스트로 간다. 응답의 절대 주소 (og:url, canonical) 는 손대지 않는다 (2단계).
  */
-import { originPath, kindOf, originFor, movedToolUrl, PAGE_HOSTS, RENAMED_HOSTS, LAUNCHER_LATEST, launcherSetup } from './src/route.mjs';
+import { originPath, kindOf, originFor, movedToolUrl, PAGE_HOSTS, LAUNCHER_LATEST, launcherSetup } from './src/route.mjs';
 import { privacyHtml } from './src/privacy.mjs';
 import { securityHeaders, httpsRedirect } from './src/headers.mjs';
 
@@ -18,8 +18,6 @@ export default {
     // 평문 HTTP 는 https 로 (2026-11-11 실측: dash, lab, blog 의 http 응답 200)
     const secure = httpsRedirect(url);
     if (secure) return Response.redirect(secure, 301);
-    const renamed = RENAMED_HOSTS[url.host.split('.')[0]];
-    if (renamed) return Response.redirect(`https://${renamed}.mascari4615.com${url.pathname}${url.search}`, 301);
     const sec = securityHeaders(kindOf(url.host));
     // apex 는 서비스 소개 한 장 (home/). www 는 apex 로
     if (kindOf(url.host) === 'home') {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../worker.mjs';
 import { MAGIC, render } from '../scripts/build.mjs';
-import { PAGE_HOSTS, RENAMED_HOSTS, kindOf, launcherSetup } from '../src/route.mjs';
+import { PAGE_HOSTS, kindOf, launcherSetup } from '../src/route.mjs';
 
 const at = (p) => new URL(p, import.meta.url);
 const read = (p) => fs.readFileSync(at(p), 'utf8');
@@ -119,10 +119,3 @@ test('런처 받기: 최신 판 설치 파일로, 못 읽으면 릴리스 목록
   assert.equal(launcherSetup('1.0/../x'), null);
 });
 
-test('이름이 바뀐 호스트는 새 이름으로', async () => {
-  for (const [from, to] of Object.entries(RENAMED_HOSTS)) {
-    const res = await worker.fetch(new Request(`https://${from}.mascari4615.com/x?a=1`), disk);
-    assert.equal(res.status, 301);
-    assert.equal(res.headers.get('location'), `https://${to}.mascari4615.com/x?a=1`);
-  }
-});

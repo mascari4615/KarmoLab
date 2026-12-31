@@ -1,5 +1,5 @@
 /**
- * 포트폴리오 (portfolio.mascari4615.com) 굽기. 자료 -> dist/
+ * 포트폴리오 (about.mascari4615.com) 굽기. 자료 -> dist/
  * - 자료 정본은 비공개 저장소의 data/career/portfolio.json. 이 저장소에는 사본을 두지 않음
  * - 자료 자리: --data <파일>, 없으면 KARMODDRINE_MEMO_PATH, 없으면 옆 폴더 memo
  * - private 표시가 있는 줄은 빼고, 결과 파일에 남았는지 다시 확인
@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = (name) => path.join(root, 'src', name);
-export const ORIGIN = 'https://portfolio.mascari4615.com';
+export const ORIGIN = 'https://about.mascari4615.com';
 
 const ICONS = JSON.parse(fs.readFileSync(src('icons.json'), 'utf8')).icons;
 const icon = (name) => {

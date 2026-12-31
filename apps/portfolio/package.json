@@ -2,7 +2,7 @@
   "name": "portfolio",
   "private": true,
   "type": "module",
-  "description": "portfolio.mascari4615.com 소개와 포트폴리오. 소개의 하나뿐인 장",
+  "description": "about.mascari4615.com 소개와 포트폴리오. 소개의 하나뿐인 장",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.mjs"
