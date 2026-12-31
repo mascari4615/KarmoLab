@@ -65,7 +65,6 @@ import { t, loadNamespace } from '../lib/i18n';
       'kl-alarm',
       `
       .kl-alarm-root { max-width: 720px; }
-      .kl-alarm-intro { font-size: var(--font-size-sm); color: var(--text-tertiary); margin: 0 0 16px; line-height: 1.5; }
       .kl-alarm-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
       .kl-alarm-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); }
       .kl-alarm-item[data-off="1"] { opacity: 0.55; }
@@ -107,9 +106,6 @@ import { t, loadNamespace } from '../lib/i18n';
     container.innerHTML = '';
     const root = document.createElement('div');
     root.className = 'kl-alarm-root';
-    root.innerHTML =
-      t('alarm.t10') +
-      t('alarm.t11');
 
     const list = document.createElement('div');
     list.className = 'kl-alarm-list';

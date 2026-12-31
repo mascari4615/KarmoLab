@@ -60,7 +60,7 @@
     --warning: #e8ce99;
     --warning-subtle: rgba(226, 154, 94, 0.14);
 
-    --border: rgba(248, 245, 236, 0.06);
+    --border: transparent;
     --border-hover: rgba(248, 245, 236, 0.14);
     --border-strong: rgba(248, 245, 236, 0.4);
 
@@ -171,7 +171,7 @@
     --warning: #61331c;
     --warning-subtle: rgba(226, 154, 94, 0.2);
 
-    --border: rgba(13, 14, 17, 0.1);
+    --border: transparent;
     --border-hover: rgba(13, 14, 17, 0.2);
     --border-strong: rgba(96, 38, 51, 0.45);
 
@@ -1090,6 +1090,12 @@ a.landing-cta-card:hover { color: inherit; }
     color: var(--text-primary);
 }
 .status-toast.visible { opacity: 1; }
+
+.title-tap {
+    position: fixed; z-index: 10001; max-width: min(320px, calc(100vw - 16px)); padding: 8px 12px; pointer-events: none;
+    font-size: var(--font-size-xs); font-weight: 600; line-height: 1.5; box-shadow: var(--shadow-float);
+    background: var(--bg-tertiary); color: var(--text-primary);
+}
 .status-toast.success { color: var(--success); }
 .status-toast.error { color: var(--error); }
 .status-toast.has-detail { cursor: default; pointer-events: auto; padding: 8px 12px; max-width: 90vw; display: flex; align-items: center; gap: 8px; border-radius: 0; }

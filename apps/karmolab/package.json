@@ -265,6 +265,7 @@
     "smoke:karmograph": "node scripts/smoke-karmograph.mjs",
     "smoke:live": "node scripts/smoke-materials-live.mjs",
     "smoke:newtools": "node scripts/smoke-newtools.mjs",
+    "smoke:title-tap": "node scripts/smoke-title-tap.mjs",
     "smoke:papermap": "node scripts/smoke-papermap.mjs",
     "smoke:pdfshell": "node scripts/smoke-pdf-shell.mjs",
     "smoke:pwned": "node scripts/smoke-pwned.mjs",

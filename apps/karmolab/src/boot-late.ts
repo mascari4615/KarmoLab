@@ -12,6 +12,7 @@
 // 모든 셸에서 쓰는 메뉴를 기존 진입 번들에 포함. 별도 스크립트 요청 제거
 import './lib/esc-menu';
 import { importMoved } from './lib/moved';
+import { initTitleTap } from './lib/title-tap';
 
 const idle: (fn: () => void) => void =
   (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback
@@ -32,6 +33,9 @@ whenIdle(() => {
   l.href = '/apps/karmolab/css/fonts.css';
   document.head.appendChild(l);
 });
+
+/* 폰에서는 올려 보는 설명을 톡 눌러 봄 */
+if (matchMedia('(any-pointer: coarse)').matches) initTitleTap();
 
 /* 옛 주소 둘의 저장분. 처음 온 날 한 번 */
 whenIdle(() => { void importMoved('toys', ['https://lab.mascari4615.com', 'https://edit.mascari4615.com']); });

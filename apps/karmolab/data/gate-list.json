@@ -453,6 +453,14 @@
     },
     "test:md",
     {
+      "name": "smoke:title-tap",
+      "볼것": [
+        "src/lib/title-tap.ts",
+        "src/boot-late.ts",
+        "scripts/smoke-title-tap.mjs"
+      ]
+    },
+    {
       "name": "test:post-model",
       "볼것": [
         "src/lib/post-model.ts",
