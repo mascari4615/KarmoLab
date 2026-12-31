@@ -262,7 +262,6 @@ function buildMeok(container: HTMLElement): void {
    */
   function renderEmoteShots(): void {
     const box = pick<HTMLElement>('[data-emote-shots]');
-    const note = pick<HTMLElement>('[data-emote-note]');
     box.innerHTML = '';
     const baked = composite(doc, doc.activeFrame);
     const source = surfaceToCanvas(baked);
@@ -287,7 +286,7 @@ function buildMeok(container: HTMLElement): void {
       cell.appendChild(caption);
       box.appendChild(cell);
     });
-    note.textContent = T('emote.' + emotePreset.id + '.note', emotePreset.note);
+    pick<HTMLElement>('[data-emote-picks]').title = T('emote.' + emotePreset.id + '.note', emotePreset.note);
   }
 
   function syncMaskButtons(): void {

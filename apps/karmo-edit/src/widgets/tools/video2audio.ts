@@ -7,6 +7,7 @@
  * 주의: 브라우저가 해독하지 못하는 코덱이 있다(특히 일부 mkv, avi). 그때는 실패를 숨기지 않고
  * 어떤 파일이 되는지 알려 준다. 아무 일도 안 일어남이 제일 나쁜 결과다.
  */
+import { nameOf, tipOf } from '../../frame/words';
 import { attachAudio, encodeAudio, fileSize as size, mmss, loadAudioInfo } from '@lab/widgets/tools/shared/media';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -37,7 +38,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
         statCell(t('video2audio.stat.length'), mmss(buffer.duration), true) +
         statCell(t('video2audio.stat.rate'), `${(rate / 1000).toFixed(1)}kHz`) +
         statCell(t('video2audio.stat.channels'), buffer.numberOfChannels === 1 ? t('video2audio.value.mono') : t('video2audio.value.stereo'));
-      say(t('video2audio.say.found'), 'ok');
+      say('');
       return true;
     },
     async run() {
@@ -76,8 +77,8 @@ defineTool({
     <div class="field-group">
       <label class="field-label" for="vaFormat">${esc(t('video2audio.label.format'))}</label>
       <select id="vaFormat">
-        <option value="mp3">${esc(t('video2audio.format.mp3'))}</option>
-        <option value="wav">${esc(t('video2audio.format.wav'))}</option>
+        <option value="mp3"${tipOf(t('video2audio.format.mp3'))}>${esc(nameOf(t('video2audio.format.mp3')))}</option>
+        <option value="wav"${tipOf(t('video2audio.format.wav'))}>${esc(nameOf(t('video2audio.format.wav')))}</option>
       </select>
     </div>`,
   result: () => `<audio id="vaResult" controls style="width:100%"></audio>`,

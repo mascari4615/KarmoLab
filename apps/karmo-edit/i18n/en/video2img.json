@@ -13,7 +13,7 @@
   "video2img.btn.every": "Grab at a fixed interval",
   "video2img.btn.zip": "Download as ZIP",
   "video2img.btn.clear": "Clear",
-  "video2img.status.idle": "The video only ever opens inside your browser. nothing is uploaded.",
+  "video2img.status.idle": "The video only ever opens inside your browser",
   "video2img.row.download": "click to download",
   "video2img.stat.count": "Frames grabbed",
   "video2img.stat.size": "Total size",
@@ -28,9 +28,9 @@
   "video2img.file.zip": "-frames.zip",
   "video2img.alt.shot": "frame at {at}",
   "video2img.value.shots": "{n}",
-  "video2img.say.loaded": "{name}, {len}, {w}×{h}. pick your frames and grab them.",
+  "video2img.say.loaded": "{name}, {len}, {w}×{h}",
   "video2img.say.working": "Grabbing... {i}/{n}",
-  "video2img.say.done": "Grabbed {n} frames. Click one to download it, or take the ZIP.",
-  "video2img.say.one": "Grabbed the frame at {at}. Click it to download.",
+  "video2img.say.done": "Grabbed {n} frames",
+  "video2img.say.one": "Grabbed the frame at {at}",
   "video2img.say.zipped": "Downloaded {n} frames as a ZIP."
 }

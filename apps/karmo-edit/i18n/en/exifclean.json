@@ -2,10 +2,9 @@
   "exifclean.tab": "Remove EXIF",
   "exifclean.drop": "Drop a JPG photo here, or click to choose one",
   "exifclean.btn.run": "Remove info",
-  "exifclean.status.idle": "The photo is opened only in your browser. nothing is uploaded anywhere.",
+  "exifclean.status.idle": "The photo is opened only in your browser",
   "exifclean.err.jpgOnly": "Only JPG photos carry this data. PNG files almost never hold a location.",
   "exifclean.row.gps": "Taken at",
-  "exifclean.row.gpsNote": "{v}  ← this can reveal your home or workplace",
   "exifclean.row.date": "Taken on",
   "exifclean.row.camera": "Camera",
   "exifclean.row.lens": "Lens",
@@ -21,10 +20,7 @@
   "exifclean.stat.gps": "Location",
   "exifclean.value.has": "Present",
   "exifclean.value.none": "None",
-  "exifclean.say.gps": "The coordinates of where it was taken are inside. Strip them before sharing.",
-  "exifclean.say.someInfo": "No location, but the camera and timestamp are still in there.",
-  "exifclean.say.clean": "There is nothing left to strip.",
   "exifclean.file.suffix": "-stripped",
   "exifclean.btn.save": "Download",
-  "exifclean.say.done": "Info removed ({from} → {to}). The picture itself is unchanged."
+  "exifclean.say.done": "Info removed ({from} → {to})"
 }

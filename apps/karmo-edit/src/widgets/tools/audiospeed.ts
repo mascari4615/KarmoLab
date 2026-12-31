@@ -9,6 +9,7 @@
  * 부분을 부드럽게 이어 붙이며 조각 사이의 간격만 조절한다(겹쳐 잇기). 높이는 건드리지 않는다.
  * 그냥 빠르게도 남겨 뒀다. 효과음이나 배속 감상용으로 일부러 쓰는 사람이 있다.
  */
+import { named } from '../../frame/words';
 import { attachAudio, audioCtx, encodeAudio, fileSize as size, loadAudio, mmss } from '@lab/widgets/tools/shared/media';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -110,7 +111,7 @@ function setup({ root: container, $, say }: ToolContext): ToolHandlers {
       }
       baseName = (file.name || t('audiospeed.file.base')).replace(/\.[^.]+$/, '');
       showStats();
-      say(`${mmss(buffer.duration)} 짜리 소리를 읽었어요. 속도를 고르고 바꾸기를 누르세요.`, 'ok');
+      say('');
       return true;
     },
     async run() {
@@ -133,7 +134,7 @@ function setup({ root: container, $, say }: ToolContext): ToolHandlers {
           statCell(t('audiospeed.stat.after'), mmss(outBuf.length / outBuf.sampleRate), true) +
           statCell(t('audiospeed.stat.before'), mmss(buffer.duration)) +
           statCell(t('audiospeed.stat.size'), size(blob.size));
-        say(keep ? t('audiospeed.say.doneKeep') : t('audiospeed.say.done'), 'ok');
+        say('');
         Toolbox.trackUse?.('speed');
         return {
           blob,
@@ -163,12 +164,12 @@ defineTool({
       <div class="tool-sublabel">${esc(t('audiospeed.label.rate'))} <span id="asRateVal" class="range-value">${esc(t('audiospeed.value.rate', { n: '1.5' }))}</span></div>
       <input type="range" id="asRate" aria-label="속도" min="0.5" max="3" step="0.05" value="1.5">
       <div class="tool-chips">
-        <button type="button" class="tool-chip" data-preset="0.75">${esc(t('audiospeed.preset.slow'))}</button>
+        <button type="button" class="tool-chip" data-preset="0.75">${named(t('audiospeed.preset.slow'))}</button>
         <button type="button" class="tool-chip active" data-preset="1.5">${esc(t('audiospeed.preset.fast'))}</button>
         <button type="button" class="tool-chip" data-preset="2">${esc(t('audiospeed.preset.double'))}</button>
       </div>
       <div class="tool-chips">
-        <label class="tool-chip"><input type="checkbox" id="asKeep" checked> ${esc(t('audiospeed.opt.keep'))}</label>
+        <label class="tool-chip"><input type="checkbox" id="asKeep" checked> ${named(t('audiospeed.opt.keep'))}</label>
       </div>
     </div>
     <div class="cc-stats" id="asStats"></div>`,

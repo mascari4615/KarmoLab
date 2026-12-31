@@ -12,7 +12,7 @@
   "favicon.btn.ico": "Download .ico only",
   "favicon.btn.copy": "Copy the code",
   "favicon.label.code": "Markup to paste. put it inside <head>",
-  "favicon.status.idle": "The image stays in your browser. nothing is uploaded anywhere.",
+  "favicon.status.idle": "The image stays in your browser",
   "favicon.err.toBlob": "Could not turn it into an image",
   "favicon.err.open": "That image would not open.",
   "favicon.err.making": "Something went wrong while building: {msg}",

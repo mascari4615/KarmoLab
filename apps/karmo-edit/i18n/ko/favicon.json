@@ -12,7 +12,7 @@
   "favicon.btn.ico": "ico 만 받기",
   "favicon.btn.copy": "코드 복사",
   "favicon.label.code": "붙일 코드. head 안에 넣으세요",
-  "favicon.status.idle": "그림은 브라우저 안에서만 다뤄집니다. 어디에도 올리지 않습니다.",
+  "favicon.status.idle": "그림은 브라우저 안에서만 다뤄집니다",
   "favicon.err.toBlob": "그림으로 못 바꿨어요",
   "favicon.err.open": "이 그림은 열지 못했어요.",
   "favicon.err.making": "만드는 중 문제가 생겼어요: {msg}",

@@ -82,14 +82,7 @@ export const HEUNG_CSS = `
     .hu-audio-controls .hu-field { grid-template-columns:70px minmax(0,1fr); }
     .hu-handle { position:absolute; top:0; right:0; width:8px; height:100%; cursor:ew-resize; background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--clip) 70%,white)); }
     .hu-playhead { position:absolute; top:30px; bottom:0; width:2px; background:var(--k-line); z-index:6; pointer-events:none; box-shadow:0 0 8px rgba(0,0,0,.6); }
-    .hu-guide { display:flex; align-items:center; gap:8px 18px; flex-wrap:wrap; padding:8px 14px; background:var(--bg-tertiary); color:var(--text-secondary); font:500 13px var(--font-sans); }
-    .hu-guide[hidden] { display:none; }
-    .hu-guide b { color:var(--accent-ink); }
-    .hu-guide em { font-style:normal; color:var(--text-primary); }
-    .hu-guide small { color:var(--text-tertiary); font:500 13px/1.35 var(--font-sans); }
-    .hu-lane-hint { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-tertiary); font:500 13px var(--font-sans); pointer-events:none; white-space:nowrap; }
     .hu-lane { position:relative; }
-    .hu-track-row.is-folded .hu-lane-hint { display:none; }
     .hu-track-row.is-folded { min-height:22px; }
     .hu-track-row.is-folded .hu-track-resize { display:none; }
     .hu-track-row.is-folded .hu-track-head { padding:2px 7px; overflow:hidden; }
@@ -133,6 +126,7 @@ export const HEUNG_CSS = `
     .hu-export h2 { margin:0 0 6px; font:700 17px var(--font-sans); color:var(--text-primary); }
     .hu-export label { display:flex; align-items:center; justify-content:space-between; gap:10px; font:600 14px var(--font-sans); color:var(--text-secondary); }
     #ktMain .hu-export select { width:auto; min-width:120px; }
+    .hu-export-note:empty { display:none; }
     .hu-export-note { font:500 13px var(--font-sans); color:var(--text-tertiary); line-height:1.5; }
     .hu-export-actions { display:flex; gap:6px; justify-content:flex-end; }
     .hu-piano-tools { flex:none; display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:7px 14px; background:var(--k-solid); }
@@ -217,8 +211,8 @@ export const HEUNG_CSS = `
     .hu-note.is-overlap { box-shadow:0 0 0 2px var(--k-orange1); }
     .hu-drag-feedback { position:fixed; z-index:1300; pointer-events:none; padding:7px 12px; background:var(--ke-pop); color:var(--text-primary); font:600 13px var(--font-sans); }
     .hu-empty { padding:18px 8px; text-align:center; color:var(--text-tertiary); font-size:var(--font-size-3xs); line-height:1.6; }
-    .hu-status { margin-left:auto; width:260px; max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-tertiary); font:500 13px var(--font-sans); }
+    .hu-status { margin-left:auto; width:170px; max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-tertiary); font:500 13px var(--font-sans); }
     /* 저장 실패는 잘리지 않고 좁은 창에서도 보임 */
     .hu-status.is-alert { width:auto; max-width:none; }
-    @media(max-width:850px) { .hu-root{height:auto;min-height:720px;--hu-head:132px}.hu-toolbar{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}.hu-toolbar .hu-spacer{display:none}.hu-track-head{padding:5px 4px}.hu-track-head input[type=range]{height:18px}.hu-track-title input{font-size:var(--font-size-3xs)}.hu-track-actions .hu-mini{width:32px;height:32px}.hu-editor.is-empty{height:96px}.hu-work{grid-template-columns:1fr;min-height:760px}.hu-side{max-height:250px}.hu-scroll{height:420px}.hu-editor{height:340px}.hu-editor.is-expanded{inset:2dvh 2vw;height:auto}.hu-audio-controls{grid-template-columns:1fr 1fr}.hu-toolbar .hu-status:not(.is-alert){display:none}.hu-toolbar .hu-status.is-alert{order:-1;display:flex;align-items:center;align-self:stretch;position:sticky;left:0;z-index:1;padding:0 6px;background:var(--bg-secondary)}.hu-guide{align-items:flex-start;gap:7px}.hu-guide span,.hu-guide small{flex:1 0 100%}.hu-note-handle,.hu-handle{width:16px} }
+    @media(max-width:850px) { .hu-root{height:auto;min-height:720px;--hu-head:132px}.hu-toolbar{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}.hu-toolbar .hu-spacer{display:none}.hu-track-head{padding:5px 4px}.hu-track-head input[type=range]{height:18px}.hu-track-title input{font-size:var(--font-size-3xs)}.hu-track-actions .hu-mini{width:32px;height:32px}.hu-editor.is-empty{height:96px}.hu-work{grid-template-columns:1fr;min-height:760px}.hu-side{max-height:250px}.hu-scroll{height:420px}.hu-editor{height:340px}.hu-editor.is-expanded{inset:2dvh 2vw;height:auto}.hu-audio-controls{grid-template-columns:1fr 1fr}.hu-toolbar .hu-status:not(.is-alert){display:none}.hu-toolbar .hu-status.is-alert{order:-1;display:flex;align-items:center;align-self:stretch;position:sticky;left:0;z-index:1;padding:0 6px;background:var(--bg-secondary)}.hu-note-handle,.hu-handle{width:16px} }
 `;

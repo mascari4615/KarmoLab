@@ -1,3 +1,4 @@
+import { named, nameOf, tipOf } from '../frame/words';
 import { t, loadNamespace } from '@lab/lib/i18n';
 
 /** 화면에 그대로 박아 넣는 글은 태그로 읽히면 안 된다. */
@@ -117,10 +118,6 @@ const esc = (v: unknown): string =>
             background:var(--ke-pop); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); box-shadow:0 8px 20px rgba(0,0,0,0.3);
             pointer-events:auto;
         }
-        .ie-exif-locate-hint {
-            font-size:var(--font-size-2xs); color:var(--text-tertiary);
-            white-space:nowrap; margin-left:10px; font-weight:400;
-        }
         .ie-pan-inner .ie-mask-preview-overlay { z-index:40; }
         .ie-cv-lightbox {
             display:none; position:fixed; inset:0; z-index:100000;
@@ -184,7 +181,6 @@ const esc = (v: unknown): string =>
         .ie-placeholder:hover { background:#1d2025; }
         .ie-placeholder-icon { --ic:38px; margin-bottom:6px; color:var(--k-sub); }
         .ie-placeholder-text { font-size:17px; font-weight:650; color:var(--text-primary); }
-        .ie-placeholder-sub { font-size:13px; line-height:1.7; }
 
         /* Crop overlay */
         .ie-crop-overlay {
@@ -867,30 +863,16 @@ const esc = (v: unknown): string =>
 
     function updateExifOverlay() {
         const el = document.getElementById('ieExifOverlay');
-        const hint = document.getElementById('ieExifLocateHint');
-        if (hint) hint.hidden = !hasImage();
         if (!el) return;
-        if (!hasImage()) {
+        const lines = ieImageSourceMeta.exifLines;
+        // 읽을 것이 있을 때만 그림 위에 띄움
+        if (!hasImage() || !(lines as any)?.length) {
             el.textContent = '';
             el.style.display = 'none';
             el.removeAttribute('aria-label');
             return;
         }
         el.style.display = 'block';
-        const lines = ieImageSourceMeta.exifLines;
-        if (lines === null) {
-            el.textContent = 'EXIF\n읽는 중...';
-            el.setAttribute('aria-label', t('imageedit.t68'));
-            return;
-        }
-        if (!(lines as any).length) {
-            el.textContent =
-                'EXIF\n이 파일에는 읽을 수 있는 EXIF가 없습니다.\n' +
-                '(카메라 JPEG에 흔하고, PNG, WebP, 재저장본에는 없을 수 있어요.)\n' +
-                t('imageedit.t69');
-            el.setAttribute('aria-label', t('imageedit.t70'));
-            return;
-        }
         el.textContent = 'EXIF\n' + (lines as any).join('\n');
         el.setAttribute('aria-label', t('imageedit.t71'));
     }
@@ -915,8 +897,6 @@ const esc = (v: unknown): string =>
         const w = canvas.width;
         const h = canvas.height;
         const nameRaw = (ieImageSourceMeta.displayName || '').trim();
-        const { stem, extWithDot } = ieToolbarSplitFileName(nameRaw);
-        const mpStr = ieFormatMegapixels(w, h);
         const px = w * h;
         const uncomp = px * 4;
         let bytesPart = '';
@@ -926,7 +906,7 @@ const esc = (v: unknown): string =>
         if (sb != null && Number.isFinite(sb) && sb >= 0) {
             const fmt = ieFormatToolbarBytes(sb);
             if (bk === 'file') {
-                bytesPart = fmt + t('imageedit.t72');
+                bytesPart = fmt;
                 bytesTitleExtra = '\n파일 용량: ' + fmt + t('imageedit.t73');
             } else if (bk === 'dataUrl') {
                 bytesPart = '≈' + fmt + t('imageedit.t74');
@@ -942,19 +922,10 @@ const esc = (v: unknown): string =>
         }
         const parts = [];
         if (nameRaw) {
-            if (extWithDot) {
-                const stemMax = 36;
-                let stemShown = stem;
-                if (stem.length > stemMax) stemShown = stem.slice(0, stemMax - 1) + '...';
-                if (stemShown) parts.push(stemShown);
-                parts.push(extWithDot);
-            } else {
-                const nameShort = nameRaw.length > 42 ? nameRaw.slice(0, 41) + '...' : nameRaw;
-                parts.push(nameShort);
-            }
+            const nameShort = nameRaw.length > 42 ? nameRaw.slice(0, 41) + '...' : nameRaw;
+            parts.push(nameShort);
         }
         parts.push(w + '×' + h);
-        parts.push(mpStr);
         parts.push(bytesPart);
         el.textContent = parts.join(', ');
         const mpVal = px / 1e6;
@@ -969,8 +940,6 @@ const esc = (v: unknown): string =>
             ' 화소)\n' +
             t('imageedit.t78') +
             (mpVal < 0.01 ? '. ' : mpVal.toFixed(3).replace(/\.?0+$/, '') + ' MP') +
-            ' (= 가로×세로÷1,000,000)\n' +
-            t('imageedit.t79') +
             bytesTitleExtra;
     }
 
@@ -998,28 +967,13 @@ const esc = (v: unknown): string =>
         return false;
     }
 
-    function updateIePlaceholderForTool() {
-        const text = document.querySelector('#iePlaceholder .ie-placeholder-text');
-        const sub = document.querySelector('#iePlaceholder .ie-placeholder-sub');
-        if (!text || !sub) return;
-        if (activeTool === 'convert' && window.KarmoLabImageBatch) {
-            text.textContent = t('imageedit.t51');
-            sub.innerHTML =
-                t('imageedit.t82');
-        } else {
-            text.textContent = t('imageedit.t51');
-            sub.innerHTML =
-                '클릭, 드래그&드롭, Ctrl+V 붙여넣기, 또는 \'가져오기\' 사용<br><span style="opacity:0.75">보기: 휠 줌, 스페이스+드래그 또는 가운데 클릭으로 이동</span>';
-        }
-    }
-
     function syncIeCvBatchUiFromState() {
         const run = document.getElementById('ieCvBatchRun');
         const status = document.getElementById('ieCvBatchStatus');
         if (status) {
             status.textContent =
                 ieCvBatchState.files.length === 0
-                    ? t('imageedit.label.ieCvBatchStatus')
+                    ? ''
                     : t('imageedit.t83') + ieCvBatchState.files.length + t('imageedit.t84');
         }
         if (run) (run as any).disabled = ieCvBatchState.files.length === 0;
@@ -1229,7 +1183,7 @@ const esc = (v: unknown): string =>
 
         const info = document.createElement('span');
         info.className = 'field-label is-inline';
-        info.textContent = t('imageedit.t96');
+        info.title = t('imageedit.t96');
         info.id = 'ieCropInfo';
         container.appendChild(info);
 
@@ -1737,8 +1691,8 @@ const esc = (v: unknown): string =>
     function buildChromaBody(body: any) {
         body.innerHTML = `
             <span class="field-label is-inline">${esc(t('imageedit.t16'))}</span>
-            <span class="ie-chroma-swatch" id="ieChromaSwatch"></span>
-            <span class="field-label is-inline" id="ieChromaHex" style="font-variant-numeric:tabular-nums;min-width:60px;">${esc(t('imageedit.label.ieChromaHex'))}</span>
+            <span class="ie-chroma-swatch" id="ieChromaSwatch" title="${esc(t('imageedit.t122'))}"></span>
+            <span class="field-label is-inline" id="ieChromaHex" style="font-variant-numeric:tabular-nums;min-width:60px;"></span>
             <span class="ie-toolbar-sep"></span>
             <span class="field-label is-inline">${esc(t('imageedit.t17'))}</span>
             <input type="range" class="ie-opt-range" id="ieChromaTol" min="1" max="120" value="${chromaTolerance}">
@@ -1923,8 +1877,7 @@ const esc = (v: unknown): string =>
                 <option value="768"${rembgMaxSize === 768 ? ' selected' : ''}>768</option>
                 <option value="1024"${rembgMaxSize === 1024 ? ' selected' : ''}>1024</option>
             </select>
-            <span class="field-label is-inline ie-rembg-note">${esc(t('imageedit.t23'))}</span>
-            <button class="btn btn-accent ie-apply-btn" id="ieRembgApply">${esc(t('imageedit.btn.ieRembgApply'))}</button>`;
+            <button class="btn btn-accent ie-apply-btn" id="ieRembgApply" title="${esc(t('imageedit.t23'))}">${esc(t('imageedit.btn.ieRembgApply'))}</button>`;
         requestAnimationFrame(() => {
             const s = document.getElementById('ieRembgSmall'), m = document.getElementById('ieRembgMedium');
             s!.onclick = () => { rembgModel = 'isnet_quint8'; s!.classList.add('active'); m!.classList.remove('active'); };
@@ -2241,10 +2194,7 @@ const esc = (v: unknown): string =>
                 <button type="button" class="btn btn-accent ie-apply-btn" id="ieUpscaleApply" ${hasKey ? '' : 'disabled'}>${esc(t('imageedit.btn.ieUpscaleApply'))}</button>
             </div>
             <span class="field-label is-inline ie-rembg-note">${hasKey ? t('imageedit.t140') : t('imageedit.t141')}</span>
-            <div style="font-size:var(--font-size-xs);opacity:0.85;max-width:600px;line-height:1.45;">
-                <strong>${esc(t('imageedit.t26'))}</strong> ${esc(t('imageedit.t27'))}<br>
-                <strong>AI</strong> ${esc(t('imageedit.t28'))}
-            </div>`;
+            <span class="field-label is-inline" style="white-space:normal;">${esc(t('imageedit.t28'))}</span>`;
         requestAnimationFrame(() => {
             document!.getElementById('ieUpscaleLocal')!.onclick = applyLocalUpscale;
             document!.getElementById('ieUpscaleApply')!.onclick = applyGeminiUpscale;
@@ -2658,7 +2608,7 @@ const esc = (v: unknown): string =>
                 <div class="ie-filter-grid" id="ieCaptionPresets" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;width:100%;"></div>
             </div>
             <div class="ie-opt-row" style="flex-direction:column;align-items:stretch;">
-                <span class="field-label is-inline">${esc(t('imageedit.t31'))} <span style="color:var(--text-tertiary);font-weight:400;">${esc(t('imageedit.t32'))}</span></span>
+                <span class="field-label is-inline" title="${esc(t('imageedit.t32').replace(/^[(（]|[)）]$/g, ''))}">${esc(t('imageedit.t31'))}</span>
                 <textarea class="ie-opt-input" id="ieCaptionText" placeholder="${esc(t('imageedit.ph.ieCaptionText'))}" style="min-height:60px;resize:vertical;"></textarea>
             </div>
             <div class="ie-opt-row">
@@ -2786,7 +2736,7 @@ const esc = (v: unknown): string =>
     function buildStickerOptions(optPanel: any) {
         optPanel.innerHTML = `
             <div class="ie-opt-row" style="flex-wrap:wrap;gap:8px;">
-                <span class="field-label is-inline">${esc(t('imageedit.t10'))} <span style="color:var(--text-tertiary);font-weight:400;">${esc(t('imageedit.t32'))}</span></span>
+                <span class="field-label is-inline" title="${esc(t('imageedit.t32').replace(/^[(（]|[)）]$/g, ''))}">${esc(t('imageedit.t10'))}</span>
                 <div class="ie-filter-grid" id="ieStickerGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;width:100%;max-height:240px;overflow-y:auto;"></div>
             </div>
             <div class="ie-opt-row" style="align-items:center;gap:8px;">
@@ -2892,12 +2842,12 @@ const esc = (v: unknown): string =>
                     </div>
                 </div>
                 <div>
-                    <span class="field-label is-inline" style="font-weight:600;margin-bottom:4px;">${esc(t('imageedit.t35'))}</span>
+                    <span class="field-label is-inline" style="font-weight:600;margin-bottom:4px;">${named(t('imageedit.t35'))}</span>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px;">
                         <span class="field-label is-inline">${esc(t('imageedit.t36'))}</span>
                         <select class="ie-opt-input" id="ieSelfMaskTarget" style="width:auto;">
-                            <option value="dark">${esc(t('imageedit.opt.dark'))}</option>
-                            <option value="light">${esc(t('imageedit.opt.light'))}</option>
+                            <option value="dark"${tipOf(t('imageedit.opt.dark'))}>${esc(nameOf(t('imageedit.opt.dark')))}</option>
+                            <option value="light"${tipOf(t('imageedit.opt.light'))}>${esc(nameOf(t('imageedit.opt.light')))}</option>
                         </select>
                         <span class="field-label is-inline">${esc(t('imageedit.t17'))}</span>
                         <input type="range" class="ie-opt-range" id="ieSelfMaskTol" min="1" max="128" value="30">
@@ -3520,22 +3470,11 @@ const esc = (v: unknown): string =>
         const ql = document.getElementById('ieCvQlLabel');
         const q = document.getElementById('ieCvQuality');
         const qv = document.getElementById('ieCvQualityVal');
-        const hint = document.getElementById('ieCvHint');
         if (!row || !q) return;
         row.style.opacity = lossy ? '1' : '0.45';
         (q as any).disabled = !lossy;
         if (ql) ql.style.opacity = lossy ? '1' : '0.45';
         if (qv) qv.style.opacity = lossy ? '1' : '0.45';
-        if (hint) {
-            const tail = t('imageedit.t194');
-            if (fmt === 'jpeg') {
-                hint.textContent = t('imageedit.t195') + tail;
-            } else if (fmt === 'webp') {
-                hint.textContent = t('imageedit.t196') + tail;
-            } else {
-                hint.textContent = t('imageedit.t197') + tail;
-            }
-        }
     }
 
     function ieCvRevokeLightboxUrls(lb: any) {
@@ -3845,21 +3784,17 @@ const esc = (v: unknown): string =>
                 <button type="button" class="ie-opt-btn" id="ieCvPreview">${esc(t('imageedit.btn.ieCvPreview'))}</button>
                 <button type="button" class="btn btn-accent ie-apply-btn" id="ieCvDownload">${esc(t('imageedit.btn.ieCvDownload'))}</button>
             </div>
-            <div class="ie-opt-row" style="width:100%;">
-                <span class="field-label is-inline" id="ieCvHint" style="white-space:normal;font-weight:400;line-height:1.45;max-width:720px;"></span>
-            </div>
             ${
                 Batch
                     ? `<div class="ie-opt-row ie-cv-batch" style="flex-direction:column;align-items:stretch;gap:10px;padding-top:20px;width:100%;">
-                <span class="field-label is-inline" style="font-weight:600;">${esc(t('imageedit.t41'))}</span>
-                <span class="field-label is-inline" style="white-space:normal;font-weight:400;line-height:1.45;">${esc(t('imageedit.t42'))} <strong>${esc(t('imageedit.t43'))}</strong>${esc(t('imageedit.t44'))}</span>
+                <span class="field-label is-inline" style="font-weight:600;" title="${esc(t('imageedit.t43') + t('imageedit.t44'))}">${esc(t('imageedit.t41'))}</span>
                 <input type="file" id="ieCvBatchInput" accept="image/*" multiple style="display:none">
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                     <button type="button" class="ie-opt-btn" id="ieCvBatchPick">${esc(t('imageedit.btn.ieCvBatchPick'))}</button>
                     <button type="button" class="ie-opt-btn" id="ieCvBatchRun" disabled>${esc(t('imageedit.btn.ieCvBatchRun'))}</button>
                     <button type="button" class="ie-opt-btn" id="ieCvBatchCancel" disabled style="display:none">${esc(t('imageedit.btn.ieRembgCancel'))}</button>
                 </div>
-                <span class="field-label is-inline" id="ieCvBatchStatus" style="white-space:normal;font-weight:400;">${esc(t('imageedit.label.ieCvBatchStatus'))}</span>
+                <span class="field-label is-inline" id="ieCvBatchStatus" style="white-space:normal;font-weight:400;"></span>
             </div>`
                     : ''
             }`;
@@ -4127,7 +4062,6 @@ const esc = (v: unknown): string =>
                 break;
             default: optPanel.innerHTML = '';
         }
-        updateIePlaceholderForTool();
     }
 
     /* ===== Dialogs ===== */
@@ -4205,7 +4139,6 @@ const esc = (v: unknown): string =>
                         <button class="ie-tb-btn" id="ieResetBtn" title="${esc(t('imageedit.title.ieResetBtn'))}">${esc(t('imageedit.btn.ieResetBtn'))}</button>
                     </div>
                     <span class="ie-size-label" id="ieSizeLabel"></span>
-                    <span class="ie-exif-locate-hint" id="ieExifLocateHint" hidden title="${esc(t('imageedit.title.ieExifLocateHint'))}">${esc(t('imageedit.label.ieExifLocateHint'))}</span>
                     <span class="ie-spacer"></span>
                     <div class="ie-toolbar-group">
                         <div class="ie-dropdown">
@@ -4279,10 +4212,9 @@ const esc = (v: unknown): string =>
                     </div>
                     <div class="ie-canvas-area">
                         <div class="ie-canvas-wrap" id="ieCanvasWrap">
-                            <div class="ie-placeholder" id="iePlaceholder">
+                            <div class="ie-placeholder" id="iePlaceholder" title="${esc(t('imageedit.t52'))}&#10;${esc(t('imageedit.t53'))}">
                                 <div class="ie-placeholder-icon"></div>
                                 <div class="ie-placeholder-text">${esc(t('imageedit.t51'))}</div>
-                                <div class="ie-placeholder-sub">${esc(t('imageedit.t52'))}<br><span style="opacity:0.75">${esc(t('imageedit.t53'))}</span></div>
                             </div>
                             <pre class="ie-exif-overlay" id="ieExifOverlay" role="note" aria-label="EXIF"></pre>
                             <div class="ie-pan-zoom" id="iePanZoom">

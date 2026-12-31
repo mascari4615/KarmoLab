@@ -12,7 +12,7 @@
   "video2img.btn.every": "일정 간격으로 뽑기",
   "video2img.btn.zip": "ZIP 으로 받기",
   "video2img.btn.clear": "비우기",
-  "video2img.status.idle": "영상은 브라우저 안에서만 열립니다. 어디에도 올리지 않습니다.",
+  "video2img.status.idle": "영상은 브라우저 안에서만 열립니다",
   "video2img.tab": "사진 뽑기",
   "video2img.stat.count": "뽑은 장",
   "video2img.stat.size": "합계 용량",
@@ -29,8 +29,8 @@
   "video2img.alt.shot": "{at} 장면",
   "video2img.value.shots": "{n}장",
   "video2img.say.working": "뽑는 중... {i}/{n}",
-  "video2img.say.loaded": "{name}, {len}, {w}×{h}. 장면을 고르고 뽑으세요.",
-  "video2img.say.done": "{n}장 뽑았어요. 눌러서 하나씩 받거나 ZIP 으로 받으세요.",
-  "video2img.say.one": "{at} 장면을 뽑았어요. 눌러서 받으세요.",
+  "video2img.say.loaded": "{name}, {len}, {w}×{h}",
+  "video2img.say.done": "{n}장 뽑았어요",
+  "video2img.say.one": "{at} 장면을 뽑았어요",
   "video2img.say.zipped": "{n}장을 ZIP 으로 받았어요."
 }

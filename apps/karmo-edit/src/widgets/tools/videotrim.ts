@@ -220,7 +220,6 @@ defineTool({
 
     <div class="cc-stats" id="vtStats"></div>`,
   result: () => `
-  <div class="tool-sublabel">${esc(t('videotrim.label.result'))}</div>
   <video id="vtPreview" controls playsinline style="max-width:100%; max-height:40vh;"></video>`,
   setup,
 });

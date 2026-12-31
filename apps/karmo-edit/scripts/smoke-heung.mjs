@@ -274,10 +274,6 @@ const playheadAfterMarkerKey=await untilRead(page,()=>page.locator('[data-role=p
 await page.locator('[data-marker]').first().click({button:'right'});
 const markerCountAfterDelete=await untilRead(page,()=>page.locator('[data-marker]').count(),(count)=>count===0);
 /* 처음 여는 사람 안내. 한 번 닫으면 다시 안 뜬다. */
-const guideVisible=await page.locator('[data-role=guide]:not([hidden])').count();
-await page.click('[data-act=guide-close]');
-const guideAfterClose=await untilRead(page,()=>page.locator('[data-role=guide]:not([hidden])').count(),(count)=>count===0);
-const guideRemembered=await page.evaluate(()=>localStorage.getItem('karmolab_heung_guide_v1'));
 /* 빈 줄 안내는 지금 든 도구를 따라간다. */
 await page.keyboard.press('p');await untilTrue(page,()=>document.querySelector('.hu-root').dataset.tool==='draw');
 const hintDraw=(await page.locator('.hu-lane-hint').allTextContents())[0]||'';
@@ -699,9 +695,6 @@ const after=await page.evaluate(()=>{const saved=JSON.parse(localStorage.getItem
 if(initial.tracks<2||initial.clips<1||initial.notes<4)problems.push(`기본 프로젝트가 비었다 (${JSON.stringify(initial)})`);
 if(clipStartAfterContext!==clipStartBeforeContext||!contextLabels.includes('편집기 열기'))problems.push(`우클릭 입력 격리 실패 (${clipStartBeforeContext}→${clipStartAfterContext}, ${contextLabels.join(', ')})`);
 if(selectTool!=='select'||drawTool!=='draw')problems.push(`FL식 tool 단축키 실패 (${selectTool}, ${drawTool})`);
-if(guideVisible!==1)problems.push(`처음 안내가 안 뜬다 (${guideVisible})`);
-if(guideAfterClose!==0)problems.push('처음 안내가 안 닫힌다');
-if(guideRemembered!=='1')problems.push('처음 안내를 닫은 걸 기억 안 한다');
 if(shapeAfterFieldUndo!==shapeBeforeFieldUndo)problems.push(`글자 칸 안 되돌리기가 곡을 되감았다 (${shapeBeforeFieldUndo}→${shapeAfterFieldUndo})`);
 if(fieldsAfterBpmUndo.name!==nameBeforeFieldUndo||fieldsAfterBpmUndo.savedName!==nameBeforeFieldUndo)problems.push(`BPM 칸 되돌리기가 곡 이름을 바꿨다 (${nameBeforeFieldUndo}→${JSON.stringify(fieldsAfterBpmUndo)})`);
 if(fieldsAfterBpmUndo.bpm!==bpmBeforeFieldUndo||fieldsAfterBpmUndo.savedBpm!==bpmBeforeFieldUndo||bpmAfterFieldRedo!=='128')problems.push(`BPM 칸 되돌리기와 다시 하기가 안 된다 (${bpmBeforeFieldUndo}→128→${JSON.stringify(fieldsAfterBpmUndo)}→${bpmAfterFieldRedo})`);

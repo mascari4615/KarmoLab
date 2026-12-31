@@ -227,7 +227,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
         caret.x = canvas.width / 2;
         caret.y = canvas.height / 2;
         repaint();
-        say(t('cleanup.status.ready'), 'ok');
+        say('');
         return true;
       })
       .catch(() => {
@@ -288,8 +288,8 @@ defineTool({
   tabLabel: () => t('cleanup.tab', undefined, '지우개'),
   ids: { drop: 'cuDrop', file: 'cuFile', status: 'cuStatus', run: 'cuRun', save: 'cuSave' },
   accept: 'image/*',
-  dropLabel: () => t('cleanup.label.file'),
-  dropHint: () => t('cleanup.status.idle'),
+  dropLabel: () => t('cleanup.status.idle'),
+  dropHint: () => t('cleanup.label.file'),
   runLabel: () => t('cleanup.btn.run'),
   saveLabel: () => t('cleanup.btn.save'),
   actions: () => `
@@ -307,12 +307,10 @@ defineTool({
       </div>
     </div>
     <div style="border-radius:var(--radius-xl); padding:8px; overflow:auto; background:var(--bg-tertiary);">
-      <canvas id="cuCanvas" tabindex="0" role="application"
+      <canvas id="cuCanvas" title="${esc(t('cleanup.aria.canvas'))}" tabindex="0" role="application"
               aria-label="${esc(t('cleanup.aria.canvas'))}"
               style="max-width:100%; display:block; margin:0 auto; touch-action:none; cursor:crosshair;"></canvas>
-    </div>
-    <p class="tool-hint">${esc(t('cleanup.note.keys'))}</p>
-    <p class="tool-hint tool-note">${esc(t('cleanup.note.limits'))}</p>`,
+    </div>`,
   result: () => '',
   setup,
 });

@@ -9,6 +9,7 @@
  *
  * 그리고 **붙일 코드까지 준다**. 파일만 받아서는 어디에 어떻게 넣는지가 또 막힌다.
  */
+import { named } from '../../frame/words';
 import { fileSize as size } from '@lab/widgets/tools/shared/media';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { download, encode, loadImage } from '@lab/widgets/tools/shared/image';
@@ -135,8 +136,8 @@ function setup({ $, say }: ToolContext): ToolHandlers {
     const square = Math.abs(img.naturalWidth - img.naturalHeight) < Math.max(img.naturalWidth, img.naturalHeight) * 0.05;
     say(
       square
-        ? `${img.naturalWidth}×${img.naturalHeight}. 설정을 맞추고 만드세요.`
-        : `${img.naturalWidth}×${img.naturalHeight} 은 정사각형이 아닙니다. 가운데에 맞춰 넣지만, 정사각형 그림이 가장 깔끔합니다.`,
+        ? `${img.naturalWidth}×${img.naturalHeight}`
+        : `${img.naturalWidth}×${img.naturalHeight} 은 정사각형이 아닙니다`,
       square ? 'ok' : ''
     );
     return true;
@@ -155,7 +156,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
       }
       const blob = buildIco(parts);
       download(blob, 'favicon.ico');
-      say(`favicon.ico 를 받았어요 (16, 32, 48 세 크기가 한 파일에 들어 있습니다, ${size(blob.size)}).`, 'ok');
+      say(`favicon.ico 를 받았어요 (${size(blob.size)}).`, 'ok');
       Toolbox.trackUse?.('ico');
     })().catch((err: Error) => say(t('favicon.err.making', { msg: err.message }), 'error'));
   };
@@ -241,11 +242,11 @@ defineTool({
     </div>
   </div>
 
-  <div class="tool-sublabel">${esc(t('favicon.label.preview'))}</div>
+  <div class="tool-sublabel">${named(t('favicon.label.preview'))}</div>
   <div id="fvPreview" style="display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; background:var(--bg-secondary); padding:14px; border-radius:var(--radius-lg);"></div>`,
   result: () => `
   <div class="field-group">
-    <label class="field-label" for="fvCode">${esc(t('favicon.label.code'))}</label>
+    <label class="field-label" for="fvCode">${named(t('favicon.label.code'))}</label>
     <textarea class="full" id="fvCode" rows="6" spellcheck="false" readonly></textarea>
     <button class="btn btn-ghost btn-sm" id="fvCopy" style="margin-top:var(--space-sm);">${esc(t('favicon.btn.copy'))}</button>
   </div>`,
