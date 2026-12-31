@@ -146,13 +146,12 @@ import { t, loadNamespace } from '@lab/lib/i18n';
     styled = true;
     const el = document.createElement('style');
     el.textContent = `
-.vd-player{width:100%;max-height:38vh;border-radius:var(--radius-xl);background:#000;display:block;margin-bottom:8px;}
+.vd-player{max-width:100%;max-height:max(300px,calc(100vh - 460px));display:block;margin-bottom:8px;}
 .vd-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;}
-.vd-frame{position:relative;appearance:none;padding:0;cursor:pointer;background:#000;line-height:0;
-  border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;}
-.vd-frame:hover{border-color:rgba(128,160,255,.75);box-shadow:0 0 0 2px rgba(128,160,255,.25);}
+.vd-frame{position:relative;appearance:none;padding:0;border:0;cursor:pointer;background:#000;line-height:0;overflow:hidden;}
+.vd-frame:hover{box-shadow:0 0 0 3px var(--k-line);}
 .vd-frame span{position:absolute;right:3px;bottom:3px;font-size:var(--font-size-4xs);line-height:1;padding:2px 4px;
-  border-radius:var(--radius-sm);background:rgba(0,0,0,.65);color:#fff;}
+  background:rgba(13,14,17,.7);color:var(--k-n5);}
 `;
     document.head.appendChild(el);
   }

@@ -128,8 +128,8 @@ export function buildPianoView(input: PianoViewInput): PianoView {
         <button class="btn btn-tool" data-note-act="quantize" title="선택한 음(없으면 전부)을 격자에 붙인다">QUANTIZE</button>
         <button class="btn btn-tool" data-note-act="quantize-half" title="격자까지 절반만 당긴다. 사람 느낌 보존">Q 50%</button>
         <button class="btn btn-tool" data-note-act="legato" title="앞 음의 끝을 다음 음 시작까지 늘린다">LEGATO</button>
-        <button class="btn btn-tool${step ? ' is-on' : ''}" data-note-act="step" title="자판을 건반으로. Z~M 아랫줄, Q~I 윗줄. 켜면 도구 단축키는 쉰다">⌨ STEP</button>
-        <button class="btn btn-tool${input.midi ? ' is-on' : ''}" data-note-act="midi" title="${esc(input.midiLabel || 'MIDI 건반 연결')}">🎹 MIDI</button>
+        <button class="btn btn-tool${step ? ' is-on' : ''}" data-note-act="step" title="자판을 건반으로. Z~M 아랫줄, Q~I 윗줄. 켜면 도구 단축키는 쉰다">STEP</button>
+        <button class="btn btn-tool${input.midi ? ' is-on' : ''}" data-note-act="midi" title="${esc(input.midiLabel || 'MIDI 건반 연결')}">MIDI</button>
         <button class="btn btn-tool" data-note-act="mute" title="고른 음의 소리를 끄거나 켠다">음 끄기</button><label>겹친 음 <select class="hu-number" data-overlap-mode><option value="merge"${input.overlapMode==='merge'?' selected':''}>합치기</option><option value="replace"${input.overlapMode==='replace'?' selected':''}>교체</option><option value="allow"${input.overlapMode==='allow'?' selected':''}>허용</option></select></label>
         ${expanded ? `<span class="hu-tool-separator"></span><button class="btn btn-tool" data-editor-edit="zoom-time-out" aria-label="시간 축소">시간 −</button><button class="btn btn-tool" data-editor-edit="zoom-time-in" aria-label="시간 확대">시간 +</button><button class="btn btn-tool" data-editor-edit="zoom-pitch-out" aria-label="음높이 행 축소">음높이 −</button><button class="btn btn-tool" data-editor-edit="zoom-pitch-in" aria-label="음높이 행 확대">음높이 +</button><button class="btn btn-tool" data-editor-edit="fit-clip">클립 전체</button><button class="btn btn-tool" data-editor-edit="fit-selection">선택 보기</button><span class="hu-grid-label">격자 ${input.gridBeat ?? 1}박, Alt=자유</span>` : ''}
         <span class="hu-spacer"></span>

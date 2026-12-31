@@ -32,7 +32,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
     const data = buffer.getChannelData(0);
     const step = Math.max(1, Math.floor(data.length / w));
     ctx.clearRect(0, 0, w, h);
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#5865F2';
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f8f5ec';
     ctx.fillStyle = accent;
     for (let x = 0; x < w; x++) {
       let peak = 0;

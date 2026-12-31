@@ -195,7 +195,7 @@ defineTool({
   runLabel: () => t('video2gif.btn.run'),
   saveLabel: () => t('video2gif.btn.save'),
   body: () => `
-    <video id="vgVideo" playsinline muted style="width:100%; max-height:340px; background:#000; border-radius:var(--radius-lg);"></video>
+    <video id="vgVideo" playsinline muted style="max-width:100%; max-height:46vh;"></video>
 
     <div class="tool-section field-group">
       <div class="tool-sublabel">${esc(t('video2gif.label.range'))}. <span id="vgRangeLabel" class="range-value">${esc(

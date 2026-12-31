@@ -38,7 +38,7 @@ function drawWave(canvas: HTMLCanvasElement, data: Float32Array, color: string):
   const w = (canvas.width = canvas.clientWidth || 600);
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillStyle = 'rgba(248,245,236,.1)';
   ctx.fillRect(0, h / 2 - 0.5, w, 1);
   ctx.fillStyle = color;
   const step = Math.max(1, Math.floor(data.length / w));
@@ -71,8 +71,8 @@ function setup({ $, say }: ToolContext): ToolHandlers {
   }
 
   function drawSource(): void {
-    if (source) drawWave($<HTMLCanvasElement>('#alBefore'), source.getChannelData(0), '#7a8894');
-    drawWave($<HTMLCanvasElement>('#alAfter'), new Float32Array(0), '#4bb3e0');
+    if (source) drawWave($<HTMLCanvasElement>('#alBefore'), source.getChannelData(0), '#97a0a6');
+    drawWave($<HTMLCanvasElement>('#alAfter'), new Float32Array(0), '#f8f5ec');
   }
 
   /**
@@ -154,7 +154,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
         const out = await process(held, audioCtx());
         const before = held.getChannelData(0);
         const after = out.getChannelData(0);
-        drawWave($<HTMLCanvasElement>('#alAfter'), after, '#4bb3e0');
+        drawWave($<HTMLCanvasElement>('#alAfter'), after, '#f8f5ec');
         const format = $<HTMLSelectElement>('#alFormat').value as 'wav' | 'mp3';
         say(t(format === 'mp3' ? 'audiolevel.say.encoding' : 'audiolevel.say.saving'));
         const blob = await encodeAudio(out, format);
