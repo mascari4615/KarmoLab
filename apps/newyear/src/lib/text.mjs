@@ -36,6 +36,8 @@ export const TEXT = {
   momentAt: 'Time of the moment',
   video: 'Video',
   untitled: 'YouTube video',
+  onYouTube: 'Watch on YouTube',
+  byOnYouTube: (name) => `${name} on YouTube`,
   title: 'Title',
   work: 'From',
   moment: 'Moment',

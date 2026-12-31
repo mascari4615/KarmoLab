@@ -72,6 +72,7 @@ test('장면 목록의 모양', () => {
     assert.ok(!ids.has(s.id), `겹치는 id ${s.id}`);
     ids.add(s.id);
     assert.match(s.videoId, /^[\w-]{11}$/, s.id);
+    assert.ok(s.channel, `${s.id} 올린 채널`);
     assert.doesNotMatch(s.title + (s.work || ''), /[가-힣]/, `${s.id} 이름은 영어`);
     assert.ok(s.title && s.moment, `${s.id} 글`);
     assert.ok(Number.isFinite(s.hit) && s.hit > 0, `${s.id} hit`);

@@ -2,6 +2,7 @@
  * 장면 목록. 한 줄이 시각표의 한 편.
  *
  *   videoId  유튜브 영상
+ *   channel  그 영상을 올린 유튜브 채널. 이 사이트가 올린 것이 아님을 메뉴에서 보임
  *   hit      그 영상에서 자정에 와야 할 순간 (초). 영상마다 직접 잰 값이고, 같은 곡이라도 영상이 바뀌면 다시 재야 함
  *   from     어디서부터 틀지 (초, 기본 0)
  *   title, work 화면에 보일 이름과 작품. 영어
@@ -24,6 +25,7 @@ export const SCENES = [
     work: "JoJo's Bizarre Adventure: Golden Wind",
     moment: '"아리베데르치" 뒤 정적을 깨고 음악이 터지는 순간',
     videoId: 'WKGs20VchQs',
+    channel: 'Satô Benkei',
     hit: 22.12,
     measured: 'audio',
     still: 3,
@@ -34,6 +36,7 @@ export const SCENES = [
     work: 'Chainsaw Man opening, Kenshi Yonezu',
     moment: '뮤직비디오에서 트럭이 들이받는 순간',
     videoId: 'M2cckDmNLMI',
+    channel: 'Kenshi Yonezu',
     hit: 129.65,
     measured: 'frame',
     still: 2,
@@ -44,19 +47,10 @@ export const SCENES = [
     work: 'Neon Genesis Evangelion opening',
     moment: '푸른 빛이 걷히고 제목 로고가 떠오르는 순간',
     videoId: '-nKj7IWw9q8',
+    channel: 'LumiqicTheSecond',
     hit: 15.5,
     measured: 'user',
     still: 2, crop: 1.34,
-  },
-  {
-    id: 'avengers-assemble',
-    title: 'Avengers Assemble',
-    work: 'Avengers: Endgame',
-    moment: '캡틴이 "어셈블" 을 말하는 순간',
-    videoId: '4WGMhicoCa8',
-    hit: 148.25,
-    measured: 'audio',
-    crop: 1.35,
   },
   {
     id: 'happy-new-year',
@@ -64,6 +58,7 @@ export const SCENES = [
     title: 'Happy New Year',
     moment: '첫 후렴 "Happy New Year" 가 시작되는 순간',
     videoId: '3Uo0JAUWijM',
+    channel: 'ABBA',
     hit: 47.55,
     measured: 'audio',
     still: 1, crop: 1.24,
@@ -74,6 +69,7 @@ export const SCENES = [
     work: 'PSY',
     moment: '"오빤 강남스타일" 뒤 비트가 터지는 순간',
     videoId: '9bZkp7q19f0',
+    channel: 'officialpsy',
     hit: 71.3,
     measured: 'audio',
     still: 1,
@@ -84,6 +80,7 @@ export const SCENES = [
     title: 'Never Gonna Give You Up',
     moment: '첫 후렴이 시작되는 순간',
     videoId: 'dQw4w9WgXcQ',
+    channel: 'Rick Astley',
     hit: 43.3,
     measured: 'lyric',
     still: 2, crop: 1.38,
@@ -94,6 +91,7 @@ export const SCENES = [
     work: 'Neon Genesis Evangelion',
     moment: '첫 사람이 박수치며 축하를 건네는 순간',
     videoId: 'hf1DkBQRQj4',
+    channel: 'ChowMains',
     hit: 14.72,
     measured: 'frame',
     still: 1, crop: 1.34,
@@ -104,6 +102,7 @@ export const SCENES = [
     work: 'Your Name., RADWIMPS',
     moment: '첫 후렴이 시작되는 순간',
     videoId: 'PDSkFeMVNFs',
+    channel: 'RADWIMPS',
     hit: 69.28,
     measured: 'lyric',
   },
@@ -113,6 +112,7 @@ export const SCENES = [
     work: 'Persona 3 Reload',
     moment: '11시 59분이 0시로 넘어가며 시계가 초록으로 바뀌는 순간',
     videoId: '1CVyrAaZNEo',
+    channel: 'Ajax Drinker',
     hit: 4.83,
     measured: 'frame',
     still: 2,
