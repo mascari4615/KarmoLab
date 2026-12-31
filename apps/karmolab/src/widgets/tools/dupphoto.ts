@@ -47,7 +47,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     container.innerHTML = `
       <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px;">
         <div>
-          <label class="field-label" for="dpFiles">${esc(t('dupphoto.label.files'))}</label>
+          <label class="field-label" for="dpFiles" title="${esc(t('dupphoto.note.noDelete'))}">${esc(t('dupphoto.label.files'))}</label>
           <input type="file" id="dpFiles" name="photos" accept="image/*" multiple aria-label="${esc(t('dupphoto.label.files'))}">
         </div>
         <div>
@@ -57,8 +57,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         <button class="btn btn-ghost" id="dpCopy">${esc(t('dupphoto.btn.copy'))}</button>
       </div>
       <div id="dpGroups"></div>
-      <div class="tool-status" id="dpStatus">${esc(t('dupphoto.status.idle'))}</div>
-      <p class="tool-hint">${esc(t('dupphoto.note.noDelete'))}</p>
+      <div class="tool-status" id="dpStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -93,7 +92,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       $<HTMLElement>('#dpStrictVal').textContent = String(threshold);
       if (photos.length === 0) {
         $<HTMLElement>('#dpGroups').innerHTML = '';
-        status.textContent = t('dupphoto.status.idle');
+        status.textContent = '';
         return;
       }
       const groups = group(photos, threshold);

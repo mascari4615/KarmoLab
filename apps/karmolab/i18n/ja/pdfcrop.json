@@ -9,7 +9,6 @@
   "pdfcrop.opt.same": "全ページ同じ大きさで（おすすめ）",
   "pdfcrop.label.preview": "1ページ目のプレビュー。赤い線の内側だけが残ります",
   "pdfcrop.btn.run": "切ってダウンロード",
-  "pdfcrop.status.idle": "ファイルはブラウザの中だけで扱われます。どこにも送りません。",
   "pdfcrop.say.scanning": "余白を調べています... {i} / {n}",
   "pdfcrop.stat.saved": "減る面積",
   "pdfcrop.stat.pages": "ページ数",

@@ -96,7 +96,7 @@ import { escapeHtml as esc } from './shared/text';
 
           container.innerHTML = `
             <div id="pcRows"></div>
-            <div class="tool-status" role="status" aria-live="polite">${esc(t('percent.status.idle'))}</div>
+            <div class="tool-status" role="status" aria-live="polite"></div>
           `;
           const rowsEl = container.querySelector('#pcRows') as HTMLElement;
 

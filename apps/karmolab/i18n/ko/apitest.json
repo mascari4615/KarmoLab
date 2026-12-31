@@ -11,7 +11,6 @@
   "apitest.btn.mock": "목 응답 만들기",
   "apitest.copy.curl": "curl 명령을 복사했습니다",
   "apitest.copy.mock": "목 응답 표를 복사했습니다",
-  "apitest.status.idle": "OpenAPI 문서를 붙여넣으세요",
   "apitest.status.ok": "{title}, 연산 {n}개",
   "apitest.status.bad": "못 읽었습니다. {msg}",
   "apitest.status.sending": "보내는 중...",

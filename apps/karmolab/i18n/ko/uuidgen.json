@@ -15,7 +15,6 @@
   "uuidgen.opt.symbols": "비밀번호에 기호 포함",
   "uuidgen.btn.gen": "생성",
   "uuidgen.btn.copy": "전체 복사",
-  "uuidgen.status.idle": "모두 브라우저의 암호학적 난수(crypto.getRandomValues)로 만들며 서버로 전송하지 않습니다.",
   "uuidgen.mdd": "겹칠 리 없는 이름표, 찍어 드릴게요.",
   "uuidgen.unit.count": "개",
   "uuidgen.unit.len": "자",

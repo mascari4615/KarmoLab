@@ -17,7 +17,6 @@
   "jsonfmt.mode.minify": "圧縮",
   "jsonfmt.mode.sort": "キー順に並べ替え",
   "jsonfmt.mode.escape": "文字列エスケープ",
-  "jsonfmt.status.idle": "JSON を貼り付けるとすぐ整形されます。",
   "jsonfmt.status.empty": "入力が空です。",
   "jsonfmt.status.valid": "有効な JSON, {shape}, {note}, {n}文字",
   "jsonfmt.status.syntax": "構文エラー。{msg}",

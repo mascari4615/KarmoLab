@@ -7,7 +7,6 @@
   "chain.t03": "Hello",
   "chain.t06": "Chain",
   "chain.say.07": "An example is in. Try pressing Run",
-  "chain.say.08": "There is an example in it. Try pressing Run",
   "chain.unknownTool": "Unknown tool: {id} (available: {known} ...)",
   "chain.unknownOp": "{id} has no \"{op}\" (available: {ops})",
   "chain.noAlgo": "{algo} is not available on this screen",

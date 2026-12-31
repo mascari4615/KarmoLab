@@ -197,10 +197,7 @@ import { readInvocation } from '../../lib/tool-url';
               .join('');
 
             const baseName = ZONES.find(([z]) => z === baseSel.value);
-            status.textContent = t('worldclock.status', {
-              city: baseName ? cityName(baseName[1]) : '',
-              when: when.value ? t('worldclock.at') : t('worldclock.now')
-            });
+            status.textContent = '';
             status.className = 'tool-status ok';
           }
 

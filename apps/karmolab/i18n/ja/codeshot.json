@@ -10,7 +10,6 @@
   "codeshot.btn.save": "PNG 保存",
   "codeshot.btn.copy": "クリップボードへ",
   "codeshot.status.idle": "コードを貼るとすぐ描きます",
-  "codeshot.status.ready": "描けました",
   "codeshot.status.saved": "保存しました",
   "codeshot.status.copied": "クリップボードに入れました",
   "codeshot.status.noclip": "このブラウザは画像コピーを塞いでいます。保存をお使いください",

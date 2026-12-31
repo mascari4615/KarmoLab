@@ -20,7 +20,6 @@
   "my-ai.connection.gemini_consumers": "Shared by chat, text, and image features",
   "my-ai.connection.vertex_consumers": "Shared by Vertex text and image features",
   "my-ai.connection.manage": "Manage APIs in Settings",
-  "my-ai.t01": "How much is left per subscription. Asked live where possible; otherwise the value from the last time you used that tool.",
   "my-ai.t02": "Refresh",
   "my-ai.t04": "Just read",
   "my-ai.t10": "No figure",

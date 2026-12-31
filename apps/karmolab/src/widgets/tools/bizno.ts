@@ -47,7 +47,7 @@ import { t, loadNamespace } from '../../lib/i18n';
             </div>
             <div class="tool-display" id="bzMark">. </div>
             <div class="tool-list" id="bzOut"></div>
-            <div class="tool-status" id="bzStatus">${esc(t('bizno.status.idle'))}</div>
+            <div class="tool-status" id="bzStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -66,7 +66,7 @@ import { t, loadNamespace } from '../../lib/i18n';
             if (!digits) {
               mark.textContent = '. ';
               out.innerHTML = '';
-              status.textContent = t('bizno.status.idle');
+              status.textContent = '';
               status.className = 'tool-status';
               return;
             }

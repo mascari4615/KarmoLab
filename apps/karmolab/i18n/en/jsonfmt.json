@@ -17,7 +17,6 @@
   "jsonfmt.mode.minify": "Minify",
   "jsonfmt.mode.sort": "Sort keys",
   "jsonfmt.mode.escape": "Escape string",
-  "jsonfmt.status.idle": "Paste JSON and it is tidied right away.",
   "jsonfmt.status.empty": "Nothing to read yet.",
   "jsonfmt.status.valid": "Valid JSON, {shape}, {note}, {n} characters",
   "jsonfmt.status.syntax": "Syntax error. {msg}",

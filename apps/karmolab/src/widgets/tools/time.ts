@@ -116,12 +116,6 @@ import { t, loadNamespace } from '../../lib/i18n';
       return t('time.meta.none', undefined, '못 알아들음');
     }
 
-    const how = document.createElement('div');
-    how.className = 'tm-how';
-    how.id = 'tmHow';
-    how.textContent = t('time.how', { how: p.how }, `${p.how} 로 읽었습니다`);
-    box.appendChild(how);
-
     const faces = document.createElement('div');
     faces.className = 'tm-faces';
     faces.id = 'tmFaces';
@@ -240,7 +234,6 @@ import { t, loadNamespace } from '../../lib/i18n';
     styled = true;
     const el = document.createElement('style');
     el.textContent = `
-.tm-how{font-size:var(--font-size-2xs);opacity:.6;margin-bottom:8px;}
 .tm-faces{display:grid;gap:5px;margin-bottom:12px;}
 .tm-face{display:flex;justify-content:space-between;gap:10px;align-items:baseline;cursor:copy;
   padding:7px 11px;border-radius:var(--radius-xl);border:1px solid var(--border);}

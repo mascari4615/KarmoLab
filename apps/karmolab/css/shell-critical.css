@@ -3094,15 +3094,6 @@ html[data-skin="field"][data-theme="dark"] {
 .sidebar-tab .sidebar-tab-label { display: none; white-space: nowrap; }
 .sidebar-tab.active { color: var(--text-primary); box-shadow: inset 0 -3px 0 var(--mark); padding-right: 10px; }
 .sidebar-tab.active .sidebar-tab-label { display: inline; }
-.sidebar-list-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 12px 6px;
-    font-size: var(--font-size-3xs);
-    color: var(--text-tertiary);
-}
-.sidebar-list-count { color: var(--text-tertiary); }
 .sidebar-list { display: flex; flex-direction: column; gap: var(--row-gap); padding: 0 8px; }
 
 .sidebar-now { margin-bottom: 8px; }
@@ -3147,7 +3138,6 @@ html[data-sidebar="rail"] .sidebar-tabs { flex-direction: column; align-items: c
 html[data-sidebar="rail"] .sidebar-tab { width: 32px; height: 32px; padding: 0; justify-content: center; }
 html[data-sidebar="rail"] .sidebar-tab.active { padding: 0; }
 html[data-sidebar="rail"] .sidebar-tab .sidebar-tab-label,
-html[data-sidebar="rail"] .sidebar-list-head,
 html[data-sidebar="rail"] .sidebar-list { display: none; }
 
 html[data-skin="field"][data-view="tool"] .app-bg {
@@ -3342,12 +3332,6 @@ html[data-view="tool"] .app-wm::before { content: 'TOOL'; }
 }
 html[data-skin="field"] .app-wm::after { opacity: 1; }
 
-.landing-label {
-    display: block;
-    margin: 0 0 8px;
-    font-size: var(--font-size-2xs);
-    color: var(--text-tertiary);
-}
 html[data-skin="field"] .landing-title {
     font-family: var(--font-display);
     font-weight: 800;
@@ -3364,7 +3348,6 @@ html[data-skin="field"] .landing-pulse-line b { font-family: var(--font-display)
     font-size: var(--font-size-4xs);
     color: var(--text-tertiary);
 }
-html[data-skin="field"] .sidebar-list-head { text-transform: none; letter-spacing: .12em; }
 html[data-skin="field"] .sidebar-user {
     margin: 0 8px 8px;
     background: linear-gradient(90deg, var(--band) 70%, color-mix(in srgb, var(--band) 82%, transparent));
@@ -3386,14 +3369,7 @@ html[data-skin="field"] .sidebar-user .header-account-blank { background: var(--
     padding-bottom: 0;
     margin-bottom: var(--space-lg);
 }
-.tool-page-hero-no { display: none; }
 .tool-page-hero-main { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; min-width: 0; }
-.tool-page-hero-label {
-    display: block;
-    margin: 0;
-    font-size: var(--font-size-3xs);
-    color: var(--text-tertiary);
-}
 .tool-page-hero-title { margin: 0; font-size: var(--font-size-display-sm); letter-spacing: -.02em; }
 .tool-page-hero-desc { margin: 0; display: flex; align-items: center; gap: 8px; }
 
@@ -3414,7 +3390,6 @@ html[data-skin="field"] .sidebar-user .header-account-blank { background: var(--
     transform: skewX(var(--skew));
     border-radius: var(--chip-radius);
 }
-.tool-page-hero-rule { display: none; }
 
 html[data-skin="field"] .tool-page-hero-actions .tool-pin-star { border-color: var(--text-primary); }
 
@@ -3437,29 +3412,17 @@ html[data-skin="field"] .header-crumb-sep { font-size: 0; }
 html[data-skin="field"] .header-crumb-sep::before { font-size: var(--font-size-4xs); }
 html[data-skin="field"] .header-crumb .header-now { font-family: var(--font-mono); font-size: var(--font-size-4xs); letter-spacing: .16em; font-weight: 500; }
 
-.pf-shell { counter-reset: pf 1; }
 .pf-shell .pf-head {
 
     background: var(--plate);
-    padding: 36px 14px 14px;
+    padding: 14px;
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
     box-shadow: var(--plate-shadow);
-}
-.pf-shell .pf-head::before {
-    content: '01 재료 / 붙여넣기 / 파일';
-    position: absolute;
-    left: 0; right: 0; top: 0;
-    height: 32px;
-    padding: 0 14px;
-    display: flex; align-items: center;
-    font-size: var(--font-size-2xs);
-    color: var(--text-tertiary);
 }
 .pf-shell .pf-paste textarea,
 .pf-shell .pf-drop { border-radius: 0; border: 0; background: transparent; padding: 6px 4px; font-size: var(--font-size-sm); }
 .pf-shell.pf-shell .pf-paste textarea { min-height: 420px; }
-.pf-shell .pf-paste-hint { font-size: var(--font-size-2xs); color: var(--text-tertiary); }
-.pf-shell .pf-group { counter-increment: pf; margin-bottom: 18px; }
+.pf-shell .pf-group { margin-bottom: 18px; }
 .pf-shell .pf-group-label {
     display: flex; align-items: center; gap: 8px;
     opacity: 1;
@@ -3468,12 +3431,6 @@ html[data-skin="field"] .header-crumb .header-now { font-family: var(--font-mono
     font-size: var(--font-size-2xs);
     color: var(--text-primary);
     margin-bottom: 8px;
-}
-.pf-shell .pf-group-label::before {
-    content: counter(pf, decimal-leading-zero);
-    font-family: var(--hero-font);
-    font-size: var(--font-size-md);
-    color: var(--text-tertiary);
 }
 .pf-shell .pf-grid { display: flex; flex-wrap: wrap; gap: 6px; }
 .pf-shell .pf-job {

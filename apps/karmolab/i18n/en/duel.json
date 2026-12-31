@@ -24,7 +24,6 @@
   "duel.btn.ghost": "Ghost",
   "duel.btn.again": "One more",
   "duel.btn.copy": "Copy the link",
-  "duel.status.idle": "Make a link and send it over. The duel starts the moment they open it.",
   "duel.status.waiting": "Waiting for a rival... send them the link.",
   "duel.status.joining": "Joining the room...",
   "duel.status.metGuest": "Connected! Starting shortly.",

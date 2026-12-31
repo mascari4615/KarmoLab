@@ -7,7 +7,6 @@
   "voicerec.format.mp3": "MP3. 작음",
   "voicerec.format.wav": "WAV. 손실 없음",
   "voicerec.label.result": "녹음한 소리. 들어 보고 받으세요",
-  "voicerec.status.idle": "시작을 누르면 브라우저가 마이크 사용을 물어봅니다. 녹음은 어디에도 올라가지 않습니다.",
   "voicerec.err.unsupported": "이 브라우저는 녹음을 지원하지 않아요. 크롬, 엣지, 사파리 최신 버전에서 열어 보세요.",
   "voicerec.err.denied": "마이크를 쓸 수 없어요. 브라우저 주소창의 자물쇠에서 마이크 권한을 허용해 주세요.",
   "voicerec.say.recording": "녹음 중입니다. 막대가 움직이면 소리가 들어오고 있는 것입니다.",

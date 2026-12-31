@@ -6,7 +6,6 @@
   "palette.value.count": "8 colours",
   "palette.btn.hex": "Copy every HEX",
   "palette.btn.css": "Copy as CSS variables",
-  "palette.status.idle": "The image is processed in your browser only and is never sent anywhere.",
   "palette.err.allTransparent": "No pixel has a colour to read (the image is fully transparent).",
   "palette.err.notImage": "Only image files can be opened.",
   "palette.err.open": "Could not open the image.",

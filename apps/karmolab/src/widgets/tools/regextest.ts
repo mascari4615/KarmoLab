@@ -38,7 +38,7 @@ import { merged, parse as parseRegex, pieces as regexPieces, toRailroad, type Pi
           Mdd.linePreset('tool_run', { msg: t('regextest.mdd') });
           container.innerHTML = `
             <div class="field-group">
-              <label class="field-label" for="rxInput">${esc(t('regextest.label.pattern'))}</label>
+              <label class="field-label" for="rxInput" title="${esc(t('regextest.note.flags'))}">${esc(t('regextest.label.pattern'))}</label>
               <div style="display:flex; gap:8px; align-items:center;">
                 <span style="color:var(--text-tertiary); font-family:var(--font-mono);">/</span>
                 <input type="text" id="rxPattern" class="mono-input" placeholder="[a-z]+" style="flex:1;">
@@ -48,7 +48,7 @@ import { merged, parse as parseRegex, pieces as regexPieces, toRailroad, type Pi
               <div class="tool-chips">
                 ${presets().map((p, i) => `<button type="button" class="tool-chip rx-preset" data-i="${i}">${p.label}</button>`).join('')}
               </div>
-              <div class="tool-status" style="margin-top:var(--space-sm);">${esc(t('regextest.note.flags'))}</div>
+              <div class="tool-status" style="margin-top:var(--space-sm);"></div>
             </div>
 
             <div class="tool-split">
@@ -142,7 +142,7 @@ import { merged, parse as parseRegex, pieces as regexPieces, toRailroad, type Pi
                 replaced.textContent = t('regextest.err.replace') + (e instanceof Error ? e.message : String(e));
               }
             } else {
-              replaced.innerHTML = t('regextest.hint.replace');
+              replaced.textContent = '';
             }
 
             explain(pat);

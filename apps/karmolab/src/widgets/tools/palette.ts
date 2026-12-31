@@ -97,7 +97,7 @@ import { t, loadNamespace } from '../../lib/i18n';
               <button class="btn btn-ghost" id="plCopyCss">${esc(t('palette.btn.css'))}</button>
             </div>
 
-            <div class="tool-status" id="plStatus">${esc(t('palette.status.idle'))}</div>
+            <div class="tool-status" id="plStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

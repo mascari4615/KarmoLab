@@ -114,7 +114,7 @@ import { parsePages } from '../../core/pdftool';
               <button class="btn btn-ghost" id="pdClear">${esc(t('pdftool.btn.clear'))}</button>
             </div>
 
-            <div class="tool-status" id="pdStatus">${esc(t('pdftool.status.idle'))}</div>
+            <div class="tool-status" id="pdStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

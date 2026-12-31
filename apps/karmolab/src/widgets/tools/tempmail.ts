@@ -77,7 +77,7 @@ import {
       </div>
 
       <div id="tmCode" style="display:none; border:1px solid var(--border); border-radius:var(--radius-xl); padding:10px 12px; margin-bottom:10px;">
-        <div class="tool-sublabel">${esc(t('tempmail.code.label'))}</div>
+        <div class="tool-sublabel" title="${esc(t('tempmail.note.limits'))}">${esc(t('tempmail.code.label'))}</div>
         <div style="display:flex; gap:10px; align-items:center;">
           <code id="tmCodeValue" style="font-size:1.6em; letter-spacing:.08em; user-select:all;"></code>
           <button class="btn btn-ghost" id="tmCodeCopy">${esc(t('tempmail.btn.copy'))}</button>
@@ -86,7 +86,6 @@ import {
 
       <div id="tmList"></div>
       <div class="tool-status" id="tmStatus">${esc(t('tempmail.status.idle'))}</div>
-      <p class="tool-hint tool-note">${esc(t('tempmail.note.limits'))}</p>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

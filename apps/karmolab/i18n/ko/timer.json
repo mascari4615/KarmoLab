@@ -20,7 +20,6 @@
   "timer.btn.full": "전체화면",
   "timer.btn.lap": "랩",
   "timer.btn.copyLaps": "랩 기록 복사",
-  "timer.status.idle": "시간을 넣고 시작을 누르세요. 탭을 옮겨도 정확히 셉니다.",
   "timer.status.runningKept": "진행 중... (창을 닫아도 이어집니다)",
   "timer.status.running": "진행 중...",
   "timer.status.done": "시간 종료!",

@@ -181,7 +181,7 @@ import { download } from './shared/image';
               mode === 'make' ? t('ziptool.drop.make') : t('ziptool.drop.open');
             $<HTMLElement>('#zpLevelWrap').style.display = mode === 'make' ? '' : 'none';
             $<HTMLButtonElement>('#zpRun').style.display = mode === 'make' ? '' : 'none';
-            say(mode === 'make' ? t('ziptool.say.makeHint') : t('ziptool.say.openHint'));
+            say('');
           }
 
           function accept(list: FileList | File[]): void {

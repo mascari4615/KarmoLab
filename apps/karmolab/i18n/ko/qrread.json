@@ -22,7 +22,6 @@
   "qrread.out.label": "읽은 내용",
   "qrread.btn.copy": "복사",
   "qrread.btn.open": "열기",
-  "qrread.status.idle": "그림은 브라우저 안에서만 읽습니다. 어디에도 올리지 않습니다.",
   "qrread.status.loadingDecoder": "QR 해독기를 불러오는 중...",
   "qrread.error.decoderFailed": "QR 해독기를 불러오지 못했습니다",
   "qrread.status.read": "읽었어요. 무엇인지 확인하고 여세요. QR 은 눈으로 확인할 수 없습니다.",

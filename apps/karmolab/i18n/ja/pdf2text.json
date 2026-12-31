@@ -8,7 +8,6 @@
   "pdf2text.btn.copy": "コピー",
   "pdf2text.btn.save": "txt で保存",
   "pdf2text.ph.out": "抜き出した文字がここに出ます",
-  "pdf2text.status.idle": "ファイルはブラウザの中だけで扱われます。文書は送りません。",
   "pdf2text.say.loadingLib": "PDF の処理系を読み込んでいます...",
   "pdf2text.err.lib": "PDF の処理系を読み込めませんでした",
   "pdf2text.say.opening": "{name} を開いています...",

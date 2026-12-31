@@ -55,7 +55,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       <div id="bmHeavy" class="tool-list"></div>
       <div class="tool-sublabel">${esc(t('bundlemap.label.dupes'))}</div>
       <div id="bmDupes" class="tool-list"></div>
-      <div class="tool-status" id="bmStatus">${esc(t('bundlemap.status.idle'))}</div>
+      <div class="tool-status" id="bmStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -127,7 +127,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         $<HTMLElement>('#bmPic').innerHTML = '';
         $<HTMLElement>('#bmHeavy').innerHTML = '';
         $<HTMLElement>('#bmDupes').innerHTML = '';
-        status.textContent = t('bundlemap.status.idle');
+        status.textContent = '';
         return;
       }
       try {

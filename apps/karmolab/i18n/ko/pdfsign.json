@@ -8,7 +8,6 @@
   "pdfsign.label.size": "서명 크기",
   "pdfsign.label.preview": "미리보기. 서명을 놓을 자리를 누르세요",
   "pdfsign.btn.run": "서명 넣고 내려받기",
-  "pdfsign.status.idle": "문서는 브라우저 안에서만 다뤄집니다. 어디에도 올리지 않습니다.",
   "pdfsign.say.drawn": "서명을 그렸어요. 미리보기에서 놓을 자리를 누르세요.",
   "pdfsign.say.loadingLib": "PDF 처리기를 불러오는 중...",
   "pdfsign.err.lib": "PDF 처리기를 불러오지 못했습니다",

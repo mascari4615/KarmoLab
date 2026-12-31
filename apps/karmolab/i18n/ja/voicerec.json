@@ -7,7 +7,6 @@
   "voicerec.format.mp3": "MP3. 小さい",
   "voicerec.format.wav": "WAV. 劣化なし",
   "voicerec.label.result": "録音した音。聞いてからダウンロード",
-  "voicerec.status.idle": "始めるを押すとブラウザがマイクの使用を聞いてきます。録音はどこにも上がりません。",
   "voicerec.err.unsupported": "このブラウザは録音に対応していません。最新の Chrome・Edge・Safari で開いてみてください。",
   "voicerec.err.denied": "マイクが使えません。アドレスバーの鍵マークからマイクの許可を出してください。",
   "voicerec.say.recording": "録音中です。バーが動いていれば音が入っています。",

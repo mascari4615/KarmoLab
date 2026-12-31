@@ -10,7 +10,6 @@
   "pdfwatermark.angle.flat": "가로",
   "pdfwatermark.angle.upright": "세로",
   "pdfwatermark.btn.run": "워터마크 넣고 내려받기",
-  "pdfwatermark.status.idle": "파일은 브라우저 안에서만 다뤄집니다. 문서를 올리지 않습니다.",
   "pdfwatermark.err.canvas": "canvas 없음",
   "pdfwatermark.err.draw": "그리기 실패",
   "pdfwatermark.tab": "워터마크",

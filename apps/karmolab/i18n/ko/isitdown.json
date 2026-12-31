@@ -2,7 +2,6 @@
   "isitdown.tab": "확인",
   "isitdown.label.url": "안 되는 주소를 적으세요",
   "isitdown.btn.run": "재 보기",
-  "isitdown.status.idle": "주소를 넣으면 대상과 늘 살아 있는 곳 셋을 같이 잽니다",
   "isitdown.status.badUrl": "주소 같지 않습니다. 예: naver.com",
   "isitdown.status.working": "{host} 와 대조군을 재는 중...",
   "isitdown.verdict.up": "{host} 는 지금 대답합니다. 저쪽은 살아 있습니다",

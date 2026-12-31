@@ -1,13 +1,11 @@
 {
   "adventure.t01": "Endless text adventure",
-  "adventure.t02": "A KarmoWorld adventure with Timeto as GM. α/β/γ/δ/ε are in. ζ (Tauri save) / θ (essence extraction) / κ (sample) come next.",
   "adventure.t03": "⚙ Settings",
   "adventure.t04": "⚙ Close settings",
   "adventure.t05": "Carry on an unfinished adventure",
   "adventure.t06": "Carry on",
   "adventure.t07": "Throw it away",
   "adventure.t08": "New adventure. Choose the cast",
-  "adventure.t09": "Choose the NPCs to write into the detailed context when the adventure starts (0-3; new NPCs are picked up automatically as you go)",
   "adventure.t10": "Start the adventure",
   "adventure.t11": "(Start the adventure. Write the opening narrative and the first choices.)",
   "adventure.t12": "(the GM's narrative goes here)",

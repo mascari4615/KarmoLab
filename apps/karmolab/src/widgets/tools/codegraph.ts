@@ -56,9 +56,8 @@ interface ZipArchive {
     Mdd.linePreset('tool_run', { msg: t('codegraph.mdd') });
     container.innerHTML = `
       <div class="field-group">
-        <label class="field-label" for="cgFile">${esc(t('codegraph.label.file'))}</label>
+        <label class="field-label" for="cgFile" title="${esc(t('codegraph.note.skip'))}">${esc(t('codegraph.label.file'))}</label>
         <input type="file" id="cgFile" name="zip" accept=".zip" aria-label="${esc(t('codegraph.label.file'))}">
-        <p style="font-size:var(--font-size-xs); color:var(--text-secondary); margin-top:6px;">${esc(t('codegraph.note.skip'))}</p>
       </div>
       <div id="cgPic" style="overflow:auto; margin-bottom:10px;"></div>
       <div class="tool-sublabel">${esc(t('codegraph.label.cycles'))}</div>
@@ -73,7 +72,7 @@ interface ZipArchive {
           <div id="cgOrphans" class="tool-list"></div>
         </div>
       </div>
-      <div class="tool-status" id="cgStatus">${esc(t('codegraph.status.idle'))}</div>
+      <div class="tool-status" id="cgStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

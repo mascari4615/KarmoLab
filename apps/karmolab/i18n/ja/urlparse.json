@@ -5,7 +5,6 @@
   "urlparse.btn.encode": "エンコード（文字 → %EC）",
   "urlparse.btn.strip": "追跡パラメータを消す",
   "urlparse.btn.copy": "コピー",
-  "urlparse.status.idle": "アドレスを入れると、部品に分けて見せます。",
   "urlparse.warn.notUrl": "完全なアドレスではありません（http:// で始まらないと分解できません）。エンコード変換はそのままできます。",
   "urlparse.row.protocol": "プロトコル",
   "urlparse.row.host": "ホスト",

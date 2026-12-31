@@ -22,7 +22,6 @@
   "qrread.out.label": "What it says",
   "qrread.btn.copy": "Copy",
   "qrread.btn.open": "Open",
-  "qrread.status.idle": "Images are read inside your browser only. Nothing is uploaded.",
   "qrread.status.loadingDecoder": "Fetching the QR decoder...",
   "qrread.error.decoderFailed": "Could not load the QR decoder",
   "qrread.status.read": "Read it. Check what it is before you open it. A QR cannot be judged by eye.",

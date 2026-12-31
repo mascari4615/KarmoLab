@@ -1,7 +1,6 @@
 {
   "explainshell.tab": "読み解く",
   "explainshell.label.line": "コマンド行",
-  "explainshell.status.local": "貼り付けた行はこのブラウザから出ません",
   "explainshell.unknown": "辞書にありません",
   "explainshell.danger.head": "注意",
   "explainshell.seg": "コマンド {n}",

@@ -41,7 +41,7 @@ import { markLive } from './shared/say';
             </div>
 
             <div class="tool-list" id="upParts"></div>
-            <div class="tool-status" id="upStatus">${esc(t('urlparse.status.idle'))}</div>
+            <div class="tool-status" id="upStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -57,7 +57,7 @@ import { markLive } from './shared/say';
             const raw = input.value.trim();
             if (!raw) {
               parts.innerHTML = '';
-              status.textContent = t('urlparse.status.idle');
+              status.textContent = '';
               status.className = 'tool-status';
               return;
             }

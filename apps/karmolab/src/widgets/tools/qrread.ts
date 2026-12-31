@@ -117,7 +117,7 @@ import { statusLine } from './shared/say';
               </div>
             </div>
 
-            <div class="tool-status" id="qrStatus">${esc(t('qrread.status.idle'))}</div>
+            <div class="tool-status" id="qrStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

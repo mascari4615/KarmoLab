@@ -7,7 +7,6 @@
   "voicerec.format.mp3": "MP3. Small",
   "voicerec.format.wav": "WAV. No quality loss",
   "voicerec.label.result": "What you recorded. Listen, then download",
-  "voicerec.status.idle": "Hit start and your browser will ask to use the microphone. Nothing gets uploaded anywhere.",
   "voicerec.err.unsupported": "This browser cannot record. Try a recent Chrome, Edge or Safari.",
   "voicerec.err.denied": "The microphone is not available. Allow microphone access from the lock icon in the address bar.",
   "voicerec.say.recording": "Recording. If the bars move, sound is coming in.",

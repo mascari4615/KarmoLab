@@ -135,7 +135,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       </div>
       <div class="tool-sublabel">${esc(t('apitest.label.answer'))}</div>
       <pre id="apAnswer" class="mono-input" style="white-space:pre-wrap; padding:10px; margin:0; min-height:120px; overflow:auto;"></pre>
-      <div class="tool-status" id="apStatus">${esc(t('apitest.status.idle'))}</div>
+      <div class="tool-status" id="apStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -200,7 +200,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         opBox.innerHTML = '';
         $<HTMLElement>('#apParams').innerHTML = '';
         $<HTMLElement>('#apRequest').textContent = '';
-        status.textContent = t('apitest.status.idle');
+        status.textContent = '';
         return;
       }
       try {

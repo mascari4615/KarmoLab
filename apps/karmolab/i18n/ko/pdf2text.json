@@ -8,7 +8,6 @@
   "pdf2text.btn.copy": "복사",
   "pdf2text.btn.save": "txt 로 받기",
   "pdf2text.ph.out": "뽑은 글자가 여기에 나옵니다",
-  "pdf2text.status.idle": "파일은 브라우저 안에서만 다뤄집니다. 문서를 올리지 않습니다.",
   "pdf2text.say.loadingLib": "PDF 처리기를 불러오는 중...",
   "pdf2text.err.lib": "PDF 처리기를 불러오지 못했습니다",
   "pdf2text.say.opening": "{name} 을 여는 중...",

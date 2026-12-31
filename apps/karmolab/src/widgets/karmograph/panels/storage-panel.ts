@@ -35,11 +35,9 @@ export function renderStoragePanel(ctx: PanelCtx): void {
       </div>`).join('')}
     </div>
     ${ctx.hasRescue?.() ? `<div class="km-hint km-rescue" data-km="st-rescue-note">${esc(t('karmograph.rescue.kept'))}</div>` : ''}
-    <button class="btn ${ctx.hasRescue?.() ? 'btn-primary' : 'btn-ghost'}" data-km="st-prev">${esc(t('karmograph.stPrev.label'))}</button>
-    <div class="km-hint">${t('karmograph.hint11', { em: `<b>${esc(t('karmograph.rep.msg5'))}</b>` })}</div>
+    <button class="btn ${ctx.hasRescue?.() ? 'btn-primary' : 'btn-ghost'}" data-km="st-prev" title="${esc(t('karmograph.hint11', { em: t('karmograph.rep.msg5') }))}">${esc(t('karmograph.stPrev.label'))}</button>
     <button class="btn btn-primary" data-km="st-backup">${esc(t('karmograph.stBackup.label'))}</button>
-    <button class="btn btn-ghost" data-km="st-restore">${esc(t('karmograph.stRestore.label'))}</button>
-    <div class="km-hint">${t('karmograph.hint12', { em: `<b>${esc(t('karmograph.rep.msg6'))}</b>` })}</div>
+    <button class="btn btn-ghost" data-km="st-restore" title="${esc(t('karmograph.hint12', { em: t('karmograph.rep.msg6') }))}">${esc(t('karmograph.stRestore.label'))}</button>
     <button class="btn btn-ghost" data-km="st-close">${esc(t('karmograph.stClose.label'))}</button>`;
 
   (side.querySelector('[data-km="st-close"]') as HTMLButtonElement).onclick = ctx.goNode;

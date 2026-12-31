@@ -44,7 +44,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     container.innerHTML = `
       <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px;">
         <div>
-          <label class="field-label" for="pmFiles">${esc(t('photomap.label.files'))}</label>
+          <label class="field-label" for="pmFiles" title="${esc(t('photomap.note.noTiles'))}">${esc(t('photomap.label.files'))}</label>
           <input type="file" id="pmFiles" name="photos" accept="image/jpeg,image/*" multiple aria-label="${esc(t('photomap.label.files'))}">
         </div>
         <div>
@@ -63,8 +63,7 @@ import { t, loadNamespace } from '../../lib/i18n';
           <div id="pmDays" class="tool-list"></div>
         </div>
       </div>
-      <div class="tool-status" id="pmStatus">${esc(t('photomap.status.idle'))}</div>
-      <p class="tool-hint">${esc(t('photomap.note.noTiles'))}</p>
+      <div class="tool-status" id="pmStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -83,7 +82,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         $<HTMLElement>('#pmDots').innerHTML = '';
         $<HTMLElement>('#pmPlaces').innerHTML = '';
         $<HTMLElement>('#pmDays').innerHTML = '';
-        status.textContent = noPlace> 0 ? t('photomap.status.noneWithGps', { n: noPlace }) : t('photomap.status.idle');
+        status.textContent = noPlace> 0 ? t('photomap.status.noneWithGps', { n: noPlace }) : '';
         return;
       }
 

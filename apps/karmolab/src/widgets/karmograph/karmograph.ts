@@ -1417,9 +1417,8 @@ import {
          겹쳐 문장이 중간에서 잘리고, 잘린 안내는 안 읽는다. 실측: ...고를 수 있어에서 끊겼다.
          선 잇는 법은 시트를 올리면 나오는 시작 갈래와 도움말(?)이 맡는다. */
       el.innerHTML = '<div class="km-empty-in">' +
-        t('karmograph.touch.msg') +
         t(touch ? 'karmograph.touch.msg2Touch' : 'karmograph.touch.msg2') +
-        (touch ? '' : t('karmograph.touch.msg3') + t('karmograph.touch.msg4')) +
+        (touch ? '' : t('karmograph.touch.msg3')) +
         '</div>';
 
       // 안내는 클릭을 통과시키지만(pointer-events:none) 버튼만은 눌려야 한다.
@@ -1851,8 +1850,7 @@ import {
         sideEl.innerHTML = (empty ? '' : pickHint) +
           (!empty ? '' : `
             <div class="field-group">
-              <label>${esc(t('karmograph.renderSide.msg2'))}</label>
-              <div class="km-hint">${t('karmograph.packHint', { what: `<b>${esc(t('karmograph.renderSide.msg3'))}</b>` })}</div>
+              <label title="${esc(t('karmograph.packHint', { what: t('karmograph.renderSide.msg3') }))}">${esc(t('karmograph.renderSide.msg2'))}</label>
               <div class="km-intent">${intents.map((it) => `
                 <button data-km="intent" data-key="${it.packId}">
                   <span class="km-intent-ico">${it.icon}</span>
@@ -2082,7 +2080,6 @@ import {
         .concat(cols.map((c) => ({ key: c, name: c })));
       sideEl.classList.remove('hidden');
       sideEl.innerHTML = `
-        <div class="km-hint">${esc(t('karmograph.table.hint', { n: String(rows.length) }))}</div>
         <div class="km-tablewrap"><table class="km-tbl">
           <thead><tr>${head.map((h) => `<th><button class="btn btn-ghost" data-km="tbl-sort"`
             + ` data-key="${escapeAttr(h.key)}">${esc(h.name)}${arrow(h.key)}</button></th>`).join('')}</tr></thead>
@@ -2259,12 +2256,11 @@ import {
         `}
         <div data-km="link-sections">${renderLinkSections(panelCtx, node)}</div>
         <div class="field-group">
-          <label>${esc(t('karmograph.labelOf.msg4'))}</label>
+          <label title="${esc(t('karmograph.linkStart.hint'))}">${esc(t('karmograph.labelOf.msg4'))}</label>
           <select data-km="link-kind">${edgeKindOptions()}</select>
           <!-- 손으로는 카드 오른쪽 점을 끌면 된다. 이 단추는 **자판, 화면낭독기로 쓰는 길**이다
                (KL-271 R1: 같은 일을 하던 카드 위 ↝ 는 지웠다). -->
           <button class="btn btn-ghost" data-km="link-start">${linkingFrom === node.id ? t('karmograph.linkStart.label') : t('karmograph.linkStart.label2')}</button>
-          <div class="km-hint">${esc(t('karmograph.linkStart.hint'))}</div>
           ${linkingFrom === node.id ? t('karmograph.labelOf.msg5') : ''}
         </div>
         <div class="field-group">

@@ -64,7 +64,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
               <textarea id="tcList" rows="5" spellcheck="false" placeholder="7:45&#10;8:20&#10;6:50"></textarea>
             </div>
             <div class="cc-stats cc-stats-early" id="tcSum"></div>
-            <div class="tool-status" id="tcStatus">${esc(t('timecalc.status.idle'))}</div>
+            <div class="tool-status" id="tcStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -112,7 +112,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
                 }`) +
               row(t('timecalc.row.minutes'), t('timecalc.value.min', { n: delta })) +
               row(t('timecalc.row.decimal'), t('timecalc.value.hour', { n: (delta / 60).toFixed(2) }));
-            status.textContent = t('timecalc.status.idle');
+            status.textContent = '';
             status.className = 'tool-status ok';
             Toolbox.trackUse?.('add');
           }

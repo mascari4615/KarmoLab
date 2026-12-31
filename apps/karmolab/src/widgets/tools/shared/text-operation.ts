@@ -74,7 +74,7 @@ export function mountTextOperation(
   if (seeded?.input !== undefined) input = seeded.input;
   host.innerHTML = `
     <section class="op-surface" data-operation="${escapeHtml(operation.id)}">
-      <header><h2>${escapeHtml(taskText(i18nPrefix, operation.id, 'title', operation.title))}</h2><p>${escapeHtml(taskText(i18nPrefix, operation.id, 'desc', operation.description))}</p></header>
+      <header><h2 title="${escapeHtml(taskText(i18nPrefix, operation.id, 'desc', operation.description))}">${escapeHtml(taskText(i18nPrefix, operation.id, 'title', operation.title))}</h2></header>
       <label class="field-label" for="opInput">${escapeHtml(t('text.op.ui.input', undefined, '입력'))}</label>
       <textarea id="opInput" rows="8" spellcheck="false"></textarea>
       <div class="op-controls">${controls.map((control) => {
@@ -109,7 +109,7 @@ export function mountTextOperation(
   const run = (): void => {
     const value = operation.run(source.value, values());
     result.value = value.output;
-    status.textContent = value.status;
+    status.textContent = source.value.trim() ? value.status : '';   /* 빈 칸에 넣으라고 또 적지 않음 */
     status.className = `tool-status${source.value ? ' ok' : ''}`;
   };
   source.addEventListener('input', run);

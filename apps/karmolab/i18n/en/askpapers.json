@@ -3,7 +3,6 @@
   "askpapers.label.q": "What to ask the papers",
   "askpapers.placeholder": "does attention improve translation quality?",
   "askpapers.btn.run": "Ask",
-  "askpapers.status.idle": "It asks eight papers and shows only the ones that answer",
   "askpapers.say.needQ": "Write what you want to ask",
   "askpapers.say.asking": "Searching papers for \"{q}\"...",
   "askpapers.say.none": "No papers found for that. Try different words",

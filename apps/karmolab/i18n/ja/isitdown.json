@@ -2,7 +2,6 @@
   "isitdown.tab": "確認",
   "isitdown.label.url": "つながらない住所を書いてください",
   "isitdown.btn.run": "測ってみる",
-  "isitdown.status.idle": "対象と、いつも生きている三つを同時に測ります",
   "isitdown.status.badUrl": "住所ではなさそうです。例: example.com",
   "isitdown.status.working": "{host} と対照を測っています...",
   "isitdown.verdict.up": "{host} は今答えています。向こうは生きています",

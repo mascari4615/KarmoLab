@@ -1,13 +1,12 @@
 {
   "epoch.tab": "변환",
-  "epoch.label.stamp": "타임스탬프. 10자리 초, 13자리 밀리초, 16자리 마이크로초, 19자리 나노초",
+  "epoch.label.stamp": "타임스탬프",
   "epoch.label.human": "사람이 읽는 시각",
   "epoch.btn.now": "지금",
   "epoch.btn.copySec": "초 복사",
   "epoch.btn.copyMs": "밀리초 복사",
   "epoch.status.idle": "숫자를 넣으면 시각이, 시각을 고르면 숫자가 바뀝니다.",
   "epoch.say.fromDate": "시각에서 타임스탬프를 만들었습니다.",
-  "epoch.say.now": "지금 시각입니다.",
   "epoch.say.fromUrl": "주소로 받은 시각입니다.",
   "epoch.say.readAs": "{unit}로 읽었습니다.",
   "epoch.copy.sec": "초 단위로 복사했어요",
@@ -24,5 +23,6 @@
   "epoch.unit.sec": "초 (10자리)",
   "epoch.unit.ms": "밀리초 (13자리)",
   "epoch.unit.us": "마이크로초 (16자리)",
-  "epoch.unit.ns": "나노초 (19자리)"
+  "epoch.unit.ns": "나노초 (19자리)",
+  "epoch.label.stampTitle": "10자리 초, 13자리 밀리초, 16자리 마이크로초, 19자리 나노초"
 }

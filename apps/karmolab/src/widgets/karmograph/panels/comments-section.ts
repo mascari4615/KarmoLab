@@ -31,8 +31,7 @@ export function commentsSectionHtml(ctx: PanelCtx, onId: string): string {
   const rows = listOf(ctx).filter((c) => c.on === onId).sort((a, b) => a.at - b.at);
   return `
     <div class="km-field">
-      <label>${esc(t('karmograph.comments.label'))} ${rows.length === 0 ? '' : `<span class="km-group-count">${rows.length}</span>`}</label>
-      <div class="km-hint">${t('karmograph.commentsPile', { em: `<b>${esc(t('karmograph.rows.msg'))}</b>` })}</div>
+      <label title="${esc(t('karmograph.commentsPile', { em: t('karmograph.rows.msg') }))}">${esc(t('karmograph.comments.label'))} ${rows.length === 0 ? '' : `<span class="km-group-count">${rows.length}</span>`}</label>
       ${rows.map((c) => `<div class="km-link-row">
         <span class="km-link-name">${esc(c.text)}</span>
         <span class="km-group-count">${esc(ago(c.at))}</span>

@@ -1,7 +1,6 @@
 {
   "bizno.tab": "검사",
-  "bizno.label.number": "번호. 하이픈은 있어도 없어도 됩니다",
-  "bizno.status.idle": "계산이 맞아도 실제 등록 여부는 알 수 없습니다. 그건 국세청 조회가 필요합니다.",
+  "bizno.label.number": "번호",
   "bizno.status.bizOk": "형식상 올바른 번호입니다. 실제 등록 여부는 국세청 조회가 필요합니다.",
   "bizno.status.bizBad": "마지막 자리가 계산과 안 맞습니다. 오타일 가능성이 큽니다.",
   "bizno.status.corpOk": "형식상 올바른 번호입니다.",

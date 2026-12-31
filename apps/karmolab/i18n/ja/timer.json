@@ -20,7 +20,6 @@
   "timer.btn.full": "全画面",
   "timer.btn.lap": "ラップ",
   "timer.btn.copyLaps": "ラップをコピー",
-  "timer.status.idle": "時間を入れて開始を押してください。タブを移動しても正確に数えます。",
   "timer.status.runningKept": "進行中...（ウィンドウを閉じても続きます）",
   "timer.status.running": "進行中...",
   "timer.status.done": "時間になりました！",

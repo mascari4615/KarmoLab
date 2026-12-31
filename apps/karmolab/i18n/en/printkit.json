@@ -21,7 +21,6 @@
   "printkit.weekday.fri": "Fri",
   "printkit.weekday.sat": "Sat",
   "printkit.status.idle": "Pick the kind of paper you need",
-  "printkit.status.ok": "Drawn at {w}×{h} mm",
   "printkit.status.making": "Building the PDF...",
   "printkit.status.saved": "Saved as PDF",
   "printkit.err.pdfLib": "Could not load the PDF library",

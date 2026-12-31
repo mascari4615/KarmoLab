@@ -49,7 +49,7 @@ import { t, loadNamespace } from '../../lib/i18n';
               </div>
               <p class="tool-sublabel" style="margin-top:var(--space-sm);">${esc(t('filehash.lookup.how', undefined, '파일은 여전히 안 나갑니다. 누르면 64자리 검사값만 그 사이트 주소에 실립니다. 해시로는 파일을 되돌릴 수 없습니다.'))}</p>
             </div>
-            <div class="tool-status" id="fhStatus">${esc(t('filehash.status.idle'))}</div>
+            <div class="tool-status" id="fhStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

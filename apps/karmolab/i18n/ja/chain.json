@@ -7,7 +7,6 @@
   "chain.t03": "こんにちは",
   "chain.t06": "つなぎ",
   "chain.say.07": "例を入れました。実行を押してみてください",
-  "chain.say.08": "例が入っています。実行を押してみてください",
   "chain.unknownTool": "知らないツールです: {id} (あるもの: {known} ...)",
   "chain.unknownOp": "{id} に{op}はありません (あるもの: {ops})",
   "chain.noAlgo": "この画面では {algo} を求められません",

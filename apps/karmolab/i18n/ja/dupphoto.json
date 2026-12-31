@@ -1,12 +1,11 @@
 {
   "dupphoto.mdd": "似ているものをまとめます。",
   "dupphoto.tab": "似た写真",
-  "dupphoto.label.files": "写真を複数 (ブラウザの外に出ません)",
+  "dupphoto.label.files": "写真を複数",
   "dupphoto.label.strict": "どれくらい似ていれば同じ組",
   "dupphoto.btn.copy": "消す名前をコピー",
   "dupphoto.keep": "これを残す",
   "dupphoto.group": "{n} 枚, 消すと {saved} 空きます",
-  "dupphoto.status.idle": "写真を複数選んでください",
   "dupphoto.status.reading": "{n} 枚を読み込み中...",
   "dupphoto.status.none": "{n} 枚の中に似たものはありません",
   "dupphoto.status.found": "組 {groups} 個, すべて消すと {saved} 空きます",

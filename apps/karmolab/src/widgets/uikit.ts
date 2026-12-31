@@ -311,10 +311,9 @@ import { t, loadNamespace } from '../lib/i18n';
                     .map(
                         (p) => `<section class="kit-part">
   <div class="kit-part-head">
-    <span class="kit-part-name">${esc(p.name)}</span>
+    <span class="kit-part-name" title="${esc(p.note || '')}">${esc(p.name)}</span>
     <code class="kit-part-classes">${esc(p.classes)}</code>
   </div>
-  ${p.note ? `<p class="tool-hint">${esc(p.note)}</p>` : ''}
   <div class="kit-part-body">${p.html}</div>
 </section>`
                     )
@@ -327,8 +326,7 @@ import { t, loadNamespace } from '../lib/i18n';
   <div class="kit-part-head"><span class="kit-part-name">${esc(g.group)}</span></div>
   <div class="kit-tokens">${g.names.map((n) => `<div class="kit-token"><span class="kit-token-chip" style="background:var(${n})"></span><code>${esc(n)}</code><span class="tool-list-dim">${esc(cs.getPropertyValue(n).trim())}</span></div>`).join('')}</div>
 </section>`).join('');
-        container.innerHTML = `<p class="tool-hint">${esc(t('uikit.hint', { n: PARTS.length }))}</p>
-${cards}
+        container.innerHTML = `${cards}
 <h2 class="tool-sublabel">${esc(t('uikit.tokens', undefined, '토큰'))}</h2>
 <div class="kit-parts">${swatches}</div>`;
         container.querySelectorAll<HTMLButtonElement>('[data-toast]').forEach((btn) => {

@@ -41,8 +41,7 @@ export function renderManyPanel(ctx: PanelCtx): void {
   const { side, esc } = ctx;
   side.classList.remove('hidden');
   side.innerHTML = `
-    <h4>${esc(t('karmograph.many.title', { n: String(ctx.selectedMany().length) }))} <button class="btn btn-ghost km-h4btn" data-km="many-close">${esc(t('karmograph.manyClose.label'))}</button></h4>
-    <div class="km-hint">${t('karmograph.hint05', { em: `<b>${esc(t('karmograph.manyPanel.txt'))}</b>` })}</div>
+    <h4 title="${esc(t('karmograph.hint05', { em: t('karmograph.manyPanel.txt') }))}">${esc(t('karmograph.many.title', { n: String(ctx.selectedMany().length) }))} <button class="btn btn-ghost km-h4btn" data-km="many-close">${esc(t('karmograph.manyClose.label'))}</button></h4>
     ${betweenHtml(ctx)}
     <div class="km-field">
       <label>${esc(t('karmograph.manyPanel.txt2'))}</label>
@@ -60,7 +59,7 @@ export function renderManyPanel(ctx: PanelCtx): void {
       </select>
     </div>
     <div class="km-field">
-      <label>${esc(t('karmograph.align.label'))}</label>
+      <label title="${esc(t('karmograph.align.hint'))}">${esc(t('karmograph.align.label'))}</label>
       <div class="km-alignbar">
         <button class="btn btn-ghost" data-km="al" data-how="left" title="${esc(t('karmograph.align.left'))}">⇤</button>
         <button class="btn btn-ghost" data-km="al" data-how="hcenter" title="${esc(t('karmograph.align.hcenter'))}">⇹</button>
@@ -73,18 +72,16 @@ export function renderManyPanel(ctx: PanelCtx): void {
         <button class="btn btn-ghost" data-km="sp" data-axis="x" title="${esc(t('karmograph.align.spreadX'))}">⇿</button>
         <button class="btn btn-ghost" data-km="sp" data-axis="y" title="${esc(t('karmograph.align.spreadY'))}">↕</button>
       </div>
-      <div class="km-hint">${esc(t('karmograph.align.hint'))}</div>
     </div>
     <div class="km-field">
-      <label>${esc(t('karmograph.manyPanel.txt5'))}</label>
-      <div class="km-hint">${t('karmograph.hint06', { em: `<b>${esc(t('karmograph.manyPanel.txt6'))}</b>` })}</div>
+      <label title="${esc(t('karmograph.hint06', { em: t('karmograph.manyPanel.txt6') }))}">${esc(t('karmograph.manyPanel.txt5'))}</label>
       <div class="km-link-row">
         <input type="text" data-km="stamp-name" placeholder="${esc(t('karmograph.stampName.ph'))}" />
         <button class="btn btn-ghost" data-km="stamp-save">${esc(t('karmograph.stampSave.label'))}</button>
       </div>
     </div>
     <div class="km-field">
-      <label>${esc(t('karmograph.manyPanel.txt7'))}</label>
+      <label title="${esc(t('karmograph.manyPanel.txt8'))}">${esc(t('karmograph.manyPanel.txt7'))}</label>
       <div class="km-table">
         ${ctx.selectedMany().map((id) => {
           const n = ctx.spec().nodes.find((x) => x.id === id);
@@ -98,7 +95,6 @@ export function renderManyPanel(ctx: PanelCtx): void {
           </div>`;
         }).join('')}
       </div>
-      <div class="km-hint">${esc(t('karmograph.manyPanel.txt8'))}</div>
     </div>
     <button class="btn btn-danger" data-km="many-del">${esc(t('karmograph.many.delAll', { n: String(ctx.selectedMany().length) }))}</button>
 `;

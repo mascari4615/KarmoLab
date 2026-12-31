@@ -5,7 +5,6 @@
   "screenrec.btn.stop": "止める",
   "screenrec.btn.save": "ダウンロード",
   "screenrec.label.result": "録画した画面。確かめてからダウンロード",
-  "screenrec.status.idle": "始めるを押すと、どの画面を撮るかブラウザが聞いてきます。録画ファイルはどこにも上がりません。",
   "screenrec.err.unsupported": "このブラウザは画面録画に対応していません。Chrome・Edge で開いてみてください。",
   "screenrec.err.notStarted": "録画は始まりませんでした。",
   "screenrec.warn.noMic": "マイクが使えないので画面の音だけ録ります。",

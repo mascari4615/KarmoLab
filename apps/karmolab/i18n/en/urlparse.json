@@ -5,7 +5,6 @@
   "urlparse.btn.encode": "Encode (letters → %EC)",
   "urlparse.btn.strip": "Remove tracking parameters",
   "urlparse.btn.copy": "Copy",
-  "urlparse.status.idle": "Paste a URL and it gets laid out piece by piece.",
   "urlparse.warn.notUrl": "That is not a complete URL (it has to start with http:// to be split up). Encoding still works.",
   "urlparse.row.protocol": "Protocol",
   "urlparse.row.host": "Host",

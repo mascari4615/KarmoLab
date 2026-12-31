@@ -9,7 +9,6 @@
   "pdfredact.label.drag": "Drag over what to hide. You can move between pages as you go",
   "pdfredact.btn.save": "Download the redacted PDF",
   "pdfredact.btn.undo": "Undo the last one",
-  "pdfredact.status.idle": "The file stays in your browser. Nothing is uploaded anywhere.",
   "pdfredact.stat.total": "Areas hidden",
   "pdfredact.stat.onPage": "On this page",
   "pdfredact.stat.pages": "Pages",

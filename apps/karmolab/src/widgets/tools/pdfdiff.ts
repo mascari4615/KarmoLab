@@ -201,7 +201,7 @@ import { createPdf, download, loadPdfJs, loadPdfLib, openForEdit, openForRead, p
               </label>
             </div>
 
-            <div class="tool-status" id="pdStatus">${esc(t('pdfdiff.status.idle'))}</div>
+            <div class="tool-status" id="pdStatus"></div>
             <div id="pdOut" class="pd-out"></div>
           `;
 

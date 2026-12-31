@@ -123,7 +123,7 @@ import { markLive } from './shared/say';
               <button class="btn btn-ghost" id="nwClear">${esc(t('numword.btn.clear'))}</button>
             </div>
             <div class="tool-list" id="nwOut"></div>
-            <div class="tool-status" id="nwStatus">${esc(t('numword.status.idle'))}</div>
+            <div class="tool-status" id="nwStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -161,7 +161,7 @@ import { markLive } from './shared/say';
             korEl.value = toKorean(numEl.value, formal.checked);
             syncing = false;
             render();
-            status.textContent = numEl.value ? t('numword.status.toKor') : t('numword.status.idle');
+            status.textContent = '';
             status.className = 'tool-status' + (numEl.value ? ' ok' : '');
             Toolbox.trackUse?.('to-korean');
           }
@@ -175,7 +175,7 @@ import { markLive } from './shared/say';
             numEl.value = n;
             syncing = false;
             render();
-            status.textContent = n ? t('numword.status.toNum') : t('numword.status.bad');
+            status.textContent = n ? '' : t('numword.status.bad');
             status.className = 'tool-status' + (n ? ' ok' : ' error');
             Toolbox.trackUse?.('to-number');
           });
@@ -190,7 +190,7 @@ import { markLive } from './shared/say';
             numEl.value = '';
             korEl.value = '';
             out.innerHTML = '';
-            status.textContent = t('numword.status.idle');
+            status.textContent = '';
             status.className = 'tool-status';
           };
 

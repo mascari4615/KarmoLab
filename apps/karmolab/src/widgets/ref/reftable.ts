@@ -66,14 +66,14 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
 
     container.innerHTML = `
       <div class="field-group">
-        <input type="text" class="rt-search" placeholder="${spec.placeholder}">
+        <input type="text" class="rt-search" placeholder="${spec.placeholder}" title="${esc(spec.note || t('reference.tapToCopy'))}">
         <div class="tool-chips rt-chips" style="margin-top:10px;">
           <button type="button" class="tool-chip active" data-group="">${esc(t('reference.t01'))}</button>
           ${groups.map((g) => `<button type="button" class="tool-chip" data-group="${g}">${g}</button>`).join('')}
         </div>
       </div>
       <div class="rt-body ${layout === 'grid' ? 'rt-grid' : 'rt-list'}"></div>
-      <div class="tool-status rt-status" style="margin-top:12px;">${spec.note || t('reference.tapToCopy')}</div>
+      <div class="tool-status rt-status" style="margin-top:12px;"></div>
     `;
 
     const search = container.querySelector('.rt-search') as HTMLInputElement;
@@ -124,9 +124,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
         };
       });
 
-      status.textContent = list.length
-        ? t('reference.countNote', { n: list.length.toLocaleString(locale()), note: spec.note || t('reference.tapCopies') })
-        : t('reference.t02');
+      status.textContent = list.length ? '' : t('reference.t02');
     }
 
     search.addEventListener('input', render);

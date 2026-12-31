@@ -60,7 +60,6 @@
   "recall.tracks.tag": "Tracks",
   "recall.tracks.head.first": "Pick the tracks you are on right now.",
   "recall.tracks.head": "Change tracks",
-  "recall.tracks.sub": "Questions come only from picked tracks. Unpicked ones are not lost; turn one on and its overdue items come back first.",
   "recall.tracks.save": "Use these",
   "recall.tracks.all": "All",
   "recall.tracks.none": "Clear",

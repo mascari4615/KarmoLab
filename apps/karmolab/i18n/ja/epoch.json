@@ -1,13 +1,12 @@
 {
   "epoch.tab": "変換",
-  "epoch.label.stamp": "タイムスタンプ。10桁は秒, 13桁はミリ秒, 16桁はマイクロ秒, 19桁はナノ秒",
+  "epoch.label.stamp": "タイムスタンプ",
   "epoch.label.human": "人が読む時刻",
   "epoch.btn.now": "今",
   "epoch.btn.copySec": "秒をコピー",
   "epoch.btn.copyMs": "ミリ秒をコピー",
   "epoch.status.idle": "数字を入れると時刻が、時刻を選ぶと数字が変わります。",
   "epoch.say.fromDate": "時刻からタイムスタンプを作りました。",
-  "epoch.say.now": "今の時刻です。",
   "epoch.say.fromUrl": "リンクから受け取った時刻です。",
   "epoch.say.readAs": "{unit}として読みました。",
   "epoch.copy.sec": "秒単位でコピーしました",
@@ -24,5 +23,6 @@
   "epoch.unit.sec": "秒（10桁）",
   "epoch.unit.ms": "ミリ秒（13桁）",
   "epoch.unit.us": "マイクロ秒（16桁）",
-  "epoch.unit.ns": "ナノ秒（19桁）"
+  "epoch.unit.ns": "ナノ秒（19桁）",
+  "epoch.label.stampTitle": "10桁は秒, 13桁はミリ秒, 16桁はマイクロ秒, 19桁はナノ秒"
 }

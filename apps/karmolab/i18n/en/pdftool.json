@@ -13,7 +13,6 @@
   "pdftool.angle.270": "90° counter-clockwise",
   "pdftool.btn.run": "Run and download",
   "pdftool.btn.clear": "Clear",
-  "pdftool.status.idle": "Files stay inside your browser and are never uploaded.",
   "pdftool.say.loadingLib": "Loading the PDF engine...",
   "pdftool.err.lib": "Could not load the PDF engine",
   "pdftool.list.nth": "#{n}",

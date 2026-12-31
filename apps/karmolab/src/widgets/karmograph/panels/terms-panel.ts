@@ -24,8 +24,7 @@ export function renderTermsPanel(ctx: PanelCtx): void {
     { id: 'wavy', label: t('karmograph.arrowGlyph.msg4') }, { id: 'crack', label: t('karmograph.arrowGlyph.msg5') },
   ];
   side.innerHTML = `
-    <h4>${esc(t('karmograph.arrowGlyph.msg6'))}</h4>
-    <div class="km-hint">${t('karmograph.termsOwn', { em: `<b>${esc(t('karmograph.arrowGlyph.msg7'))}</b>` })}</div>
+    <h4 title="${esc(t('karmograph.termsOwn', { em: t('karmograph.arrowGlyph.msg7') }))}">${esc(t('karmograph.arrowGlyph.msg6'))}</h4>
     <div class="km-field">
       <label>${ctx.esc(t('karmograph.terms.nodeKinds', { n: String(ctx.terms.nodeKinds.length) }))}</label>
       ${ctx.terms.nodeKinds

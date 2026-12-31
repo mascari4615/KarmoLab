@@ -193,7 +193,7 @@ import { readInvocation } from '../../lib/tool-url';
                   )
                   .join('')
               : `<div class="tool-list-row"><span class="tool-list-val">${esc(t('workdays.list.none'))}</span></div>`;
-            if (!status.className.includes('error')) say(t('workdays.status.listed'), 'ok');
+            if (!status.className.includes('error')) say('');
             Toolbox.trackUse?.('calc');
           }
 

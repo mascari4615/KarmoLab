@@ -11,7 +11,6 @@
   "mesh3d.err.09": "삼각형이 하나도 없습니다. 빈 파일일 수 있습니다",
   "mesh3d.t10": "(단위는 파일에 안 적혀 있습니다. 3D 프린터 쪽은 대개 mm)",
   "mesh3d.say.11": "저장할 그림을 못 만들었습니다",
-  "mesh3d.say.12": "STL, OBJ 파일을 고르세요. 파일은 기기 밖으로 나가지 않습니다",
   "mesh3d.err.shader": "셰이더 오류: {why}",
   "mesh3d.err.link": "WebGL 연결 오류: {why}",
   "mesh3d.info": "삼각형 {n}개, 크기 {x} × {y} × {z}",

@@ -15,7 +15,6 @@
   "timecapsule.btn.seal": "잠그기",
   "timecapsule.btn.copy": "주소 복사",
   "timecapsule.status.opening": "잠긴 편지를 여는 중...",
-  "timecapsule.status.idle": "편지를 적고 열릴 때를 고르면, 그 전에는 아무도 못 여는 주소가 나옵니다.",
   "timecapsule.note": "열쇠는 <b>공개 무작위 시계</b>가 그날 내놓는 값으로만 맞춰집니다. 만든 사람도, 받은 사람도, 이 사이트도 그 전에는 못 엽니다. 컴퓨터 시계를 바꿔도 열리지 않습니다. 대신 그 공개 시계가 계속 돌아야 열립니다.",
   "timecapsule.err.empty": "편지를 적어 주세요.",
   "timecapsule.err.tooSoon": "열리는 때는 지금보다 1분 넘게 뒤여야 합니다.",

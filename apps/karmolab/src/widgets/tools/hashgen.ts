@@ -66,7 +66,7 @@ import { t, loadNamespace } from '../../lib/i18n';
           Mdd.linePreset('tool_run', { msg: t('hashgen.mdd') });
           container.innerHTML = `
             <div class="field-group">
-              <label class="field-label" for="hgInput">${esc(t('hashgen.label.input'))}</label>
+              <label class="field-label" for="hgInput" title="${esc(t('hashgen.note'))}">${esc(t('hashgen.label.input'))}</label>
               <textarea id="hgInput" placeholder="${esc(t('hashgen.ph.input'))}" style="min-height:120px;"></textarea>
             </div>
             <div class="field-group">
@@ -78,7 +78,7 @@ import { t, loadNamespace } from '../../lib/i18n';
               </div>
               <div id="hgOut" class="tool-list"></div>
             </div>
-            <div class="tool-status" id="hgNote">${esc(t('hashgen.note'))}</div>
+            <div class="tool-status" id="hgNote"></div>
           `;
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
           const input = $<HTMLTextAreaElement>('#hgInput');

@@ -16,7 +16,6 @@
   "time.preview.fail": "Couldn't work out when that is",
   "time.pasted": "Chosen moment",
   "time.sample": "tomorrow 3pm",
-  "time.how": "Read as \"{how}\"",
   "time.none": "Couldn't work out when that is. Try \"tomorrow 3pm\"",
   "time.meta.none": "not understood",
   "time.group.date": "Date math",
