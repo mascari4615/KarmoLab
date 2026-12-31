@@ -44,6 +44,24 @@ export function originFor(host, fallback) {
 /** 이 저장소의 파일 (`home/at/<이름>/`) 로 답하는 소개 장. bot.* 은 봇 서버 API 라 벼루는 byeoru.* */
 export const PAGE_HOSTS = ['byeoru', 'launcher', 'maid'];
 
+/** 저장분을 새 주소로 건네는 장 (`home/at/lab/moved/`). 옛 주소 둘에서만 열림 */
+export const isMovedPath = (host, pathname) => ['lab', 'edit'].includes(kindOf(host)) && /^\/moved\/(send\.js)?$/.test(pathname);
+
+/**
+ * 빈 KarmoLab (memo change.karmotoys). 제 장은 뿌리와 서비스 워커뿐이고 나머지 경로는 새 자리로.
+ * 돌려주는 값: { file } 이면 `home/at/lab` 의 파일, { to } 면 301
+ */
+export function emptyLab(url) {
+  const p = url.pathname;
+  if (p === '/' || p === '/index.html') return { file: '/at/lab/' };
+  if (p === '/lot.js' || p === '/sw.js') return { file: '/at/lab' + p };
+  if (/^\/(karmo|canon)\.css$/.test(p)) return { file: p };
+  // 스토어 두 곳에 개인정보처리방침 주소로 등록돼 있음
+  if (/^\/extension(\/|$)/.test(p)) return { to: 'https://help.mascari4615.com/services/extension/' };
+  if (/^(\/(en|ja))?\/t\/arcade(\/|\.md$|$)/.test(p)) return { to: 'https://arcade.mascari4615.com/' + url.search };
+  return { to: 'https://toys.mascari4615.com' + p + url.search };
+}
+
 /** 런처 설치 파일. 최신 판 번호는 런처가 스스로 업데이트할 때 읽는 파일에서 */
 export const LAUNCHER_LATEST = 'https://github.com/mascari4615/KarmoLab/releases/download/launcher-updater/latest.json';
 export function launcherSetup(version) {
