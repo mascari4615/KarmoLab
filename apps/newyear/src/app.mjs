@@ -10,7 +10,7 @@
 import { SCENES } from './scenes.mjs';
 import { TEXT } from './lib/text.mjs';
 import { targetFor, faceText, showSlot, slotMoment, sceneIndex, standIn, leadSeconds, nearestNewYear, utcText, BEAT_MS, BEAT_AFTER_MS } from './lib/time.mjs';
-import { joinRoom, createCursors, createFlow, STAGE_W, STAGE_H } from './lib/together.mjs';
+import { joinRoom, createCursors, createFlow, createSpots, STAGE_W, STAGE_H } from './lib/together.mjs';
 import { ScenePlayer, loadYouTubeApi } from './lib/player.mjs';
 import { measureClock } from './lib/clock.mjs';
 import { HOME, ROOM_KEEP_MS, readRoom, openRoom, roomKey, ownScene } from './lib/room.mjs';
@@ -86,6 +86,7 @@ let idleTimer = 0;
 let room = null;
 const cursors = createCursors($('cursors'));
 const flow = createFlow($('flow'), $('count'));
+const spotOf = createSpots();
 
 const now = () => Date.now() + state.offset;
 /** 방의 그 순간 { at, done, year }. done 은 그 순간부터 보일 글, year 는 새해 방에만 */
@@ -771,7 +772,8 @@ function startRoom() {
     },
     onChat(d) {
       const mine = d.id === state.myId;
-      if (state.show.messages) flow(d.text, mine);
+      const spot = spotOf(d.id, d.text, now());
+      if (state.show.messages) flow(d.text, spot, mine);
       if (mine) chatDone(true);
     },
     onRefuse: () => chatDone(false),

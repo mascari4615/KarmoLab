@@ -156,6 +156,41 @@ export function createCursors(layer) {
   };
 }
 
+/** 글을 0 이상 1 미만의 고른 수로. 어느 기계에서나 같은 값 */
+function spread(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 16), 2246822507);
+  h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
+}
+
+const SPOT_MS = 30000;
+/**
+ * 글이 나올 높이 (0 에서 1). 서버가 정해 주지 않아도 같은 방 사람은 같은 값을 냄
+ * 모두에게 같은 것만 씀: 보낸 사람 번호, 글, 맞춰 둔 시계의 30초 칸, 그 칸에서 같은 글이 몇 번째인지
+ */
+export function createSpots() {
+  const seen = new Map();
+  let span = 0;
+  return (id, text, ms) => {
+    // 칸이 넘어가는 때를 15초와 45초로. 자정과 장면의 순간 (0초, 30초) 에 글이 몰리므로
+    const at = Math.floor((ms + SPOT_MS / 2) / SPOT_MS);
+    if (at !== span) seen.clear();
+    span = at;
+    const key = `${id} ${text}`;
+    const nth = seen.get(key) || 0;
+    seen.set(key, nth + 1);
+    return spread(`${at} ${nth} ${key}`);
+  };
+}
+
+/** 그 높이의 줄. 차 있으면 아래로 내려가며 (끝이면 위에서 다시) 빈 줄. 없으면 -1 */
+export function pickRow(rows, spot, isFree) {
+  const from = Math.floor(spot * rows.length);
+  return [...rows.slice(from), ...rows.slice(0, from)].find(isFree) ?? -1;
+}
+
 const FLOW_MS = 8000;
 const MAX_WAITING = 40;
 const WAIT_MS = 6000; // 이보다 오래 줄 선 글은 때를 놓친 것
@@ -165,24 +200,24 @@ export function createFlow(layer, number) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   /** 줄마다 마지막 글이 {다 들어온 때, 다 나간 때} */
   const lanes = [];
-  /** @type {{ text: string, mine: boolean, at: number }[]} */
+  /** @type {{ text: string, spot: number, mine: boolean, at: number }[]} */
   let waiting = [];
   let timer = 0;
 
-  /** 새 글의 머리가 왼쪽 끝에 닿기 전에 앞 글이 나가 있을 줄 가운데 아무 줄. 없으면 -1 */
-  function freeLane(width, W, now, count, lineH) {
+  /** 새 글의 머리가 왼쪽 끝에 닿기 전에 앞 글이 나가 있을 줄. 없으면 -1 */
+  function freeLane(spot, width, W, now, count, lineH) {
     const reach = now + (FLOW_MS * W) / (W + width);
-    const free = [];
-    for (let i = 0; i < count; i += 1) if (!lanes[i] || (lanes[i].inside <= now && lanes[i].gone <= reach)) free.push(i);
+    const isFree = (i) => !lanes[i] || (lanes[i].inside <= now && lanes[i].gone <= reach);
     const top = layer.getBoundingClientRect().top;
     const box = number.getBoundingClientRect();
-    const clear = free.filter((i) => top + (i + 1) * lineH <= box.top || top + i * lineH >= box.bottom);
-    const pick = clear.length ? clear : free;
-    return pick.length ? pick[Math.floor(Math.random() * pick.length)] : -1;
+    const rows = [...Array(count).keys()];
+    const isClear = (i) => top + (i + 1) * lineH <= box.top || top + i * lineH >= box.bottom;
+    const lane = pickRow(rows.filter(isClear), spot, isFree);
+    return lane < 0 ? pickRow(rows, spot, isFree) : lane;
   }
 
   /** 띄웠으면 true, 빈 줄이 없으면 false */
-  function launch({ text }) {
+  function launch({ text, spot }) {
     const lineH = parseFloat(getComputedStyle(layer).fontSize) * 1.45;
     const count = Math.max(1, Math.floor(layer.clientHeight / lineH));
     const el = document.createElement('span');
@@ -191,7 +226,7 @@ export function createFlow(layer, number) {
     const W = layer.clientWidth;
     const w = el.offsetWidth;
     const now = performance.now();
-    const lane = freeLane(w, W, now, count, lineH);
+    const lane = freeLane(spot, w, W, now, count, lineH);
     if (lane < 0) {
       el.remove();
       return false;
@@ -213,8 +248,10 @@ export function createFlow(layer, number) {
     if (waiting.length) timer = setTimeout(drain, 100);
   }
 
-  return function flow(text, mine) {
-    const item = { text, mine, at: performance.now() };
+  return function flow(text, spot, mine) {
+    // 가려진 탭에서는 움직임이 멈춰, 돌아왔을 때 글이 한꺼번에 겹쳐 나옴
+    if (document.hidden) return;
+    const item = { text, spot, mine, at: performance.now() };
     if (mine) waiting.unshift(item);
     else waiting.push(item);
     if (waiting.length > MAX_WAITING) waiting.splice(waiting.findIndex((x) => !x.mine), 1);
