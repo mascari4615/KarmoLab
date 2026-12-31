@@ -23,18 +23,48 @@
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+<svg hidden aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.25"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M15.5 5.6a3.25 3.25 0 0 1 0 5.8M17.5 14c2.1.7 3.5 2.5 3.5 5"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 19.5c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-day" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M10.8 13.6l1.6-1v5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.3 9.3v5.4l4.6-2.7z" fill="currentColor"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4.5h11.5l-2.5 4 2.5 4H6"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4L4.5 8.8M4.5 4.5v4.3h4.3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14h8"/></symbol>
+  <symbol id="i-bubble" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M6 3.5l13 9.2-6.2 1-3.2 5.6z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M7 4h10M7 20h10M8 4v3.5c0 2 4 3 4 4.5s-4 2.5-4 4.5V20M16 4v3.5c0 2-4 3-4 4.5s4 2.5 4 4.5V20"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.7 5.3 3.7 8.5s-1.2 6.1-3.7 8.5c-2.5-2.4-3.7-5.3-3.7-8.5S9.5 5.9 12 3.5z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+</svg>
+
 <header class="top">
   <h1 class="sr" id="headline">Arrivederci</h1>
   <div class="count" id="count" role="timer" aria-labelledby="headline"></div>
 
   <div class="tools" id="tools">
     <button type="button" id="sound">
-      <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>
-      <svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
-      <span id="sound-text"></span>
+      <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mute"/></svg>
+      <svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound"/></svg>
     </button>
-    <button type="button" id="open-menu" aria-haspopup="dialog" data-t="menu"></button>
-    <button type="button" id="end-test" data-t="previewStop" hidden></button>
+    <button type="button" id="open-menu" aria-haspopup="dialog" data-l="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <button type="button" id="end-test" data-l="previewStop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stop"/></svg></button>
   </div>
 </header>
 
@@ -48,99 +78,91 @@
 
 <form class="chat" id="chat">
   <input type="text" id="chat-text" maxlength="60" data-l="chat" autocomplete="off" enterkeyhint="send">
-  <button type="submit" data-l="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+  <button type="submit" data-l="send"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-send"/></svg></button>
 </form>
 
 <dialog id="menu" data-l="menu">
   <div class="head">
     <div class="tabs" role="tablist" id="tabs">
-      <button type="button" role="tab" id="tab-rooms" aria-controls="rooms" data-t="rooms"></button>
-      <button type="button" role="tab" id="tab-make" aria-controls="make" data-t="makeRoom"></button>
-      <button type="button" role="tab" id="tab-face" aria-controls="face" data-t="settings"></button>
+      <button type="button" role="tab" id="tab-rooms" aria-controls="rooms" data-l="rooms"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-people"/></svg></button>
+      <button type="button" role="tab" id="tab-make" aria-controls="make" data-l="makeRoom"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></button>
+      <button type="button" role="tab" id="tab-face" aria-controls="face" data-l="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg></button>
     </div>
-    <button type="button" class="close" id="close-menu" data-l="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button type="button" class="close" id="close-menu" data-l="close"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div class="panes" id="panes">
     <div id="rooms" class="pane" role="tabpanel" aria-labelledby="tab-rooms">
       <div id="room-list"></div>
       <div class="faces">
-        <button type="button" class="pill" id="copy" data-t="copy"></button>
-        <button type="button" class="pill" id="test" data-t="preview"></button>
+        <button type="button" class="pill" id="copy" data-l="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg></button>
+        <button type="button" class="pill" id="test" data-l="preview"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg></button>
       </div>
     </div>
     <form id="make" class="pane" role="tabpanel" aria-labelledby="tab-make" novalidate hidden>
-      <h3 data-t="when"></h3>
-      <div class="faces when">
-        <label><input type="radio" name="when" value="ny"><span data-t="newYear"></span></label>
-        <label><input type="radio" name="when" value="own"><span data-t="pickTime"></span></label>
+      <fieldset class="faces when">
+        <legend class="sr" data-t="when"></legend>
+        <label><input type="radio" name="when" value="ny" data-l="newYear"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-day"/></svg></span></label>
+        <label><input type="radio" name="when" value="own" data-l="pickTime"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg></span></label>
         <input type="datetime-local" id="make-at" data-l="momentAt">
-      </div>
-      <h3 data-t="video"></h3>
-      <div class="faces">
-        <label><input type="radio" name="from" value="list"><span data-t="fromList"></span></label>
-        <label><input type="radio" name="from" value="own"><span data-t="ownVideo"></span></label>
-      </div>
+      </fieldset>
+      <fieldset class="faces">
+        <legend class="sr" data-t="video"></legend>
+        <label><input type="radio" name="from" value="list" data-l="fromList"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg></span></label>
+        <label><input type="radio" name="from" value="own" data-l="ownVideo"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-video"/></svg></span></label>
+      </fieldset>
       <table id="scene-table">
-        <thead><tr><th></th><th data-t="title"></th><th data-t="work"></th><th data-t="moment"></th></tr></thead>
+        <thead class="sr"><tr><th></th><th data-t="title"></th><th data-t="work"></th><th data-t="moment"></th></tr></thead>
         <tbody id="scenes"></tbody>
       </table>
       <div id="own" hidden>
-        <input type="text" id="make-url" inputmode="url" data-l="link" data-p="link" autocomplete="off">
+        <input type="text" id="make-url" inputmode="url" placeholder="youtu.be/..." data-l="link" autocomplete="off">
         <div id="make-video" hidden>
           <div class="player" id="make-player"></div>
         </div>
         <p data-t="markHelp"></p>
         <div class="line">
-          <button type="button" class="pill" id="make-mark" data-t="mark"></button>
+          <button type="button" class="pill" id="make-mark" data-l="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flag"/></svg></button>
           <button type="button" class="pill" id="make-earlier" data-l="earlier">-0.1</button>
           <input type="text" id="make-hit" placeholder="1:23.4" data-l="moment" autocomplete="off">
           <button type="button" class="pill" id="make-later" data-l="later">+0.1</button>
-          <button type="button" class="pill" id="make-check" data-t="check"></button>
+          <button type="button" class="pill" id="make-check" data-l="check"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-replay"/></svg></button>
         </div>
-        <div class="line"><label><input type="checkbox" id="make-listed" checked><i></i><span data-t="listed"></span></label></div>
+        <fieldset class="faces">
+          <label><input type="radio" name="listed" value="yes" checked data-l="listed"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-people"/></svg></span></label>
+          <label><input type="radio" name="listed" value="no" data-l="unlisted"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg></span></label>
+        </fieldset>
       </div>
-      <button type="submit" class="pill go" id="make-go"></button>
+      <button type="submit" class="pill go" id="make-go"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-go"/></svg></button>
     </form>
     <form id="face" class="pane" role="tabpanel" aria-labelledby="tab-face" hidden>
       <fieldset id="volume-row">
-        <legend data-t="volume"></legend>
+        <legend><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound"/></svg><span class="sr" data-t="volume"></span></legend>
         <input type="range" id="volume" min="0" max="100" step="1" value="0" data-l="volume">
       </fieldset>
-      <fieldset>
-        <legend data-t="show"></legend>
-        <div class="faces">
-          <label><input type="checkbox" name="chatBox"><span data-t="chatBox"></span></label>
-          <label><input type="checkbox" name="messages"><span data-t="messages"></span></label>
-          <label><input type="checkbox" name="cursors"><span data-t="cursors"></span></label>
-        </div>
+      <fieldset class="faces">
+        <legend class="sr" data-t="show"></legend>
+        <label><input type="checkbox" name="chatBox" data-l="chatBox"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-keys"/></svg></span></label>
+        <label><input type="checkbox" name="messages" data-l="messages"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bubble"/></svg></span></label>
+        <label><input type="checkbox" name="cursors" data-l="cursors"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cursor"/></svg></span></label>
       </fieldset>
-      <fieldset>
-        <legend data-t="clock"></legend>
-        <div class="faces">
-          <label><input type="radio" name="face" value="left"><span data-t="timeLeft"></span></label>
-          <label><input type="radio" name="face" value="clock"><span data-t="timeNow"></span></label>
-        </div>
+      <fieldset class="faces">
+        <legend class="sr" data-t="clock"></legend>
+        <label><input type="radio" name="face" value="left" data-l="timeLeft"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg></span></label>
+        <label><input type="radio" name="face" value="clock" data-l="timeNow"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg></span></label>
       </fieldset>
-      <fieldset>
-        <legend data-t="previewFrom"></legend>
-        <div class="faces">
-          <label><input type="radio" name="test" value="30"><span data-t="secondsBefore" data-n="30"></span></label>
-          <label><input type="radio" name="test" value="10"><span data-t="secondsBefore" data-n="10"></span></label>
-          <label><input type="radio" name="test" value="5"><span data-t="secondsBefore" data-n="5"></span></label>
-          <label><input type="radio" name="test" value="3"><span data-t="secondsBefore" data-n="3"></span></label>
-        </div>
+      <fieldset class="faces">
+        <legend><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span class="sr" data-t="previewFrom"></span></legend>
+        <label><input type="radio" name="test" value="30" data-n="30" data-l="secondsBefore"><span>-30s</span></label>
+        <label><input type="radio" name="test" value="10" data-n="10" data-l="secondsBefore"><span>-10s</span></label>
+        <label><input type="radio" name="test" value="5" data-n="5" data-l="secondsBefore"><span>-5s</span></label>
+        <label><input type="radio" name="test" value="3" data-n="3" data-l="secondsBefore"><span>-3s</span></label>
       </fieldset>
-      <fieldset>
-        <legend data-t="language"></legend>
-        <div class="faces">
-          <label><input type="radio" name="lang" value="en"><span>English</span></label>
-          <label><input type="radio" name="lang" value="ko"><span>한국어</span></label>
-        </div>
+      <fieldset class="faces">
+        <legend><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-globe"/></svg><span class="sr" data-t="language"></span></legend>
+        <label title="English"><input type="radio" name="lang" value="en" aria-label="English"><span lang="en">EN</span></label>
+        <label title="한국어"><input type="radio" name="lang" value="ko" aria-label="한국어"><span lang="ko">한</span></label>
       </fieldset>
-      <fieldset id="fullscreen-row">
-        <legend data-t="screen"></legend>
-        <button type="button" class="pill" id="fullscreen" data-t="fullscreen"></button>
-      </fieldset>
+      <button type="button" class="pill" id="fullscreen"></button>
     </form>
   </div>
 </dialog>
