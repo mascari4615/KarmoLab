@@ -200,7 +200,7 @@ export const PORTS: Record<number, string> = {
   8000: 'HTTP 대체',
   8080: 'HTTP 대체',
   8443: 'HTTPS 대체',
-  8813: 'KarmoLab dev',
+  8813: 'KarmoToys dev',
   9000: 'SonarQube, MinIO',
   9090: 'Prometheus',
   9200: 'Elasticsearch',

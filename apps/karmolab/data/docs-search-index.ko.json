@@ -6,7 +6,7 @@
       "docId": "docs-intro",
       "heading": "문서",
       "title": "문서",
-      "description": "이 페이지는 KarmoLab 의 문서 페이지예요. - 이곳에서 앞으로의 계획 로드맵 과 기획 문서를 확인할 수 있어요 - 사용자 관점 도움말은 가이드 , 개발자용 KarmoLabAI @karmo/ai 패키지, Node 서브패스 정리는 KarmoLabAI 탭이에요 - npm, KarmoLab, Tauri, apps/ 등 레포 전체에서 쓰는 터미널 명령은 프로젝트 명령 탭에 모아 두었어요 복사용 - KarmoLab 데스크톱 앱 에서 핫리로드 서버, 봇 등을 끄고 켜는 로컬 데브 러너 는 데스크톱, 로컬 탭 local-dev-runner.md 에 정리했어요 - Discor",
+      "description": "이 페이지는 KarmoToys 의 문서 페이지예요. - 이곳에서 앞으로의 계획 로드맵 과 기획 문서를 확인할 수 있어요 - 사용자 관점 도움말은 가이드 , 개발자용 KarmoLabAI @karmo/ai 패키지, Node 서브패스 정리는 KarmoLabAI 탭이에요 - npm, KarmoToys, Tauri, apps/ 등 레포 전체에서 쓰는 터미널 명령은 프로젝트 명령 탭에 모아 두었어요 복사용 - KarmoToys 데스크톱 앱 에서 핫리로드 서버, 봇 등을 끄고 켜는 로컬 데브 러너 는 데스크톱, 로컬 탭 local-dev-runner.md 에 정리했어요 - Dis",
       "aliases": "intro"
     },
     {
@@ -54,7 +54,7 @@
       "docId": "docs-roadmap",
       "heading": "확정 사항",
       "title": "확정 사항",
-      "description": "- 브랜드 : KarmoLab - 마스코트 : 티메토 Timeto . 연보라 머리, 소녀 연구소장 - 톤 : 밝은 연구소 + HUD 계측 + 청량한 학원 연구부 느낌",
+      "description": "- 브랜드 : KarmoToys - 마스코트 : 티메토 Timeto . 연보라 머리, 소녀 연구소장 - 톤 : 밝은 연구소 + HUD 계측 + 청량한 학원 연구부 느낌",
       "aliases": "roadmap"
     },
     {
@@ -214,7 +214,7 @@
       "docId": "docs-karmo-ai",
       "heading": "왜 패키지로 나눴나",
       "title": "왜 패키지로 나눴나",
-      "description": "KarmoLab 브라우저 앱과 karmolab-bot, kakao-export.mjs 등 Node 쪽은 같은 모델 ID, 프로바이더 규칙 을 쓰지만, 호출 코드를 한 파일 로 합치기는 어렵습니다. - 브라우저: CORS, fetch , localStorage, UI와 결합된 apps/karmolab/src/gemini.ts 가 실제 REST 호출을 담당합니다. - Node: .env 와 @google/generative-ai 같은 SDK가 자연스럽습니다. 그래서 DOM, 네트워크, 키 저장 없이 모델 카탈로그, 기본 ID, AI Studio/Vertex URL 조립만",
+      "description": "KarmoToys 브라우저 앱과 karmolab-bot, kakao-export.mjs 등 Node 쪽은 같은 모델 ID, 프로바이더 규칙 을 쓰지만, 호출 코드를 한 파일 로 합치기는 어렵습니다. - 브라우저: CORS, fetch , localStorage, UI와 결합된 apps/karmolab/src/gemini.ts 가 실제 REST 호출을 담당합니다. - Node: .env 와 @google/generative-ai 같은 SDK가 자연스럽습니다. 그래서 DOM, 네트워크, 키 저장 없이 모델 카탈로그, 기본 ID, AI Studio/Vertex URL 조립",
       "aliases": "karmo ai"
     },
     {
@@ -222,7 +222,7 @@
       "docId": "docs-karmo-ai",
       "heading": "소비자 (요약)",
       "title": "소비자 (요약)",
-      "description": "구역 역할 ------ ------ KarmoLab gemini.ts 가 @karmo/ai 를 import해 URL, 모델을 맞추고, fetch , UI, 키는 여기서 karmolab-bot /ai 등 tryCreateGenerativeTextFromEnv → generateFromPrompt surface는 .env 의 KARMO AI SURFACE 등 카카오 PC보내기 kakao-export.mjs 도 동일 클라이언트로 요약 AI Studio 또는 Vertex",
+      "description": "구역 역할 ------ ------ KarmoToys gemini.ts 가 @karmo/ai 를 import해 URL, 모델을 맞추고, fetch , UI, 키는 여기서 karmolab-bot /ai 등 tryCreateGenerativeTextFromEnv → generateFromPrompt surface는 .env 의 KARMO AI SURFACE 등 카카오 PC보내기 kakao-export.mjs 도 동일 클라이언트로 요약 AI Studio 또는 Vertex",
       "aliases": "karmo ai"
     },
     {
@@ -230,7 +230,7 @@
       "docId": "docs-karmo-ai",
       "heading": "구현, 유지보수 체크리스트",
       "title": "구현, 유지보수 체크리스트",
-      "description": "- MODEL CATALOG / 기본 모델을 바꾼 뒤 패키지, KarmoLab, 봇을 각각 빌드했는지 - 선택 Node에서 Vertex를 쓸 때 KarmoLab과 동일 REST를 맞출지, @google-cloud/vertexai , ADC를 쓸지 결정을 문서에 남겼는지 - 챗봇 cb model / cb api surface , api-surface.ts , 캐릭터 이미지 Vertex 분기를 바꾼 뒤 이 절과 맞는지 확인 ---",
+      "description": "- MODEL CATALOG / 기본 모델을 바꾼 뒤 패키지, KarmoToys, 봇을 각각 빌드했는지 - 선택 Node에서 Vertex를 쓸 때 KarmoToys와 동일 REST를 맞출지, @google-cloud/vertexai , ADC를 쓸지 결정을 문서에 남겼는지 - 챗봇 cb model / cb api surface , api-surface.ts , 캐릭터 이미지 Vertex 분기를 바꾼 뒤 이 절과 맞는지 확인 ---",
       "aliases": "karmo ai"
     },
     {
@@ -244,8 +244,8 @@
     {
       "id": "docs-karmo-ai:5",
       "docId": "docs-karmo-ai",
-      "heading": "KarmoLab(브라우저)에서",
-      "title": "KarmoLab(브라우저)에서",
+      "heading": "KarmoToys(브라우저)에서",
+      "title": "KarmoToys(브라우저)에서",
       "description": "- apps/karmolab/src/gemini.ts 가 @karmo/ai 를 import합니다. - 빌드 apps/karmolab 에서 npm run build 시 esbuild 가 의존성을 묶어 js/gemini.js 로 보냅니다. - 페이지 스크립트에서는 전역 Gemini 객체로 기능을 씁니다. 예: - AI Studio: callText , callChat , callChatStream , callGeminiImage , callImagen - Vertex: callVertexText , callVertexChat , callVertexChatStream , ",
       "aliases": "karmo ai"
     },
@@ -270,7 +270,7 @@
       "docId": "docs-karmo-ai",
       "heading": "레포에서 타입체크(기여 시)",
       "title": "레포에서 타입체크(기여 시)",
-      "description": "- KarmoLab 위젯 소스 apps/karmolab/src/widgets/ .ts 는 전역 Gemini , Toolbox 등을 apps/karmolab/types/global.d.ts 에 선언해 두고, CI에서 npm run typecheck 로 검사합니다. ---",
+      "description": "- KarmoToys 위젯 소스 apps/karmolab/src/widgets/ .ts 는 전역 Gemini , Toolbox 등을 apps/karmolab/types/global.d.ts 에 선언해 두고, CI에서 npm run typecheck 로 검사합니다. ---",
       "aliases": "karmo ai"
     },
     {
@@ -278,7 +278,7 @@
       "docId": "docs-karmo-ai",
       "heading": "로컬에서 패키지 빌드",
       "title": "로컬에서 패키지 빌드",
-      "description": "KarmoLab 전체 JS: ---",
+      "description": "KarmoToys 전체 JS: ---",
       "aliases": "karmo ai"
     },
     {
@@ -286,7 +286,7 @@
       "docId": "docs-karmo-ai",
       "heading": "모델 목록을 바꿀 때",
       "title": "모델 목록을 바꿀 때",
-      "description": "1. packages/ai/src/index.ts 의 MODEL CATALOG / isDefault 만 수정 2. packages/ai 에서 npm run build 3. KarmoLab, KarmoLab 봇 쪽을 각각 다시 빌드 브라우저와 봇이 같은 ID 문자열을 쓰게 유지할 수 있습니다. ---",
+      "description": "1. packages/ai/src/index.ts 의 MODEL CATALOG / isDefault 만 수정 2. packages/ai 에서 npm run build 3. KarmoToys, KarmoLab 봇 쪽을 각각 다시 빌드 브라우저와 봇이 같은 ID 문자열을 쓰게 유지할 수 있습니다. ---",
       "aliases": "karmo ai"
     },
     {
@@ -310,7 +310,7 @@
       "docId": "docs-discord-bot",
       "heading": "Discord 봇 (욘 / karmolab-bot)",
       "title": "Discord 봇 (욘 / karmolab-bot)",
-      "description": "KarmoLab 문서 위젯 Discord, KarmoLab 봇 탭. 음성, DAVE 참고, 구현 요약, TODO , 짧은 향후 검토 , 아이디어 구상 을 둡니다. 무엇 어디 ------ ------ 이 탭 음성, DAVE , 기능 요약 , TODO , 향후 검토 , 아이디어 구상 슬래시, .env , 사용자 안내 레포 karmolab-bot README.md 워크스페이스 빌드, npm run 문서 위젯 discord-bots, README 탭 또는 discord-bots/README.md 레포: apps/discord-bots/apps/karmolab-bot/ ---",
+      "description": "KarmoToys 문서 위젯 Discord, KarmoLab 봇 탭. 음성, DAVE 참고, 구현 요약, TODO , 짧은 향후 검토 , 아이디어 구상 을 둡니다. 무엇 어디 ------ ------ 이 탭 음성, DAVE , 기능 요약 , TODO , 향후 검토 , 아이디어 구상 슬래시, .env , 사용자 안내 레포 karmolab-bot README.md 워크스페이스 빌드, npm run 문서 위젯 discord-bots, README 탭 또는 discord-bots/README.md 레포: apps/discord-bots/apps/karmolab-bot/ --",
       "aliases": "discord bot"
     },
     {
@@ -502,7 +502,7 @@
       "docId": "docs-project-commands",
       "heading": "프로젝트 통합 명령, 경로 가이드",
       "title": "프로젝트 통합 명령, 경로 가이드",
-      "description": "이 레포 Mascari4615.github.io 안에서 자주 쓰는 터미널 명령 과 로컬 URL 을 한곳에 모았습니다. 블로그, KarmoLab, 부가 앱 apps/ 을 오갈 때 복사해서 실행 하면 됩니다. 블로그는 더 이상 Ruby Jekyll 로 짓지 않습니다. 글, 작업물, 소개까지 전부 KarmoLab 파이프가 굽고, 사이트 조립도 Node assemble-site.mjs 가 합니다. 원본 파일: apps/karmolab/js/widgets/docs/project-commands-guide.md GitHub에서 직접 열어도 동일 ---",
+      "description": "이 레포 Mascari4615.github.io 안에서 자주 쓰는 터미널 명령 과 로컬 URL 을 한곳에 모았습니다. 블로그, KarmoToys, 부가 앱 apps/ 을 오갈 때 복사해서 실행 하면 됩니다. 블로그는 더 이상 Ruby Jekyll 로 짓지 않습니다. 글, 작업물, 소개까지 전부 KarmoToys 파이프가 굽고, 사이트 조립도 Node assemble-site.mjs 가 합니다. 원본 파일: apps/karmolab/js/widgets/docs/project-commands-guide.md GitHub에서 직접 열어도 동일 ---",
       "aliases": "project commands guide"
     },
     {
@@ -510,7 +510,7 @@
       "docId": "docs-project-commands",
       "heading": "레포 구조 한눈에",
       "title": "레포 구조 한눈에",
-      "description": "경로 역할 ------ ------ 루트 / 모노레포 오케스트레이터. npm run verify main invariant 단일 게이트 apps/karmolab/ KarmoLab 웹앱 TypeScript → js/ 빌드 산출 apps/karmolab-tauri/ KarmoLab 데스크톱 Tauri + 로컬 정적 서버 apps/discord-bots/ Discord 봇 워크스페이스 여러 패키지 apps/chat-overlay/ 방송용 오버레이 Tauri + Vite apps/karmo-dev-extension/ Chrome 확장 MV3 apps/blog/ 배포되는 사이",
+      "description": "경로 역할 ------ ------ 루트 / 모노레포 오케스트레이터. npm run verify main invariant 단일 게이트 apps/karmolab/ KarmoToys 웹앱 TypeScript → js/ 빌드 산출 apps/karmolab-tauri/ KarmoToys 데스크톱 Tauri + 로컬 정적 서버 apps/discord-bots/ Discord 봇 워크스페이스 여러 패키지 apps/chat-overlay/ 방송용 오버레이 Tauri + Vite apps/karmo-dev-extension/ Chrome 확장 MV3 apps/blog/ 배포되는 ",
       "aliases": "project commands guide"
     },
     {
@@ -518,30 +518,30 @@
       "docId": "docs-project-commands",
       "heading": "블로그: 글, 장 굽기",
       "title": "블로그: 글, 장 굽기",
-      "description": "글 원본은 apps/karmolab/content/posts/ 마크다운, git 이고, 장은 KarmoLab 셸로 찍습니다. 산출은 검증용으로 content/pages/ 에 나옵니다 배포는 워크플로가 apps/blog/ 로 옮깁니다 . 사이트 한 벌을 그대로 조립해 보려면: ---",
+      "description": "글 원본은 apps/karmolab/content/posts/ 마크다운, git 이고, 장은 KarmoToys 셸로 찍습니다. 산출은 검증용으로 content/pages/ 에 나옵니다 배포는 워크플로가 apps/blog/ 로 옮깁니다 . 사이트 한 벌을 그대로 조립해 보려면: ---",
       "aliases": "project commands guide"
     },
     {
       "id": "docs-project-commands:3",
       "docId": "docs-project-commands",
-      "heading": "KarmoLab: TypeScript → js/ 빌드",
-      "title": "KarmoLab: TypeScript → js/ 빌드",
-      "description": "위젯, 툴박스 소스는 src/ , 배포물은 js/ 입니다. KarmoLab 코드를 수정했다면 장을 굽기 전에 빌드하세요. 타입만 검사: 화면을 고치는 중이라면 배포를 기다리지 말고 핫리로드 서버를 씁니다: 작업 중 검사는 바뀐 것에 걸리는 것만: ---",
+      "heading": "KarmoToys: TypeScript → js/ 빌드",
+      "title": "KarmoToys: TypeScript → js/ 빌드",
+      "description": "위젯, 툴박스 소스는 src/ , 배포물은 js/ 입니다. KarmoToys 코드를 수정했다면 장을 굽기 전에 빌드하세요. 타입만 검사: 화면을 고치는 중이라면 배포를 기다리지 말고 핫리로드 서버를 씁니다: 작업 중 검사는 바뀐 것에 걸리는 것만: ---",
       "aliases": "project commands guide"
     },
     {
       "id": "docs-project-commands:4",
       "docId": "docs-project-commands",
-      "heading": "KarmoLab: 정적 파일만 띄우기",
-      "title": "KarmoLab: 정적 파일만 띄우기",
+      "heading": "KarmoToys: 정적 파일만 띄우기",
+      "title": "KarmoToys: 정적 파일만 띄우기",
       "description": "빌드 산출을 파일 그대로 서빙해 볼 때 씁니다. 상단 앞머리 --- 가 글자로 보일 수 있으나 스크립트는 대체로 동작 합니다 배포에서는 조립기가 떼고 냅니다 . Python 3 레포 루트에서 : 브라우저: Node 정적 서버 예 : 그다음 같은 경로로 index.html 을 열면 됩니다. ---",
       "aliases": "project commands guide"
     },
     {
       "id": "docs-project-commands:5",
       "docId": "docs-project-commands",
-      "heading": "KarmoLab Tauri (데스크톱)",
-      "title": "KarmoLab Tauri (데스크톱)",
+      "heading": "KarmoToys Tauri (데스크톱)",
+      "title": "KarmoToys Tauri (데스크톱)",
       "description": "Rust, Tauri, WebView2 전제. 자세한 설명은 apps/karmolab-tauri/README.md . - dev-static.mjs 가 레포 루트를 8898 KarmoLab Dev identifier .dev 에 서빙 Node, no-store header + Tauri 가 를 엽니다. - production .exe KarmoLab 옆에 그냥 켜면 됨 별 single-instance 그룹 . - 설치 패키지 빌드: npm run build release.conf.json 오버라이드, identifier 복원 . - KL-046. dev:dual / ",
       "aliases": "project commands guide"
     },
@@ -572,9 +572,9 @@
     {
       "id": "docs-project-commands:9",
       "docId": "docs-project-commands",
-      "heading": "KarmoLab에서 이 문서 열기",
-      "title": "KarmoLab에서 이 문서 열기",
-      "description": "KarmoLab → 문서 → 프로젝트 명령 탭.",
+      "heading": "KarmoToys에서 이 문서 열기",
+      "title": "KarmoToys에서 이 문서 열기",
+      "description": "KarmoToys → 문서 → 프로젝트 명령 탭.",
       "aliases": "project commands guide"
     },
     {
@@ -614,7 +614,7 @@
       "docId": "docs-laptop",
       "heading": "열쇠는 어디에",
       "title": "열쇠는 어디에",
-      "description": "- 비밀번호는 이 사이트에 없다. KarmoLab 은 문이 어디 있고 지금 열려 있나까지만 말함. - 들어갈 때 노트북 화면이 직접 묻음. 한 번 맞히면 그 기기에 저장돼 다음부터는 버튼만 누르면 된다 서버에 세션을 두지 않음. 링크와 비밀번호만으로 모든 게 끝나는 성질을 지킨다 . - 받기 링크는 기한이 있는 서명 링크 다. 새어도 그 파일 하나, 그 기한까지로 끝남. - 비밀번호를 여러 번 틀리면 점점 길어지는 대기 가 걸림. 영구 잠금은 안 씀. 그러면 남이 내 문을 대신 잠글 수 있음.",
+      "description": "- 비밀번호는 이 사이트에 없다. KarmoToys 는 문이 어디 있고 지금 열려 있나까지만 말함. - 들어갈 때 노트북 화면이 직접 묻음. 한 번 맞히면 그 기기에 저장돼 다음부터는 버튼만 누르면 된다 서버에 세션을 두지 않음. 링크와 비밀번호만으로 모든 게 끝나는 성질을 지킨다 . - 받기 링크는 기한이 있는 서명 링크 다. 새어도 그 파일 하나, 그 기한까지로 끝남. - 비밀번호를 여러 번 틀리면 점점 길어지는 대기 가 걸림. 영구 잠금은 안 씀. 그러면 남이 내 문을 대신 잠글 수 있음.",
       "aliases": "laptop"
     },
     {
@@ -638,7 +638,7 @@
       "docId": "docs-local-dev",
       "heading": "로컬 데브 러너 (Tauri 전용)",
       "title": "로컬 데브 러너 (Tauri 전용)",
-      "description": "KarmoLab 데스크톱 앱 Tauri 이 켜져 있어야 도는 기능이에요. 로컬 서버 카드는 KarmoLab 서버 모니터 위젯에서 Dash 머신 방 machines/Mois 으로 옮겼습니다. 카드는 아래 localhost HTTP 로 데스크톱 앱을 부릅니다. 원본 파일: apps/karmolab/js/widgets/docs/local-dev-runner.md GitHub에서 직접 열어도 동일 ---",
+      "description": "KarmoToys 데스크톱 앱 Tauri 이 켜져 있어야 도는 기능이에요. 로컬 서버 카드는 KarmoToys 서버 모니터 위젯에서 Dash 머신 방 machines/Mois 으로 옮겼습니다. 카드는 아래 localhost HTTP 로 데스크톱 앱을 부릅니다. 원본 파일: apps/karmolab/js/widgets/docs/local-dev-runner.md GitHub에서 직접 열어도 동일 ---",
       "aliases": "local dev runner"
     },
     {
@@ -654,7 +654,7 @@
       "docId": "docs-local-dev",
       "heading": "쓰는 법",
       "title": "쓰는 법",
-      "description": "1. 데스크톱 앱을 켭니다. 트레이 메뉴 머신 열기 또는 machines/Mois 로 Dash 머신 방을 엽니다. 2. 카드 한 장에 같은 id 의 localMonitors URL 응답과 devProfiles 프로세스가 묶임. 카드에서 시작 , 종료 등을 씁니다. 3. 작업 폴더 저장소 루트 는 KarmoLab 설정 → 이 컴퓨터 → 작업 폴더 에서 정합니다. 예: Windows C:\\Users\\...\\Mascari4615.github.io .env 편집, repofile 경로에 필요합니다. ---",
+      "description": "1. 데스크톱 앱을 켭니다. 트레이 메뉴 머신 열기 또는 machines/Mois 로 Dash 머신 방을 엽니다. 2. 카드 한 장에 같은 id 의 localMonitors URL 응답과 devProfiles 프로세스가 묶임. 카드에서 시작 , 종료 등을 씁니다. 3. 작업 폴더 저장소 루트 는 KarmoToys 설정 → 이 컴퓨터 → 작업 폴더 에서 정합니다. 예: Windows C:\\Users\\...\\Mascari4615.github.io .env 편집, repofile 경로에 필요합니다. ---",
       "aliases": "local dev runner"
     },
     {
@@ -702,7 +702,7 @@
       "docId": "docs-servermonitor-deploy-log-design",
       "heading": "서버 모니터, Deploy / npm 로그 스트림",
       "title": "서버 모니터, Deploy / npm 로그 스트림",
-      "description": "상태: Rust 쪽 구현됨. KarmoLab 서버 모니터 위젯은 삭제됨. 로컬 서버 카드는 Dash 머신 방 machines/Mois . 범위: KarmoLab 데스크톱 Tauri 에서 프로필의 deploy , npm i 실행 시 표준 출력, 에러를 실시간으로 이벤트로 내보냅니다. 아래 UX 절은 옛 서버 모니터 위젯 기준. ---",
+      "description": "상태: Rust 쪽 구현됨. KarmoToys 서버 모니터 위젯은 삭제됨. 로컬 서버 카드는 Dash 머신 방 machines/Mois . 범위: KarmoToys 데스크톱 Tauri 에서 프로필의 deploy , npm i 실행 시 표준 출력, 에러를 실시간으로 이벤트로 내보냅니다. 아래 UX 절은 옛 서버 모니터 위젯 기준. ---",
       "aliases": "servermonitor deploy log stream"
     },
     {

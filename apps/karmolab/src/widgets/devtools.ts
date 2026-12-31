@@ -23,8 +23,8 @@ import { t, loadNamespace } from '../lib/i18n';
     soundSel: HTMLSelectElement,
     imageIn: HTMLInputElement
   ): NotifyPayload {
-    const title = (titleIn.value || '').trim() || 'KarmoLab';
-    const body = (bodyIn.value || '').trim() || 'KarmoLab';
+    const title = (titleIn.value || '').trim() || 'KarmoToys';
+    const body = (bodyIn.value || '').trim() || 'KarmoToys';
     const o: NotifyPayload = { title: title.slice(0, 120), body: body.slice(0, 2000) };
     const snd = soundSel.value;
     if (snd && snd !== 'silent') o.sound = snd;

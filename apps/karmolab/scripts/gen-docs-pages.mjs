@@ -65,7 +65,7 @@ function page({ id, title, description, bodyHtml, group }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${CSP_META}
-<title>${escapeHtml(title)} | KarmoLab 문서</title>
+<title>${escapeHtml(title)} | KarmoToys 문서</title>
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="canonical" href="${canonical}">
 <meta property="og:type" content="article">
@@ -94,7 +94,7 @@ ${CSP_META}
 </head>
 <body>
   <main>
-    <p class="meta"><a href="/">KarmoLab</a>, <a href="/?board=docs#community">문서</a>, ${escapeHtml(group)}</p>
+    <p class="meta"><a href="/">KarmoToys</a>, <a href="/?board=docs#community">문서</a>, ${escapeHtml(group)}</p>
     <h1>${escapeHtml(title)}</h1>
     <div class="body">${bodyHtml}</div>
     <a class="go" href="${appUrl}">앱에서 이어서 보기</a>
@@ -130,7 +130,7 @@ async function main() {
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(
             path.join(dir, 'index.html'),
-            page({ id: doc.id, title: doc.label, description: summarize(markdown), bodyHtml: html, group: 'KarmoLab' }),
+            page({ id: doc.id, title: doc.label, description: summarize(markdown), bodyHtml: html, group: 'KarmoToys' }),
         );
         written.push(doc.id);
     }

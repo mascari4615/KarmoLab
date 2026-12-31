@@ -74,7 +74,7 @@ import { download } from './tools/shared/image';
     'EpicGamesLauncher.exe': 'Epic Games',
     'GitHubDesktop.exe': 'GitHub Desktop',
     'msedgewebview2.exe': 'WebView2',
-    'karmolab-desktop.exe': 'KarmoLab'
+    'karmolab-desktop.exe': 'KarmoToys'
   });
 
   /// 매핑 테이블을 lowercase 키로 미리 정규화. Windows가 GetModuleBaseName으로 반환하는
@@ -429,7 +429,7 @@ import { download } from './tools/shared/image';
     const isApp = typeof Toolbox.isDesktopApp === 'function' && Toolbox.isDesktopApp();
     intro.innerHTML = isApp
       ? `5초마다 포그라운드 윈도우를 샘플링합니다. 데이터는 전부 로컬에만 저장됩니다 (외부 전송 0). 60초 이상 입력 없으면 idle로 분류. 일자는 KST 기준으로 보여주지만 저장은 UTC 일자별 파일이라 KST 하루가 두 UTC 파일에 걸쳐 있을 수 있습니다.`
-      : `데스크톱 앱 전용입니다. KarmoLab Tauri 앱으로 열어주세요.`;
+      : `데스크톱 앱 전용입니다. KarmoToys Tauri 앱으로 열어주세요.`;
     root.appendChild(intro);
 
     if (!isApp) {

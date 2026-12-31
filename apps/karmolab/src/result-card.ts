@@ -136,7 +136,7 @@ export async function drawResultCard(data: CardData): Promise<Blob | null> {
     ctx.fill();
     ctx.fillStyle = '#0d0e11';
     ctx.font = '700 26px KarmoSans, "Malgun Gothic", sans-serif';
-    ctx.fillText(`KarmoLab, ${appHost().replace(/\/$/, '')}`, left + 28, HEIGHT - 60);
+    ctx.fillText(`KarmoToys, ${appHost().replace(/\/$/, '')}`, left + 28, HEIGHT - 60);
 
     return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
 }

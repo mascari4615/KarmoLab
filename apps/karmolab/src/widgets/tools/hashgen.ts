@@ -120,7 +120,7 @@ import { t, loadNamespace } from '../../lib/i18n';
              결과를 먼저 보여 준다. 치는 순간 그 값으로 바뀐다 (TASK-KL-133).
              주소로 불렀으면(`?op=text&text=...`) 그 값이 예시를 대신한다 (TASK-KL-205). */
           const call = readInvocation(spec);
-          input.value = 'KarmoLab';
+          input.value = 'KarmoToys';
           if (call !== null && call.error === undefined && call.op === 'text') {
             input.value = String(call.args.text ?? '');
             upper.checked = call.args.upper === true;

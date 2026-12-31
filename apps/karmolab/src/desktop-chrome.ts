@@ -185,7 +185,7 @@ import { installContextMenu } from './lib/context-menu';
 
         const msg = document.createElement('div');
         msg.className = 'karmolab-update-completed-toast-msg';
-        msg.innerHTML = `✓ KarmoLab 업데이트 완료 <code>${escapeHtml(prevVer)}</code> → <code>${escapeHtml(newVer)}</code>`;
+        msg.innerHTML = `✓ KarmoToys 업데이트 완료 <code>${escapeHtml(prevVer)}</code> → <code>${escapeHtml(newVer)}</code>`;
 
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';

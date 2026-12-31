@@ -51,7 +51,7 @@ function jsonLdBlock(page, title, description) {
     description,
     url,
     inLanguage: 'ko-KR',
-    isPartOf: { '@type': 'WebSite', name: 'KarmoLab', url: `${SITE}/` },
+    isPartOf: { '@type': 'WebSite', name: 'KarmoToys', url: `${SITE}/` },
   };
   const ld =
     page.kind === 'wm'

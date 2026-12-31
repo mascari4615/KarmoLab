@@ -227,7 +227,7 @@ function toolSeoSection(id, code, sourceHtml) {
 
   return `<section class="tool-seo">
         <nav class="tool-seo-crumb" aria-label="${esc(tr(code, 'toolpage.crumb.aria.seo'))}">
-          <a href="${home}">KarmoLab</a> / <a href="${hub}">${esc(
+          <a href="${home}">KarmoToys</a> / <a href="${hub}">${esc(
     tr(code, 'toolpage.crumb.tools')
   )}</a> / ${esc(title)}
         </nav>
@@ -241,7 +241,7 @@ ${howto}${faq}
 ${privacyNote(id, code)}
         <p class="tool-seo-note">
           ${esc(tr(code, 'toolpage.note.privacy'))}
-          <a href="${hub}">${esc(tr(code, 'toolpage.nav.allTools'))}</a>, <a href="${home}">KarmoLab</a>, <a href="https://github.com/Mascari4615" rel="me">${esc(
+          <a href="${hub}">${esc(tr(code, 'toolpage.nav.allTools'))}</a>, <a href="${home}">KarmoToys</a>, <a href="https://github.com/Mascari4615" rel="me">${esc(
     tr(code, 'toolpage.nav.maker')
   )}</a>
          , ${esc(tr(code, 'toolpage.note.ai'))} <a href="https://github.com/Mascari4615/KarmoLab">${esc(
@@ -283,7 +283,7 @@ function localizeToolPage(source, id, code) {
   const desc = tr(code, `tools.${id}.description`);
 
   /* 이 장의 제목, 설명은 사이트 기본값으로 덮여 있다(`toLocalePage` 는 장을 모른다). 여기서 제 것으로. */
-  html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)} | KarmoLab</title>`);
+  html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)} | KarmoToys</title>`);
   for (const [attr, name] of [
     ['name', 'description'],
     ['property', 'og:description'],
@@ -297,12 +297,12 @@ function localizeToolPage(source, id, code) {
   ]) {
     html = html.replace(
       new RegExp(`(<meta ${attr}="${name}" content=")[^"]*(">)`),
-      `$1${esc(title)} | KarmoLab$2`
+      `$1${esc(title)} | KarmoToys$2`
     );
   }
   html = html.replace(
     /(<meta property="og:image:alt" content=")[^"]*(">)/,
-    `$1${esc(`${title}. KarmoLab`)}$2`
+    `$1${esc(`${title}. KarmoToys`)}$2`
   );
 
   /* 큰제목과 한 줄 소개. 짜임은 한국어 장과 같은 히어로다(`gen-tool-pages.mjs` 의 heroBlock) */
@@ -325,7 +325,7 @@ function localizeToolPage(source, id, code) {
   html = html.replace(
     /<nav class="tool-crumb"[\s\S]*?<\/nav>/,
     `<nav class="tool-crumb" aria-label="${esc(tr(code, 'toolpage.crumb.aria'))}">` +
-      `<a href="${L.href('/', code)}">KarmoLab</a><i aria-hidden="true">›</i>` +
+      `<a href="${L.href('/', code)}">KarmoToys</a><i aria-hidden="true">›</i>` +
       `<a href="${L.href('/t/', code)}">${esc(tr(code, 'toolpage.crumb.tools'))}</a>` +
       `<i aria-hidden="true">›</i><span aria-current="page">${esc(title)}</span></nav>`
   );
@@ -483,7 +483,7 @@ permalink: ${path2}
 ` +
           `<!doctype html><html lang="${code}"><head><meta charset="utf-8">` +
           `<meta name="viewport" content="width=device-width,initial-scale=1">` +
-          `<title>${id}. moved into ${to.tool}, KarmoLab</title>` +
+          `<title>${id}. moved into ${to.tool}, KarmoToys</title>` +
           `<link rel="canonical" href="${SITE}${workbench}">` +
           `<meta name="robots" content="noindex,follow">` +
           `<meta http-equiv="refresh" content="0; url=${workbench}${to.hash ? '#' + to.hash : ''}">` +

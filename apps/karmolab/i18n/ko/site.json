@@ -1,7 +1,7 @@
 {
-  "site.name": "KarmoLab",
+  "site.name": "KarmoToys",
   "site.tagline": "삶을 섞고 술을 바꿀 시간",
-  "site.title": "KarmoLab. 삶을 섞고 술을 바꿀 시간",
+  "site.title": "KarmoToys. 삶을 섞고 술을 바꿀 시간",
   "site.description": "삶을 섞고 술을 바꿀 시간. 손에 잡히는 도구들이 있는 작업실.",
   "site.about": "글, 이미지, 계산, 개발에 쓰는 도구를 브라우저 안에서 다루는 곳",
   "site.tools.all": "도구 전체",
@@ -15,7 +15,7 @@
   "site.nav.menu": "메뉴",
   "site.greeting": "어서 와요, {name}",
   "site.pulse.viewAll": "전부 보기",
-  "site.feed.changes": "KarmoLab. 변경 기록",
+  "site.feed.changes": "KarmoToys. 변경 기록",
   "site.nav.home": "홈",
   "site.nav.tools": "도구",
   "site.nav.search": "찾기",

@@ -1,8 +1,8 @@
 # 프로젝트 통합 명령, 경로 가이드
 
-이 레포(`Mascari4615.github.io`) 안에서 자주 쓰는 **터미널 명령**과 **로컬 URL**을 한곳에 모았습니다. 블로그, KarmoLab, 부가 앱(`apps/*`)을 오갈 때 **복사해서 실행**하면 됩니다.
+이 레포(`Mascari4615.github.io`) 안에서 자주 쓰는 **터미널 명령**과 **로컬 URL**을 한곳에 모았습니다. 블로그, KarmoToys, 부가 앱(`apps/*`)을 오갈 때 **복사해서 실행**하면 됩니다.
 
-> 블로그는 더 이상 Ruby(Jekyll)로 짓지 않습니다. 글, 작업물, 소개까지 전부 KarmoLab 파이프가 굽고, 사이트 조립도 Node(`assemble-site.mjs`)가 합니다.
+> 블로그는 더 이상 Ruby(Jekyll)로 짓지 않습니다. 글, 작업물, 소개까지 전부 KarmoToys 파이프가 굽고, 사이트 조립도 Node(`assemble-site.mjs`)가 합니다.
 
 > **원본 파일:** `apps/karmolab/js/widgets/docs/project-commands-guide.md` (GitHub에서 직접 열어도 동일)
 
@@ -13,8 +13,8 @@
 | 경로 | 역할 |
 |------|------|
 | 루트 `/` | 모노레포 오케스트레이터. `npm run verify`(main invariant 단일 게이트) |
-| `apps/karmolab/` | **KarmoLab** 웹앱(TypeScript → `js/` 빌드 산출) |
-| `apps/karmolab-tauri/` | KarmoLab **데스크톱**(Tauri + 로컬 정적 서버) |
+| `apps/karmolab/` | **KarmoToys** 웹앱(TypeScript → `js/` 빌드 산출) |
+| `apps/karmolab-tauri/` | KarmoToys **데스크톱**(Tauri + 로컬 정적 서버) |
 | `apps/discord-bots/` | Discord 봇 워크스페이스(여러 패키지) |
 | `apps/chat-overlay/` | 방송용 오버레이(Tauri + Vite) |
 | `apps/karmo-dev-extension/` | Chrome 확장(MV3) |
@@ -26,7 +26,7 @@
 
 ## 블로그: 글, 장 굽기
 
-글 원본은 `apps/karmolab/content/posts/`(마크다운, git)이고, 장은 KarmoLab 셸로 찍습니다.
+글 원본은 `apps/karmolab/content/posts/`(마크다운, git)이고, 장은 KarmoToys 셸로 찍습니다.
 
 ```bash
 cd apps/karmolab
@@ -42,9 +42,9 @@ node apps/karmolab/scripts/assemble-site.mjs --site apps/blog --out apps/blog/_s
 
 ---
 
-## KarmoLab: TypeScript → `js/` 빌드
+## KarmoToys: TypeScript → `js/` 빌드
 
-위젯, 툴박스 소스는 `src/`, 배포물은 `js/`입니다. **KarmoLab 코드를 수정했다면** 장을 굽기 전에 빌드하세요.
+위젯, 툴박스 소스는 `src/`, 배포물은 `js/`입니다. **KarmoToys 코드를 수정했다면** 장을 굽기 전에 빌드하세요.
 
 ```bash
 cd apps/karmolab
@@ -72,7 +72,7 @@ npm run gates:changed
 
 ---
 
-## KarmoLab: 정적 파일만 띄우기
+## KarmoToys: 정적 파일만 띄우기
 
 빌드 산출을 **파일 그대로** 서빙해 볼 때 씁니다. 상단 앞머리(`---`)가 글자로 보일 수 있으나 **스크립트는 대체로 동작**합니다(배포에서는 조립기가 떼고 냅니다).
 
@@ -95,7 +95,7 @@ npx --yes serve -l 8899
 
 ---
 
-## KarmoLab Tauri (데스크톱)
+## KarmoToys Tauri (데스크톱)
 
 Rust, Tauri, WebView2 전제. 자세한 설명은 **`apps/karmolab-tauri/README.md`**.
 
@@ -109,7 +109,7 @@ npm run dev
 - production .exe (`KarmoLab`) 옆에 그냥 켜면 됨 (별 single-instance 그룹).
 - 설치 패키지 빌드: `npm run build` (release.conf.json 오버라이드, identifier 복원).
 - KL-046. `dev:dual` / `dev:app` / `dev:with-jekyll` / `dev:remote` 변종 폐기(흐름 하나).
-- 데스크톱 앱이 켜진 상태에서 **Dash 머신 방** (https://dash.mascari4615.com/#machines/Mois) 카드로 KarmoLab 핫리로드, Discord 봇 등 프로필 시작, 종료: **문서 → 데스크톱, 로컬** 탭 (`apps/karmolab/js/widgets/docs/local-dev-runner.md`).
+- 데스크톱 앱이 켜진 상태에서 **Dash 머신 방** (https://dash.mascari4615.com/#machines/Mois) 카드로 KarmoToys 핫리로드, Discord 봇 등 프로필 시작, 종료: **문서 → 데스크톱, 로컬** 탭 (`apps/karmolab/js/widgets/docs/local-dev-runner.md`).
 
 ---
 
@@ -145,6 +145,6 @@ npm run deploy:karmolab-bot
 
 ---
 
-## KarmoLab에서 이 문서 열기
+## KarmoToys에서 이 문서 열기
 
-**[KarmoLab](https://blog.mascari4615.com/)** → **문서** → **프로젝트 명령** 탭.
+**[KarmoToys](https://toys.mascari4615.com/)** → **문서** → **프로젝트 명령** 탭.

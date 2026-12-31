@@ -169,7 +169,7 @@ import { markLive } from './shared/say';
                     <button class="btn btn-ghost" id="jfSample">${esc(t('jsonfmt.btn.sample'))}</button>
                   </div>
                 </div>
-                <textarea id="jfInput" aria-label="${esc(t('jsonfmt.aria.input'))}" class="mono-input" placeholder='{"name":"KarmoLab","tools":["글자수","JSON"],"ok":true}' style="min-height:340px;"></textarea>
+                <textarea id="jfInput" aria-label="${esc(t('jsonfmt.aria.input'))}" class="mono-input" placeholder='{"name":"KarmoToys","tools":["글자수","JSON"],"ok":true}' style="min-height:340px;"></textarea>
                 <!-- 눌러야 나오는 도구가 아니라 **모드를 고르면 즉시 나오는** 도구다 (TASK-KL-133).
                      붙여넣고 한 번 더 눌러야 결과가 나오면 그 한 번이 매번 쌓인다. -->
                 <div class="tool-chips" id="jfModes">
@@ -374,7 +374,7 @@ import { markLive } from './shared/say';
             void Toolbox.copyText?.(path, { message: `경로 복사, ${path}` });
           });
           (container.querySelector('#jfSample') as HTMLButtonElement).onclick = () => {
-            input.value = '{"name":"KarmoLab","tools":[{"id":"charcount","ko":"글자수 세기"},{"id":"jsonfmt","ko":"JSON 포맷터"}],"free":true,"since":2024}';
+            input.value = '{"name":"KarmoToys","tools":[{"id":"charcount","ko":"글자수 세기"},{"id":"jsonfmt","ko":"JSON 포맷터"}],"free":true,"since":2024}';
             run();
           };
           (container.querySelector('#jfClear') as HTMLButtonElement).onclick = () => {

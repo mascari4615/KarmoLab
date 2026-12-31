@@ -664,7 +664,7 @@ function buildBon(container: HTMLElement): void {
   async function exportPack(): Promise<void> {
     download(new Blob([toSvg(doc)], { type: 'image/svg+xml' }), 'bon.svg');
     download(await renderPng(2), 'bon@2x.png');
-    const meta = { ...sliceMeta(view.slice, doc.w, doc.h), madeWith: 'KarmoLab 본' };
+    const meta = { ...sliceMeta(view.slice, doc.w, doc.h), madeWith: 'KarmoToys 본' };
     download(new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' }), 'bon.9slice.json');
   }
 

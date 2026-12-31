@@ -87,7 +87,7 @@ permalink: /c/${post.id}/
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${CSP_META}
 <meta name="color-scheme" content="dark">
-<title>${escapeHtml(title)}. KarmoLab 커뮤니티</title>
+<title>${escapeHtml(title)}. KarmoToys 커뮤니티</title>
 <meta name="description" content="${escapeHtml(desc)}">
 <link rel="canonical" href="${canonical}">
 <meta property="og:type" content="article">
@@ -132,7 +132,7 @@ ${jsonLd({
 </head>
 <body>
   <main>
-    <p class="meta"><a href="/">KarmoLab</a>, ${escapeHtml(galleryLabel)}</p>
+    <p class="meta"><a href="/">KarmoToys</a>, ${escapeHtml(galleryLabel)}</p>
     <h1>${escapeHtml(title)}</h1>
     <p class="meta">@${escapeHtml(post.authorHandle)} , 
       <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(post.createdAt.slice(0, 10))}</time>

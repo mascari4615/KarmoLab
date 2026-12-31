@@ -64,7 +64,7 @@ const _questUnlisten = new WeakMap<HTMLElement, () => void>();
   const DOMAIN_ORDER = ['wm', 'karmolab', 'karmolab-bot', 'life', 'hobby', 'learning'];
   const DOMAIN_LABEL: Record<string, string> = {
     wm: 'WitchMendokusai',
-    karmolab: 'KarmoLab',
+    karmolab: 'KarmoToys',
     'karmolab-bot': 'KarmoLab 봇',
     life: t('quest-log.t20'),
     hobby: t('quest-log.t21'),

@@ -174,16 +174,16 @@ def main():
     _, ko_common = split_sets(mine | ks_x_1001_hangul())
     print(f'[gen-fonts] 라틴·기호 {len(latin)}자 · 한글 본문용 {len(ko_common)}자 · 한글 제목용 {len(ko_ours)}자')
 
-    # 세리프의 라틴은 **로고와 인트로 글자에만** 쓰인다 (실측: 도구 화면 11곳이 전부 「KarmoLab」).
+    # 세리프의 라틴은 **로고와 인트로 글자에만** 쓰인다 (실측: 도구 화면 11곳이 전부 「KarmoToys」).
     # 그 11곳을 위해 375자를 담으면 46KB 다. 담는 글자를 실제로 쓰는 쪽에 맞추면 14KB —
     # 32KB 가 매 화면에서 빠진다. 넉넉히 영문 대소문자·숫자·기본 문장부호까지 담아 두고,
     # 그 밖의 글자가 세리프로 나올 일이 생기면 컴퓨터 세리프(Georgia)가 받는다.
-    serif_latin = set('KarmoLab')
+    serif_latin = set("KarmoToys")
     serif_latin |= {chr(c) for c in range(0x41, 0x5B)}
     serif_latin |= {chr(c) for c in range(0x61, 0x7B)}
     serif_latin |= set('0123456789 .,-!?:;()')
     serif_latin |= {'·', '—', '–', '…', "'", '"'}
-    serif_latin &= latin | set('KarmoLab')
+    serif_latin &= latin | set("KarmoToys")
 
     # 고정폭도 마찬가지다 — 실제로 그리는 라틴은 64자다(여덟 화면에서 세어 봤다: 숫자·영문·
     # 문장부호·긴줄표). 383자를 담으면 39.7KB, 쓰는 쪽에 맞추면 그보다 훨씬 적다.
