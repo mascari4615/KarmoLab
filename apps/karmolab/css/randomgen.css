@@ -65,18 +65,18 @@
 }
 
 .randomgen-card-back {
-    background: linear-gradient(160deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-    border: 2px solid rgba(99, 102, 241, 0.5);
+    background: linear-gradient(160deg, #2b2e34, #0d0e11);
+    border: 2px solid rgba(248, 245, 236, 0.3);
     box-shadow:
         inset 0 0 40px rgba(0, 0, 0, 0.5),
-        0 0 20px rgba(99, 102, 241, 0.2);
+        0 0 20px rgba(13, 14, 17, 0.5);
 }
 
 .randomgen-card-question {
     font-size: 54px;
     font-weight: 900;
     color: rgba(255, 255, 255, 0.15);
-    text-shadow: 0 0 30px rgba(99, 102, 241, 0.3);
+    text-shadow: 0 0 30px rgba(248, 245, 236, 0.2);
     position: relative;
     z-index: 1;
 }
@@ -98,7 +98,7 @@
     overflow: visible;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(180deg, rgba(20, 20, 35, 0.98) 0%, rgba(15, 15, 28, 0.98) 100%);
+    background: linear-gradient(180deg, #1e2025, #121317);
     border: 2px solid;
     box-shadow:
         inset 0 0 0 1px rgba(255, 255, 255, 0.06),
@@ -107,18 +107,18 @@
         0 4px 20px rgba(0, 0, 0, 0.4);
 }
 
-.randomgen-ccg-blue .randomgen-ccg-frame { border-color: #3b82f6; box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 20px rgba(59,130,246,0.25), 0 4px 20px rgba(0,0,0,0.4); }
-.randomgen-ccg-purple .randomgen-ccg-frame { border-color: #8b5cf6; box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 20px rgba(139,92,246,0.25), 0 4px 20px rgba(0,0,0,0.4); }
-.randomgen-ccg-gold .randomgen-ccg-frame { border-color: #eab308; box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 24px rgba(234,179,8,0.35), 0 4px 20px rgba(0,0,0,0.4); }
-.randomgen-ccg-green .randomgen-ccg-frame { border-color: #22c55e; box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 20px rgba(34,197,94,0.25), 0 4px 20px rgba(0,0,0,0.4); }
-.randomgen-ccg-red .randomgen-ccg-frame { border-color: #ef4444; box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 20px rgba(239,68,68,0.25), 0 4px 20px rgba(0,0,0,0.4); }
+.randomgen-ccg-blue .randomgen-ccg-frame { border-color: #458ace; box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 20px rgba(69,138,206,0.25), 0 4px 20px rgba(0,0,0,0.4); }
+.randomgen-ccg-purple .randomgen-ccg-frame { border-color: #8378cd; box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 20px rgba(131,120,205,0.25), 0 4px 20px rgba(0,0,0,0.4); }
+.randomgen-ccg-gold .randomgen-ccg-frame { border-color: #e8ce99; box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 24px rgba(232,206,153,0.35), 0 4px 20px rgba(0,0,0,0.4); }
+.randomgen-ccg-green .randomgen-ccg-frame { border-color: #329c69; box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 20px rgba(50,156,105,0.25), 0 4px 20px rgba(0,0,0,0.4); }
+.randomgen-ccg-red .randomgen-ccg-frame { border-color: #c66561; box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.4), 0 0 20px rgba(198,101,97,0.25), 0 4px 20px rgba(0,0,0,0.4); }
 
 .randomgen-ccg-hex .randomgen-ccg-frame {
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), inset 0 -1px 0 rgba(0,0,0,0.2), 0 4px 20px rgba(0,0,0,0.2);
 }
 
 .randomgen-ccg-title-dark {
-    color: #1a1a2e !important;
+    color: #0d0e11 !important;
     text-shadow: 0 1px 2px rgba(255,255,255,0.5);
 }
 

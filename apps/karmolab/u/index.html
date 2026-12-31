@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f0f12">
+<meta name="theme-color" content="#0d0e11">
 <meta name="color-scheme" content="dark">
 <title>프로필. KarmoLab</title>
 <meta name="description" content="KarmoLab 에서 이어 온 기록.">
@@ -15,12 +15,12 @@
 <link rel="icon" href="/apps/karmolab/img/favicon.ico">
 <style>
   :root {
-    --bg: #0f0f12;
-    --card: #171a22;
-    --line: rgba(255, 255, 255, 0.09);
-    --text: #e8e8ef;
-    --muted: #a0a4b4;
-    --accent: #b9a2ff;
+    --bg: #0d0e11;
+    --card: #16181c;
+    --line: rgba(248, 245, 236, 0.07);
+    --text: #f8f5ec;
+    --muted: #97a0a6;
+    --accent: #f8f5ec;
   }
   * { box-sizing: border-box; }
   body {
@@ -28,7 +28,7 @@
     padding: 48px 20px;
     background: var(--bg);
     color: var(--text);
-    font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: Pretendard, 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     line-height: 1.6;
     display: flex;
     justify-content: center;
@@ -36,16 +36,15 @@
   #profileRoot { width: 100%; max-width: 560px; }
   a { color: var(--accent); }
   .profile-card, .profile-empty {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
+    background: linear-gradient(100deg, #1c1e23, var(--card) 40%);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.3);
     padding: 28px;
   }
   .profile-head { display: flex; gap: 18px; align-items: center; }
   .profile-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
   .profile-avatar-blank {
     display: grid; place-items: center;
-    background: rgba(185, 162, 255, 0.12); color: var(--accent); font-size: 30px;
+    background: #602633; color: var(--accent); font-size: 30px;
   }
   .profile-name { margin: 0; font-size: 24px; }
   .profile-handle { margin: 2px 0 0; color: var(--accent); font-size: 14px; }
@@ -53,8 +52,7 @@
   .profile-stats { display: flex; gap: 12px; margin: 26px 0; flex-wrap: wrap; }
   .profile-stat {
     flex: 1 1 120px; text-align: center;
-    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line);
-    border-radius: 10px; padding: 14px 8px;
+    background: rgba(151, 160, 166, 0.13); padding: 14px 8px;
   }
   .profile-stat strong { display: block; font-size: 24px; }
   .profile-stat span { font-size: 12px; color: var(--muted); }
@@ -68,36 +66,36 @@
   .profile-follow {
     margin-left: auto; align-self: flex-start;
     padding: 8px 16px; border-radius: 999px; cursor: pointer;
-    border: 1px solid var(--accent); background: transparent; color: var(--accent);
+    border: 0; background: rgba(248, 245, 236, 0.1); color: var(--accent);
     font: inherit; font-size: 14px; font-weight: 600;
   }
-  .profile-follow:hover { background: var(--accent); color: #0f0f12; }
-  .profile-follow.on { background: var(--accent); color: #0f0f12; }
+  .profile-follow:hover { background: var(--accent); color: #0d0e11; }
+  .profile-follow.on { background: var(--accent); color: #0d0e11; }
   .profile-follow[disabled] { opacity: .6; cursor: default; }
   .profile-actions { margin-left: auto; display: flex; gap: 8px; align-self: flex-start; }
   .profile-actions .profile-follow { margin-left: 0; }
   .profile-block {
     padding: 8px 14px; border-radius: 999px; cursor: pointer;
-    border: 1px solid var(--line); background: transparent; color: var(--muted);
+    border: 0; background: rgba(248, 245, 236, 0.1); color: #d4d5cb;
     font: inherit; font-size: 14px;
   }
-  .profile-block:hover { border-color: #dc2626; color: #fca5a5; }
+  .profile-block:hover { color: #fdc1ae; }
   .profile-block[disabled] { opacity: .6; cursor: default; }
   /* 지금 접속 중 (TASK-KL-156 D5). 본인이 켠 사람에게만 붙는다. */
-  .profile-online { color: #4ade80; font-size: 12px; margin-left: 6px; }
+  .profile-online { color: #b4deb2; font-size: 12px; margin-left: 6px; }
   .profile-card-note { margin: 18px 0 0; }
   .profile-bio { margin: 0; font-size: 15px; line-height: 1.6; }
   .profile-pins { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .profile-pin {
     padding: 5px 11px; border-radius: 999px; font-size: 13px; text-decoration: none;
-    border: 1px solid var(--line); color: var(--accent);
+    background: rgba(248, 245, 236, 0.1); color: var(--accent);
   }
-  .profile-pin:hover { border-color: var(--accent); }
+  .profile-pin:hover { background: rgba(248, 245, 236, 0.2); }
   .profile-share {
     margin-left: 14px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
-    border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 13px;
+    border: 0; background: rgba(248, 245, 236, 0.1); color: #d4d5cb; font: inherit; font-size: 13px;
   }
-  .profile-share:hover { border-color: var(--accent); color: var(--accent); }
+  .profile-share:hover { color: var(--accent); }
   /* 잔디 (TASK-KL-175 E6). 안 온 날과 둘러보기만 한 날을 다르게 칠한다. */
   .profile-grass-wrap { margin: 24px 0; }
   .profile-grass-wrap h2 { margin: 0 0 8px; font-size: 15px; }
@@ -105,11 +103,11 @@
     display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 9px);
     gap: 2px; overflow-x: auto; padding-bottom: 6px;
   }
-  .profile-grass i { width: 9px; height: 9px; border-radius: 2px; background: rgba(255, 255, 255, 0.06); }
-  .profile-grass i[data-lv="1"] { background: rgba(185, 162, 255, 0.25); }
-  .profile-grass i[data-lv="2"] { background: rgba(185, 162, 255, 0.5); }
-  .profile-grass i[data-lv="3"] { background: rgba(185, 162, 255, 0.75); }
-  .profile-grass i[data-lv="4"] { background: var(--accent); }
+  .profile-grass i { width: 9px; height: 9px; background: rgba(248, 245, 236, 0.08); }
+  .profile-grass i[data-lv="1"] { background: #602633; }
+  .profile-grass i[data-lv="2"] { background: #8b4046; }
+  .profile-grass i[data-lv="3"] { background: #c66561; }
+  .profile-grass i[data-lv="4"] { background: #fdc1ae; }
   .profile-grass i[data-lv="x"] { background: transparent; }
   /* 작업실 (TASK-KL-182 F3). 건 것이 없으면 이 자리는 아예 안 그려진다. */
   .profile-works { margin: 24px 0; }
@@ -118,7 +116,7 @@
   .profile-works figure { margin: 0; }
   .profile-works img {
     width: 100%; aspect-ratio: 1; object-fit: cover; display: block;
-    border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.03);
+    background: rgba(151, 160, 166, 0.13);
   }
   .profile-works figcaption { margin-top: 5px; font-size: 12px; color: var(--text); }
   /* 그림이 없는 작업. PDF, 소리, 영상, 글 (TASK-KL-191 축3). 없는 그림을 부르는 대신
@@ -126,17 +124,17 @@
   .profile-work-blank {
     width: 100%; aspect-ratio: 1; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 6px; padding: 8px; text-align: center;
-    border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.03);
+    background: rgba(151, 160, 166, 0.13);
   }
   .profile-work-blank b { font-size: 30px; line-height: 1; }
   .profile-work-blank i {
     font-style: normal; font-size: 11px; color: var(--muted); overflow: hidden;
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-all;
   }
-  .profile-foot { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; }
+  .profile-foot { margin-top: 26px; padding-top: 18px; font-size: 14px; }
   .profile-empty h1 { margin: 0 0 10px; font-size: 20px; }
   .profile-empty p { color: var(--muted); }
-  .profile-act { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .profile-act { margin-top: 24px; padding-top: 18px; }
   .profile-act h2 { margin: 0 0 10px; font-size: 15px; }
   .profile-act h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
   .profile-dim { color: var(--muted); font-weight: 400; font-size: 12px; }

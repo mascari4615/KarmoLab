@@ -210,7 +210,7 @@ function entityHeader(dirName: string, item: EntityManifestItem, characters: Ent
             const edge = label ? ' -.->|' + label.replace(/[|]/g, '/') + '| ' : ' -.-> ';
             lines.push('  ' + selfId + edge + sanitizeMermaidId(target));
         }
-        lines.push('  classDef self fill:#a99bf5,stroke:#7b69dc,color:#000;');
+        lines.push('  classDef self fill:#602633,stroke:#8b4046,color:#f8f5ec;');
         parts.push('<div class="mermaid">' + lines.join('\n').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>');
         parts.push('');
     }

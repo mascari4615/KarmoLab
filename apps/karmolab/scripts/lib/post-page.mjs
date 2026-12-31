@@ -164,7 +164,7 @@ ${bodyHtml}
 
 /** 글 장에만 필요한 몇 줄. 목차, 앞뒤 글. 커뮤니티에 없는 조각이라 여기 둔다(겹치지 않는다). */
 export const POST_EXTRA_CSS = `<style>
-.post-adjacent{display:flex;justify-content:space-between;gap:16px;margin:32px 0 8px;padding-top:16px;border-top:1px solid var(--border);font-size:var(--font-size-xs)}
+.post-adjacent{display:flex;justify-content:space-between;gap:16px;margin:40px 0 8px;font-size:var(--font-size-xs)}
 .post-toc{position:fixed;top:110px;left:0;width:200px;font-size:13px;line-height:1.7;visibility:hidden}
 .post-toc[data-placed="1"]{visibility:visible}
 .post-toc a{display:block;color:var(--text-tertiary);padding:3px 0;text-decoration:none}.post-toc a:hover{color:var(--text-primary)}.post-toc a.h3{padding-left:14px}

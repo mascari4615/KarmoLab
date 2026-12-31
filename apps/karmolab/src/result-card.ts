@@ -87,26 +87,26 @@ export async function drawResultCard(data: CardData): Promise<Blob | null> {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    ctx.fillStyle = '#f2f2ee';
+    ctx.fillStyle = '#f8f5ec';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     const bar = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    bar.addColorStop(0, '#6d5bd0');
-    bar.addColorStop(1, '#2aa9a0');
+    bar.addColorStop(0, '#8b4046');
+    bar.addColorStop(1, '#602633');
     ctx.fillStyle = bar;
     ctx.fillRect(0, 0, 78, HEIGHT);
 
     const left = 140;
     ctx.textAlign = 'left';
 
-    ctx.fillStyle = '#6d5bd0';
+    ctx.fillStyle = '#602633';
     ctx.font = '700 26px ui-monospace, Consolas, monospace';
     ctx.fillText(data.tool, left, 108);
 
-    ctx.fillStyle = '#57546b';
+    ctx.fillStyle = '#535860';
     ctx.font = '400 28px KarmoSans, "Malgun Gothic", sans-serif';
     ctx.fillText(data.headlineLabel, left, 168);
 
-    ctx.fillStyle = '#16151f';
+    ctx.fillStyle = '#0d0e11';
     ctx.font = '900 96px KarmoSerif, Georgia, serif';
     /* 큰 값이 카드를 넘으면 **글자를 줄인다**. 줄바꿈하면 한 값이 두 덩이로 보인다
        (화면 쪽에서 이미 겪은 것과 같은 함정이다). */
@@ -119,10 +119,10 @@ export async function drawResultCard(data: CardData): Promise<Blob | null> {
 
     let y = 340;
     for (const row of data.rows) {
-        ctx.fillStyle = '#8b8798';
+        ctx.fillStyle = '#535860';
         ctx.font = '400 24px KarmoSans, "Malgun Gothic", sans-serif';
         ctx.fillText(row.key, left, y);
-        ctx.fillStyle = '#16151f';
+        ctx.fillStyle = '#0d0e11';
         ctx.font = '700 26px KarmoSans, "Malgun Gothic", sans-serif';
         const value = row.value.length > 26 ? row.value.slice(0, 25) + '...' : row.value;
         ctx.fillText(value, left + 360, y);
@@ -130,11 +130,11 @@ export async function drawResultCard(data: CardData): Promise<Blob | null> {
         if (y > HEIGHT - 110) break;
     }
 
-    ctx.fillStyle = '#2aa9a0';
+    ctx.fillStyle = '#602633';
     ctx.beginPath();
     ctx.arc(left + 7, HEIGHT - 68, 8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#16151f';
+    ctx.fillStyle = '#0d0e11';
     ctx.font = '700 26px KarmoSans, "Malgun Gothic", sans-serif';
     ctx.fillText(`KarmoLab, ${appHost().replace(/\/$/, '')}`, left + 28, HEIGHT - 60);
 
