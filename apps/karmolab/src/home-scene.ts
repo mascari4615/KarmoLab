@@ -53,10 +53,10 @@
     <linearGradient id="kdg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="var(--decor-a)"/><stop offset="45%" stop-color="var(--decor-b)"/><stop offset="100%" stop-color="var(--decor-c)"/></linearGradient>
     <linearGradient id="kdg2" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="var(--decor-c)"/><stop offset="50%" stop-color="var(--decor-d)"/><stop offset="100%" stop-color="var(--decor-e)"/></linearGradient>
     <linearGradient id="kdg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--decor-d)"/><stop offset="55%" stop-color="var(--decor-e)"/><stop offset="100%" stop-color="var(--decor-c)"/></linearGradient>
-    <linearGradient id="kdgloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff" stop-opacity=".9"/><stop offset="45%" stop-color="#ffffff" stop-opacity=".12"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
-    <pattern id="kdstripe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="4" height="8" fill="#ffffff" opacity=".8"/></pattern>
+    <linearGradient id="kdgloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8f5ec" stop-opacity=".9"/><stop offset="45%" stop-color="#f8f5ec" stop-opacity=".12"/><stop offset="100%" stop-color="#f8f5ec" stop-opacity="0"/></linearGradient>
+    <pattern id="kdstripe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="4" height="8" fill="#f8f5ec" opacity=".8"/></pattern>
     <filter id="kdgrain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 -0.55"/><feComposite operator="in" in2="SourceGraphic"/></filter>
-    <filter id="kdjelly" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#2a1d6b" flood-opacity=".35"/></filter>
+    <filter id="kdjelly" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#0d0e11" flood-opacity=".35"/></filter>
     </defs></svg>`;
 
     function buildHomeDecor() {
@@ -135,11 +135,11 @@
             const d = () => outlinePath(n, z);
             switch (kind) {
                 case 'halftone': return halftone(n, z, g);
-                case 'grain': { const p = d(); return svg(z, `<path d="${p}" fill="url(#${g})"/><path d="${p}" fill="#14121f" filter="url(#kdgrain)" opacity=".55"/>`); }
+                case 'grain': { const p = d(); return svg(z, `<path d="${p}" fill="url(#${g})"/><path d="${p}" fill="#0d0e11" filter="url(#kdgrain)" opacity=".55"/>`); }
                 case 'jelly': { const p = d(); return svg(z, `<path d="${p}" fill="url(#${g})" filter="url(#kdjelly)"/><path d="${p}" fill="url(#kdgloss)" opacity=".85" transform="translate(${z * .06},${z * .05}) scale(.86)"/>`); }
                 case 'stripe': { const id = 'kdc' + (clipId++); return svg(z, `<defs><clipPath id="${id}"><path d="${d()}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="${z}" height="${z}" fill="url(#${g})"/><rect width="${z}" height="${z}" fill="url(#kdstripe)"/></g>`); }
                 case 'outline': { const p = d(); return svg(z, `<path d="${p}" fill="none" stroke="url(#${g})" stroke-width="4"/><path d="${p}" fill="none" stroke="url(#${g})" stroke-width="1.5" opacity=".6" transform="translate(${z * .5},${z * .5}) scale(.78) translate(${-z * .5},${-z * .5})"/>`); }
-                default: { const p = d(); return svg(z, `<g style="mix-blend-mode:multiply"><path d="${p}" fill="#ec4899" opacity=".72" transform="translate(-3,-3)"/><path d="${p}" fill="#22d3ee" opacity=".72" transform="translate(3,3)"/><path d="${p}" fill="#6d5bd0" opacity=".55"/></g>`); }
+                default: { const p = d(); return svg(z, `<g style="mix-blend-mode:multiply"><path d="${p}" fill="#c66561" opacity=".72" transform="translate(-3,-3)"/><path d="${p}" fill="#0398a1" opacity=".72" transform="translate(3,3)"/><path d="${p}" fill="#3b2e63" opacity=".55"/></g>`); }
             }
         }
         const KIND_BY_NUM = { '2': 'grain', '3': 'jelly', '4': 'halftone', '6': 'stripe', '7': 'outline', '8': 'misprint' };

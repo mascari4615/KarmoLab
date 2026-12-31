@@ -51,7 +51,7 @@
 /* ── 통계 타일 ── */
 .cc-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
     gap: 8px;
     margin-bottom: var(--space-lg);
 }
@@ -95,20 +95,16 @@
     .cc-stats-early.cc-stats-2row { min-height: 312px; }
 }
 .cc-stat {
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    border-left: 2px solid var(--border);
+    background: var(--plate);
+    border: 1px solid transparent;
     padding: 10px 12px;
     /* 아래 글자 크기가 이 칸의 폭을 보고 정해지게 한다 (TASK-KL-128). */
     container-type: inline-size;
+    box-shadow: var(--plate-shadow);
 }
-.cc-stat-primary { border-left-color: var(--accent); }
 .cc-stat-label {
     font-size: var(--font-size-2xs);
     color: var(--text-tertiary);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-family: var(--font-mono);
     margin-bottom: 4px;
 }
 /* 큰 수가 칸을 넘으면 줄이 바뀌면서 82,406,712와 원이 위아래로 갈라졌다. 한 값이
@@ -117,7 +113,7 @@
 .cc-stat-value {
     font-size: min(var(--font-size-lg), 11cqi);
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
@@ -193,7 +189,9 @@
     gap: 6px;
     margin: var(--space-lg) 0;
     flex-wrap: wrap;
+    align-items: center;
 }
+.tool-actions > .btn-primary { margin-block: 0; }
 .tool-actions.tight {
     margin: 0 0 var(--space-lg);
 }
@@ -217,10 +215,7 @@
 
 .tool-sublabel {
     font-size: var(--font-size-2xs);
-    color: var(--text-tertiary);
-    font-family: var(--font-mono);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    color: var(--text-secondary);
     margin-bottom: 6px;
     display: flex;
     align-items: center;
@@ -247,26 +242,24 @@
     font-size: var(--font-size-xs);
     font-weight: 600;
     color: var(--text-secondary);
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
+    background: var(--quiet);
+    border: 1px solid transparent;
     cursor: pointer;
-    transition: all var(--transition);
+    transition: background var(--transition), color var(--transition);
+    border-radius: var(--chip-radius);
 }
-.tool-chip:hover { color: var(--accent-ink); border-color: var(--accent-dim); }
-.tool-chip.active {
-    color: var(--accent-ink);
-    background: var(--accent-subtle);
-    border-color: var(--accent);
-}
+.tool-chip:hover { color: var(--text-primary); background: var(--quiet-hover); }
+.tool-chip.active { color: var(--sel-ink); background: var(--sel); }
 
 /* ── key/value 목록 ── */
 .tool-list {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--border);
-    background: var(--bg-secondary);
+    border: 1px solid transparent;
+    background: var(--plate);
     max-height: 420px;
     overflow-y: auto;
+    box-shadow: var(--plate-shadow);
 }
 .tool-list:empty { display: none; }
 /* ★ **첫 그림부터 채우는 목록에는 자리를 미리 준다** (2026-09-04 실측).
@@ -295,8 +288,6 @@
     flex: none;
     min-width: 108px;
     color: var(--text-tertiary);
-    font-family: var(--font-mono);
-    letter-spacing: 0.04em;
 }
 .tool-list-val {
     flex: 1;
@@ -325,8 +316,8 @@
 
 /* ── 파일 드롭 ── */
 .tool-drop {
-    border: 1px dashed var(--border);
-    background: var(--bg-secondary);
+    border: 1px dashed var(--border-hover);
+    background: var(--plate);
     padding: 26px 16px;
     text-align: center;
     display: flex;
@@ -337,7 +328,7 @@
     color: var(--text-secondary);
     transition: all var(--transition);
 }
-.tool-drop.over { border-color: var(--accent); background: var(--accent-subtle); }
+.tool-drop.over { border-color: var(--mark); background: var(--accent-dim); }
 
 /* ── 로또, 연금복권 ──
    연출 규율 (2026-08-20): 움직임은 **켜질 때만** 붙인다. 기본이 정지고
@@ -396,7 +387,7 @@
 /* ── 텍스트 비교 ── */
 .td-out {
     margin-top: 12px;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     background: var(--bg-secondary);
     max-height: 520px;
     overflow: auto;
@@ -415,13 +406,13 @@
 }
 .td-sign { flex: none; width: 18px; text-align: center; opacity: 0.8; }
 .td-text { flex: 1; white-space: pre-wrap; word-break: break-all; padding-right: 10px; }
-.td-add { background: rgba(60, 200, 120, 0.12); color: var(--success); }
-.td-del { background: rgba(240, 90, 90, 0.12); color: var(--error); }
+.td-add { background: var(--success-subtle); color: var(--success); }
+.td-del { background: var(--error-subtle); color: var(--error); }
 .td-same { color: var(--text-secondary); }
 
 /* ── 정규식 ── */
 .rx-highlight {
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     background: var(--bg-secondary);
     padding: 12px;
     min-height: 90px;
@@ -492,7 +483,6 @@
     max-width: 720px;
     margin: 40px auto 0;
     padding: 28px 20px 72px;
-    border-top: 1px solid var(--border);
     color: var(--text-secondary);
     line-height: 1.8;
     font-size: var(--font-size-sm);
@@ -536,26 +526,25 @@ body.tool-detail .tool-head {
 }
 .tool-seo-sep {
     border: 0;
-    border-top: 1px solid var(--border);
+    border-top: 0;
     margin: 44px 0 0;
 }
 .tool-seo-related {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 1px;
-    background: var(--border);
-    border: 1px solid var(--border);
+    gap: 6px;
+    background: none;
 }
 .tool-seo-related a {
     display: block;
     padding: 13px 15px;
-    background: var(--bg-primary);
+    background: var(--plate);
     color: var(--text-primary);
     text-decoration: none;
     font-size: var(--font-size-xs);
     transition: background var(--transition);
 }
-.tool-seo-related a:hover { background: var(--bg-tertiary); color: var(--accent-ink); }
+.tool-seo-related a:hover { background: var(--bg-hover); }
 .tool-seo-related a span { display: block; color: var(--text-tertiary); margin-top: 4px; line-height: 1.55; }
 /* 묻는 말과 답이 같은 무게라 어디까지가 질문인지 눈으로 안 갈렸다. */
 .tool-seo-faq dt { color: var(--text-primary); margin-top: 22px; font-weight: 700; }
@@ -575,10 +564,7 @@ body.tool-detail .tool-head {
 .tool-privacy {
     margin-top: 36px;
     padding: 14px 16px;
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--text-tertiary);
-    border-radius: var(--radius-sm, 8px);
-    background: var(--bg-secondary);
+    background: var(--plate);
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
     line-height: 1.7;
@@ -591,23 +577,21 @@ body.tool-detail .tool-head {
     margin-right: 8px;
     padding: 2px 8px;
     border-radius: var(--radius-pill);
-    background: var(--bg-tertiary);
+    background: var(--quiet);
     color: var(--text-primary);
     font-weight: 700;
     white-space: nowrap;
 }
 /* 나가는 것과 안 나가는 것은 **색으로도** 갈린다. 글을 다 안 읽고 지나가는 사람이 훨씬 많다.
    색만으로는 못 가르는 사람이 있으므로 배지 글자가 늘 같은 뜻을 이고 간다(색은 거들 뿐). */
-.tool-privacy[data-where="local"], .tool-privacy[data-where="assets"] { border-left-color: var(--success); }
-.tool-privacy[data-where="ours"] { border-left-color: var(--accent); }
-.tool-privacy[data-where="third-party"],
-.tool-privacy[data-where="yours"],
-.tool-privacy[data-where="ai"] { border-left-color: var(--warning); }
+.tool-privacy[data-where="local"] .tool-privacy-badge, .tool-privacy[data-where="assets"] .tool-privacy-badge { color: var(--success); }
+.tool-privacy[data-where="third-party"] .tool-privacy-badge,
+.tool-privacy[data-where="yours"] .tool-privacy-badge,
+.tool-privacy[data-where="ai"] .tool-privacy-badge { color: var(--warning); }
 
 .tool-seo-note {
     margin-top: 24px;
     padding-top: 16px;
-    border-top: 1px solid var(--border);
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
     line-height: 1.7;
@@ -640,14 +624,13 @@ body.tool-detail .tool-head {
 .tool-sponsor-link {
     display: block;
     padding: 16px 18px;
-    border: 1px solid var(--bg-tertiary);
-    border-radius: 10px;
-    background: var(--bg-secondary);
+    border: 1px solid transparent;
+    background: var(--plate);
     color: var(--text-primary);
     text-decoration: none;
     line-height: 1.5;
 }
-a.tool-sponsor-link:hover { border-color: var(--accent); }
+a.tool-sponsor-link:hover { background: var(--bg-hover); }
 .tool-sponsor-link span {
     display: block;
     margin-top: 6px;
@@ -691,14 +674,10 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     gap: 8px;
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid var(--border);
 }
 .tool-next-label {
     font-size: var(--font-size-2xs);
-    font-family: var(--font-mono);
-    letter-spacing: 0.06em;
     color: var(--text-tertiary);
-    text-transform: uppercase;
 }
 .tool-next-btn {
     padding: 7px 14px;
@@ -706,13 +685,13 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     font-size: var(--font-size-xs);
     font-weight: 600;
     color: var(--accent-ink);
-    background: var(--accent-subtle);
-    border: 1px solid var(--accent-dim);
-    border-radius: var(--radius-sm);
+    background: var(--quiet);
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
     cursor: pointer;
-    transition: all var(--transition);
+    transition: background var(--transition);
 }
-.tool-next-btn:hover { border-color: var(--accent); background: var(--bg-tertiary); }
+.tool-next-btn:hover { background: var(--quiet-hover); }
 
 /* 도구 화면의 별 (TASK-KL-129). 쓰다가 이거 자주 쓰겠네 싶을 때 그 자리에서 꽂는다.
    제목 옆이 아니라 오른쪽 위. 제목을 읽는 눈길을 가로막지 않는 자리다. */
@@ -774,8 +753,6 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
 .tool-hub-mine[hidden] { display: none; }
 .tool-hub-mine {
     margin: 18px 0 26px;
-    padding-left: 12px;
-    border-left: 2px solid var(--accent);
 }
 .tool-hub-mine-title { margin-top: 0; color: var(--accent-ink); }
 .tool-hub-mine-grid { margin-top: 10px; }
@@ -785,29 +762,27 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     margin: 32px 0 12px;
     font-size: var(--font-size-sm);
     font-weight: 700;
-    letter-spacing: 0.06em;
     color: var(--text-secondary);
 }
 .tool-hub-group:first-of-type { margin-top: 8px; }
-.tool-hub-group a { color: var(--text-primary); text-decoration: none; border-bottom: 1px solid var(--border); }
-.tool-hub-group a:hover { color: var(--accent-ink); border-bottom-color: var(--accent); }
+.tool-hub-group a { color: var(--text-primary); text-decoration: none; }
+.tool-hub-group a:hover { text-decoration: underline; }
 
 /* 만든 것 다섯 (change.karmolab-axis). 유틸 카드보다 큼, 한 줄 설명 안 자름. 이 장의 주인: 크기로 표시 */
 .tool-hub-axis { margin-top: 18px; }
 .tool-hub-axis-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 10px;
     margin-top: 12px;
 }
 .tool-hub-axis-card {
     display: block;
     padding: 16px 16px 14px;
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    border-top: 3px solid var(--accent);
+    background: var(--plate);
     text-decoration: none;
-    transition: all var(--transition);
+    transition: background var(--transition), transform var(--transition);
+    box-shadow: var(--plate-shadow);
 }
 .tool-hub-axis-card:hover { transform: translateY(-2px); background: var(--bg-hover, var(--bg-tertiary)); }
 .tool-hub-axis-card strong { display: block; color: var(--text-primary); font-size: var(--font-size-md, 1.05rem); line-height: 1.3; margin-bottom: 6px; }
@@ -817,7 +792,6 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
 .tool-hub-all {
     margin-top: 40px;
     padding-top: 20px;
-    border-top: 1px solid var(--border);
 }
 .tool-hub-all > summary {
     cursor: pointer;
@@ -849,7 +823,6 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
 .tool-hub-archive {
     margin-top: 44px;
     padding-top: 20px;
-    border-top: 1px solid var(--border);
 }
 .tool-hub-archive > summary {
     cursor: pointer;
@@ -897,13 +870,13 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     contain-intrinsic-size: auto 56px;
     display: block;
     padding: 10px 13px;
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    border-left: 2px solid var(--accent-dim);
+    background: var(--plate);
+    border: 1px solid transparent;
     text-decoration: none;
-    transition: all var(--transition);
+    transition: background var(--transition);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.24);
 }
-.tool-hub-card:hover { border-left-color: var(--accent); transform: translateY(-2px); }
+.tool-hub-card:hover { background: var(--bg-hover); }
 /* 줄간격은 본문 기준(1.8)을 물려받는데, 한 줄짜리 제목에는 그게 위아래 빈칸이 된다.
    카드 한 장에서 12px 가 그냥 빈칸이었다 (TASK-KL-128). */
 .tool-hub-card strong { display: block; color: var(--text-primary); font-size: var(--font-size-sm); line-height: 1.35; margin-bottom: 2px; }
@@ -930,8 +903,8 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     gap: 1px;
-    background: var(--border);
-    border: 1px solid var(--border);
+    background: none;
+    border: 1px solid transparent;
     max-height: 620px;
     overflow-y: auto;
 }
@@ -949,7 +922,7 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     min-height: 84px;
 }
 .rt-cell:hover { background: var(--accent-subtle); }
-.rt-cell.rt-copied { background: var(--success); }
+.rt-cell.rt-copied { background: var(--sel); --text-primary: var(--sel-ink); --text-secondary: var(--sel-ink); --text-tertiary: var(--sel-ink); }
 .rt-glyph {
     font-size: 26px;
     line-height: 1.1;
@@ -980,7 +953,7 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
 .rt-list {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     max-height: 620px;
     overflow-y: auto;
 }
@@ -998,7 +971,7 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
 }
 .rt-row:last-child { border-bottom: none; }
 .rt-row:hover { background: var(--accent-subtle); }
-.rt-row.rt-copied { background: var(--success); }
+.rt-row.rt-copied { background: var(--sel); --text-primary: var(--sel-ink); --text-tertiary: var(--sel-ink); --accent-ink: var(--sel-ink); }
 /* 기호 칸은 46px 로 고정돼 있었다. 그런데 Ctrl+Shift나 .tar.gz처럼 긴 것이 들어가면
  * 그만큼 잘려 나가고, 잘린 부분은 옆으로 굴려도 볼 수 없었다(폰 폭 375px 에서 여섯 장이 그랬다).
  * 내용만큼 늘리되 최소 46px 은 지켜 줄이 들쭉날쭉해지지 않게 한다. 대신 옆의 이름 칸이 줄어든다. */
@@ -1039,8 +1012,8 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     justify-content: center;
     min-height: 150px;
     margin-bottom: var(--space-lg);
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
+    background: var(--plate);
+    border: 1px solid transparent;
     outline: none;
     cursor: default;
 }
@@ -1066,7 +1039,7 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     image-rendering: pixelated;
     margin: 0 0 12px;
     background: var(--bg-secondary);
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
 }
 
 .aa-out {
@@ -1080,13 +1053,13 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     padding: 14px;
     margin: 0 0 12px;
     background: var(--bg-secondary);
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     color: var(--text-primary);
 }
 
 /* 색 대비 미리보기 */
 .co-preview {
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     padding: 22px 18px;
     margin-bottom: var(--space-lg);
     display: flex;
@@ -1098,13 +1071,13 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
 
 /* PDF, 이미지 미리보기 격자 */
 .p2-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: var(--space-lg); }
-.p2-cell { border: 1px solid var(--border); background: var(--bg-secondary); padding: 8px; text-decoration: none; display: block; }
+.p2-cell { border: 1px solid transparent; background: var(--bg-secondary); padding: 8px; text-decoration: none; display: block; }
 .p2-cell img { width: 100%; height: auto; display: block; background: #fff; }
 .p2-cell span { display: block; margin-top: 6px; font-size: var(--font-size-2xs); color: var(--text-tertiary); }
-.p2-cell:hover { border-color: var(--accent); }
+.p2-cell:hover { background: var(--bg-hover); }
 
 /* 오디오 파형 */
-.ac-wave { width: 100%; height: 120px; display: block; background: var(--bg-secondary); border: 1px solid var(--border); }
+.ac-wave { width: 100%; height: 120px; display: block; background: var(--bg-secondary); border: 1px solid transparent; }
 
 /* 체크리스트 */
 .cl-row { cursor: pointer; user-select: none; }
@@ -1113,7 +1086,7 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
 
 /* 색각 시뮬레이터 */
 .cb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: var(--space-lg); }
-.cb-card { border: 1px solid var(--border); background: var(--bg-secondary); padding: 10px; }
+.cb-card { border: 1px solid transparent; background: var(--bg-secondary); padding: 10px; }
 .cb-swatches { display: flex; height: 54px; margin-bottom: 8px; }
 .cb-swatches span { flex: 1; }
 .cb-label { font-size: var(--font-size-xs); color: var(--text-primary); font-weight: 600; }
@@ -1163,19 +1136,19 @@ body.tool-hub-page .tool-crumb { margin-bottom: 10px; }
     font-size: var(--font-size-md);
     font-weight: 700;
     color: var(--accent-ink);
-    background: var(--bg-tertiary);
-    border-left: 3px solid var(--accent);
+    background: var(--field);
+    border-left: 0;
     cursor: pointer;
     word-break: break-all;
 }
-.pc-out:hover { background: var(--accent-subtle); }
+.pc-out:hover { background: var(--quiet); }
 
 /* 사다리타기 */
 .ld-stage {
     margin-bottom: var(--space-lg);
     padding: 8px 0;
     background: var(--bg-secondary);
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     overflow-x: auto;
 }
 .ld-stage svg { display: block; min-width: 320px; }
@@ -1254,23 +1227,21 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 .tool-hub-find input {
     flex: 1;
     padding: 10px 14px;
-    border: 1px solid var(--bg-tertiary);
-    border-radius: 10px;
-    background: var(--bg-secondary);
+    border: 1px solid transparent;
+    background: var(--field);
     color: var(--text-primary);
     font-size: var(--font-size-sm);
     font-family: inherit;
 }
-.tool-hub-find input:focus { outline: none; border-color: var(--accent); }
 .tool-hub-find span { color: var(--text-secondary); font-size: var(--font-size-xs); white-space: nowrap; }
 .tool-hub-empty[hidden] { display: none; }
 .tool-hub-empty {
     margin: 6px 0 18px;
     padding: 14px 16px;
-    border: 1px dashed var(--bg-tertiary);
-    border-radius: 10px;
+    border: 0;
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
+    background: var(--plate);
 }
 
 /* 새로 나온 도구 표 (TASK-KL-089). 이름 옆에 작게, 읽기를 방해하지 않게 */
@@ -1325,14 +1296,14 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 }
 .tool-hub-toc a {
     padding: 5px 11px;
-    border: 1px solid var(--bg-tertiary);
+    border: 0;
     border-radius: var(--radius-pill);
-    background: var(--bg-secondary);
+    background: var(--quiet);
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
     text-decoration: none;
 }
-.tool-hub-toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+.tool-hub-toc a:hover { background: var(--quiet-hover); color: var(--text-primary); }
 /* 폰에서는 분류가 열여섯 개라 다섯 줄을 차지했다. 목록이 시작하기도 전에 화면 절반이 없어진다.
    한 줄로 두고 옆으로 밀어 본다 (TASK-KL-128). 줄 끝을 흐리게 해서 더 있다는 것을 알린다. */
 @media (max-width: 640px) {
@@ -1403,33 +1374,38 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 .tool-seo-find button {
   flex: 0 0 auto;
   min-height: 40px;
-  padding: 0 0.9rem;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--quiet);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
 }
 
 /* 목록 맨 위에서 오늘의 문제로 (TASK-KL-089) */
 .tool-hub-quest { margin: 0.2rem 0 1rem; font-size: 0.92rem; }
-.tool-hub-quest a { color: var(--accent); text-decoration: none; }
-.tool-hub-quest a:hover, .tool-hub-quest a:focus-visible { text-decoration: underline; }
+.tool-hub-quest a { color: var(--text-primary); text-underline-offset: 3px; }
 
 /* 높은 쪽 고르기 (TASK-KL-089). 색, 모서리는 KarmoLab 토큰만 쓴다. 놀이도 KarmoLab 이다. */
 .hi-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .hi-chips button {
   font: inherit; font-size: var(--font-size-2xs); min-height: 38px; padding: 0 12px; cursor: pointer;
-  background: var(--bg-primary); color: var(--text-secondary);
-  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--quiet); color: var(--text-secondary);
+  border: 0; border-radius: var(--radius-pill);
 }
-.hi-chips button:hover { color: var(--text-primary); border-color: var(--border-hover); }
-.hi-chips button[aria-pressed='true'] { background: var(--accent-dim); color: var(--accent-ink); border-color: var(--border-strong); font-weight: 700; }
+.hi-chips button:hover { color: var(--text-primary); background: var(--quiet-hover); }
+.hi-chips button[aria-pressed='true'] { background: var(--sel); color: var(--sel-ink); font-weight: 700; }
 
 .hi-ask { text-align: center; font-size: var(--font-size-md); color: var(--text-secondary); margin: 4px 0 10px; }
 .hi-ask b { color: var(--text-primary); }
 .hi-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .hi-side {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
-  background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-xl);
+  background: var(--plate); border: 1px solid transparent; box-shadow: var(--plate-shadow);
   padding: 14px 8px; min-height: 190px; cursor: pointer; color: inherit; font: inherit;
 }
-.hi-side:hover:not(:disabled) { border-color: var(--border-hover); }
+.hi-side:hover:not(:disabled) { background: var(--bg-hover); }
 .hi-side:disabled { cursor: default; }
 /* 그림이 카드의 8%(데스크톱 실측)밖에 안 됐다. 누구인지 보라는 놀이인데 사람이 안 보였다.
    카드 폭을 따라 커지되 너무 커지지도 않게 묶는다. */
@@ -1446,7 +1422,7 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 
 /* 오늘의 문제 (TASK-KL-089). 앱 토큰만 쓴다. 커뮤니티처럼 앱 안의 한 화면이다. */
 .qs-lead { color: var(--text-secondary); font-size: var(--font-size-xs); margin: 0 0 14px; }
-.qs-card { background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 16px; max-width: 34rem; }
+.qs-card { background: var(--plate); box-shadow: var(--plate-shadow); padding: 16px; max-width: 34rem; }
 .qs-day { font-size: var(--font-size-2xs); color: var(--accent-ink); letter-spacing: 0.04em; }
 .qs-q { font-size: var(--font-size-md); font-weight: 700; margin: 6px 0 14px; }
 .qs-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1475,7 +1451,7 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 
 /* ── PDF 판본 대조 (TASK-KL-130) ── */
 .pd-out { margin-top: 12px; display: flex; flex-direction: column; gap: 14px; }
-.pd-card { border: 1px solid var(--border); background: var(--bg-secondary); padding: 12px; }
+.pd-card { border: 1px solid transparent; background: var(--bg-secondary); padding: 12px; }
 .pd-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: var(--font-size-sm); }
 .pd-badge { font-size: var(--font-size-2xs); padding: 2px 8px; border: 1px solid var(--border); color: var(--text-secondary); }
 .pd-badge.pd-chg { border-color: var(--accent); color: var(--accent-ink); }
@@ -1493,8 +1469,8 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
     overflow: auto;
 }
 .pd-line { padding: 1px 6px; white-space: pre-wrap; word-break: break-all; line-height: 1.6; }
-.pd-line.pd-add { background: rgba(60, 200, 120, 0.12); color: var(--success); }
-.pd-line.pd-del { background: rgba(240, 90, 90, 0.12); color: var(--error); }
+.pd-line.pd-add { background: var(--success-subtle); color: var(--success); }
+.pd-line.pd-del { background: var(--error-subtle); color: var(--error); }
 .pd-more { padding: 4px 6px; color: var(--text-tertiary); font-size: var(--font-size-2xs); }
 @media (max-width: 640px) {
     .pd-pair { grid-template-columns: 1fr; }
@@ -1506,10 +1482,10 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 .pl-card {
     display: grid; grid-template-columns: 2.2rem 1fr; grid-template-rows: auto auto; gap: 2px 12px;
     padding: 16px; text-decoration: none; color: inherit;
-    background: var(--bg-secondary); border: 1px solid var(--border);
+    background: var(--plate); border: 1px solid transparent;
     border-radius: var(--radius-xl); transition: border-color .15s, transform .15s;
 }
-.pl-card:hover, .pl-card:focus-visible { border-color: var(--accent); transform: translateY(-2px); }
+.pl-card:hover, .pl-card:focus-visible { background: var(--bg-hover); }
 .pl-emoji { grid-row: 1 / span 2; font-size: 1.7rem; align-self: center; }
 .pl-card strong { font-size: var(--font-size-sm); }
 .pl-lead-sm { color: var(--text-tertiary); font-size: var(--font-size-2xs); line-height: 1.5; }
@@ -1524,7 +1500,7 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     margin: 0 0 12px; padding: 10px 14px;
     color: var(--text-secondary); font-size: var(--font-size-xs);
-    background: var(--bg-secondary); border: 1px solid var(--border);
+    background: var(--plate); border: 1px solid transparent;
     border-radius: var(--radius-xl);
 }
 .qs-today > span { flex: 1 1 auto; }
@@ -1534,7 +1510,7 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 /* 오늘의 코스. 놀이 셋을 하루 한 줄로 묶는 자리 (TASK-KL-089). */
 .pl-course {
     margin: 0 0 14px; padding: 14px 16px;
-    background: var(--bg-secondary); border: 1px solid var(--border);
+    background: var(--plate); border: 1px solid transparent;
     border-radius: var(--radius-xl);
 }
 .pl-course-head { display: flex; align-items: center; gap: 10px; }
@@ -1583,18 +1559,18 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 .gt-runner { position: absolute; bottom: 2px; left: 0; font-size: 20px; line-height: 1; transition: left 90ms linear; }
 .gt-lane-stat { font-size: var(--font-size-xs); color: var(--text-secondary); font-family: var(--font-mono); text-align: right; }
 .gt-text {
-    border: 1px solid var(--border);
-    background: var(--bg-secondary);
+    border: 1px solid transparent;
+    background: var(--plate);
     padding: 14px;
     font-size: var(--font-size-md);
     line-height: 1.9;
     word-break: keep-all;
 }
 .gt-text .gt-ok { color: var(--success); }
-.gt-text .gt-bad { color: var(--error); background: rgba(240, 90, 90, 0.16); }
+.gt-text .gt-bad { color: var(--error); background: var(--error-subtle); }
 .gt-text .gt-cur { border-bottom: 2px solid var(--accent); }
 .gt-text .gt-ghost-at { box-shadow: inset 0 -3px 0 var(--text-tertiary); }
-.gt-result { border: 1px solid var(--border); background: var(--bg-secondary); padding: 14px; margin-top: 12px; }
+.gt-result { border: 1px solid transparent; background: var(--plate); padding: 14px; margin-top: 12px; }
 .gt-verdict { font-size: var(--font-size-md); margin-bottom: 6px; }
 .gt-win { color: var(--success); }
 .gt-lose { color: var(--error); }
@@ -1612,7 +1588,7 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     margin: 10px 0 0; padding: 9px 12px;
     color: var(--text-secondary); font-size: var(--font-size-2xs);
-    background: var(--bg-secondary); border: 1px solid var(--border);
+    background: var(--plate); border: 1px solid transparent;
     border-radius: var(--radius-xl);
 }
 .pc-line[hidden] { display: none; }
@@ -1624,7 +1600,7 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 @media (pointer: coarse) { .hi-keys { display: none; } }
 
 /* ── 번개 대결 (TASK-KL-132) ── */
-.du-stage { border: 1px solid var(--border); background: var(--bg-secondary); padding: 18px; }
+.du-stage { border: 1px solid transparent; background: var(--plate); padding: 18px; }
 .du-order {
     text-align: center;
     font-size: clamp(24px, 6vw, 40px);
@@ -1666,8 +1642,8 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 /* ═══ 스무고개 (TASK-KL-089). 방향을 뒤집은 놀이. KarmoLab 토큰만 쓴다. ═══ */
 .tw-lead { color: var(--text-secondary); font-size: var(--font-size-xs); margin: 12px 0; }
 .tw-card {
-    padding: 18px; background: var(--bg-secondary);
-    border: 1px solid var(--border); border-radius: var(--radius-xl);
+    padding: 18px; background: var(--plate);
+    border: 1px solid transparent; border-radius: var(--radius-xl);
 }
 .tw-head {
     display: flex; justify-content: space-between;
@@ -1688,14 +1664,14 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 
 /* ═══ 내 표 만들기 (TASK-KL-089). 놀이의 재료를 사람이 만든다. ═══ */
 .pk-lead { color: var(--text-secondary); font-size: var(--font-size-xs); line-height: 1.7; margin: 0 0 14px; }
-.pk-card { padding: 18px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-xl); }
+.pk-card { padding: 18px; background: var(--plate); border: 1px solid transparent; border-radius: var(--radius-xl); }
 .pk-card textarea { width: 100%; font-family: var(--font-mono); font-size: var(--font-size-xs); }
 .pk-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .pk-list { display: grid; gap: 8px; }
 .pk-item {
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-    padding: 12px 14px; background: var(--bg-secondary);
-    border: 1px solid var(--border); border-radius: var(--radius-xl);
+    padding: 12px 14px; background: var(--plate);
+    border: 1px solid transparent; border-radius: var(--radius-xl);
 }
 .pk-item .pk-emoji { font-size: 1.5rem; }
 .pk-meta { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
@@ -1706,7 +1682,7 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
     /* 이 자리는 넓게 쓴다. 안 적으면 다른 규칙이 내용 폭에 맞춰 절반만 차지했다(실측 555px). */
     display: block; width: 100%; box-sizing: border-box;
     margin-top: 16px; padding: 14px 16px;
-    background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-xl);
+    background: var(--plate); border: 1px solid transparent; border-radius: var(--radius-xl);
 }
 .pl-mine-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pl-mine-head strong { font-size: var(--font-size-sm); }
@@ -1720,7 +1696,7 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 .pl-chip:not(.on) b { color: var(--accent-ink); }
 
 /* ── 타임캡슐 편지 (TASK-KL-134) ── */
-.tc-out { border: 1px solid var(--border); background: var(--bg-secondary); padding: 16px; margin-bottom: 12px; }
+.tc-out { border: 1px solid transparent; background: var(--plate); padding: 16px; margin-bottom: 12px; }
 .tc-when { font-size: var(--font-size-sm); color: var(--accent-ink); font-weight: 700; margin-bottom: 10px; }
 .tc-remain { font-size: var(--font-size-xs); color: var(--text-secondary); }
 .tc-locked { text-align: center; font-size: 40px; line-height: 1.4; }
@@ -1747,15 +1723,15 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 .wb-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
 .wb-kind {
     padding: 5px 11px;
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: var(--radius-pill);
-    background: transparent;
+    background: var(--quiet);
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
     cursor: pointer;
 }
-.wb-kind:hover { border-color: var(--accent); color: var(--text-primary); }
-.wb-kind.is-on { background: var(--band); border-color: transparent; color: var(--band-ink); font-weight: 700; }
+.wb-kind:hover { background: var(--quiet-hover); color: var(--text-primary); }
+.wb-kind.is-on { background: var(--sel); color: var(--sel-ink); font-weight: 700; }
 .wb-list[hidden], .wb-toolbar[hidden] { display: none; }
 .wb-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .wb-card {
@@ -1763,13 +1739,13 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
     gap: 6px;
     text-align: left;
     padding: 14px;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     border-radius: var(--radius-xl);
-    background: var(--bg-secondary);
+    background: var(--plate);
     color: inherit;
     cursor: pointer;
 }
-.wb-card:hover { border-color: var(--accent); }
+.wb-card:hover { background: var(--bg-hover); }
 .wb-card-kind { font-size: var(--font-size-2xs); color: var(--accent-ink); letter-spacing: .08em; }
 .wb-card-title { font-size: var(--font-size-md); font-weight: 700; }
 .wb-card-sum { font-size: var(--font-size-xs); color: var(--text-secondary); line-height: 1.6; }
@@ -1788,7 +1764,7 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 .wb-detail-kind { font-size: var(--font-size-2xs); color: var(--accent-ink); letter-spacing: .08em; margin: 0; }
 .wb-detail-title { margin: 0; font-size: var(--font-size-lg); }
 .wb-detail-lead { margin: 0; color: var(--text-secondary); line-height: 1.7; }
-.wb-fields { display: grid; gap: 6px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--bg-secondary); }
+.wb-fields { display: grid; gap: 6px; margin: 0; padding: 12px; border: 1px solid transparent; border-radius: var(--radius-xl); background: var(--plate); }
 .wb-field { display: grid; grid-template-columns: minmax(5.5em, auto) 1fr; gap: 10px; align-items: baseline; }
 .wb-field dt { font-size: var(--font-size-xs); color: var(--text-tertiary); }
 .wb-field dd { margin: 0; font-size: var(--font-size-xs); color: var(--text-secondary); word-break: break-word; }
@@ -1805,19 +1781,19 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 .wm-in-theme { margin: 0 0 14px; padding: 6px 0 6px 12px; border-left: 3px solid var(--accent); color: var(--text-tertiary); font-style: italic; }
 .wm-in-cta { display: flex; gap: 8px; flex-wrap: wrap; }
 .wm-in-block h3 { font-size: var(--font-size-sm); color: var(--text-tertiary); margin: 0 0 10px; letter-spacing: .04em; }
-.wm-page { display: block; }
+.wm-page { display: block; padding: var(--space-md) var(--space-lg); }
 .wm-nav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
 .wm-nav-btn {
     padding: 6px 14px;
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: var(--radius-pill);
-    background: transparent;
+    background: var(--quiet);
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
     cursor: pointer;
 }
-.wm-nav-btn:hover { border-color: var(--accent); color: var(--text-primary); }
-.wm-nav-btn.is-on { background: var(--band); border-color: transparent; color: var(--band-ink); font-weight: 700; }
+.wm-nav-btn:hover { background: var(--quiet-hover); color: var(--text-primary); }
+.wm-nav-btn.is-on { background: var(--sel); color: var(--sel-ink); font-weight: 700; }
 /* 누를 곳은 24px 이상. 글줄 안 링크가 아니라 길잡이라 조항 밖 (2026-09-05) */
 .wm-nav-link { margin-left: auto; font-size: var(--font-size-2xs); color: var(--text-tertiary); display: inline-flex; align-items: center; min-height: 24px; }
 .wm-nav-link + .wm-nav-link { margin-left: 10px; }
@@ -1836,14 +1812,14 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 
 /* ── WM 공간 (TASK-KL-159) ── */
 .wm-places { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); margin-bottom: 20px; }
-.wm-place { border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 14px; background: var(--bg-secondary); }
+.wm-place { border: 1px solid transparent; border-radius: var(--radius-xl); padding: 14px; background: var(--plate); }
 .wm-place h4 { margin: 0 0 6px; font-size: var(--font-size-md); }
 .wm-place p { margin: 0 0 4px; font-size: var(--font-size-xs); color: var(--text-secondary); line-height: 1.6; }
 .wm-rooms { margin: 0; padding-left: 1.1rem; display: grid; gap: 5px; font-size: var(--font-size-sm); color: var(--text-secondary); }
 
 /* ── WM 공간 (TASK-KL-159) ── */
 .wm-places { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); margin-bottom: 20px; }
-.wm-place { border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 14px; background: var(--bg-secondary); }
+.wm-place { border: 1px solid transparent; border-radius: var(--radius-xl); padding: 14px; background: var(--plate); }
 .wm-place h4 { margin: 0 0 6px; font-size: var(--font-size-md); }
 .wm-place p { margin: 0 0 4px; font-size: var(--font-size-xs); color: var(--text-secondary); line-height: 1.6; }
 .wm-rooms { margin: 0; padding-left: 1.1rem; display: grid; gap: 5px; font-size: var(--font-size-sm); color: var(--text-secondary); }
@@ -1861,8 +1837,8 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 .cc-fit { display: flex; flex-direction: column; gap: 4px; }
 .cc-fit-row {
     display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline;
-    padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-md);
-    background: var(--bg-secondary); font-size: var(--font-size-xs);
+    padding: 6px 10px; border: 1px solid transparent; border-radius: var(--radius-md);
+    background: var(--plate); font-size: var(--font-size-xs);
 }
 .cc-fit-label { color: var(--text-primary); }
 .cc-fit-num { color: var(--text-tertiary); font-family: var(--font-mono); }
@@ -1876,8 +1852,8 @@ body.tool-detail .tool-page.layout-full.active { height: 76vh; min-height: 420px
 
 /* JSON 트리 보기 (도구 품질 올리기. 남들은 다 있고 우리만 없던 것)
    접힌 채로 시작하고, 줄을 누르면 그 자리의 경로를 준다. */
-.jt-tree { max-height: 420px; overflow: auto; padding: 10px 12px; border: 1px solid var(--border);
-    border-radius: var(--radius-md); background: var(--bg-secondary);
+.jt-tree { max-height: 420px; overflow: auto; padding: 10px 12px; border: 1px solid transparent;
+    border-radius: var(--radius-md); background: var(--plate);
     font-family: var(--font-mono); font-size: var(--font-size-xs); line-height: 1.7; }
 .jt-row { cursor: pointer; white-space: nowrap; }
 .jt-row:hover { background: var(--bg-tertiary); }
@@ -1914,7 +1890,7 @@ ins.td-x { background: color-mix(in srgb, var(--success, var(--accent)) 30%, tra
 }
 
 /* ── WM 하루 체험 (TASK-KL-163) ── */
-.wm-day { border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 18px; background: var(--bg-secondary); display: grid; gap: 12px; }
+.wm-day { border: 1px solid transparent; border-radius: var(--radius-xl); padding: 18px; background: var(--plate); display: grid; gap: 12px; }
 .wm-day-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .wm-day-n { font-size: var(--font-size-lg); font-weight: 700; }
 .wm-day-mood { font-size: var(--font-size-xs); color: var(--text-tertiary); }
@@ -1932,7 +1908,7 @@ ins.td-x { background: color-mix(in srgb, var(--success, var(--accent)) 30%, tra
 /* ── WM 이야기 (TASK-KL-165) ── */
 .wm-talk-write { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; }
 .wm-talk { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-.wm-talk-row { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+.wm-talk-row { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--radius-lg); background: var(--plate); }
 .wm-talk-title { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-primary); text-decoration: none; }
 .wm-talk-title:hover { color: var(--accent-ink); }
 .wm-talk-meta { font-size: var(--font-size-2xs); color: var(--text-tertiary); }
@@ -1956,7 +1932,7 @@ ins.td-x { background: color-mix(in srgb, var(--success, var(--accent)) 30%, tra
 .bmi-pin { position: absolute; top: -4px; width: 3px; height: 18px; background: var(--text-primary); border-radius: 2px; transform: translateX(-1px); transition: left 120ms ease; }
 
 /* 타이머 진행 바 + 전체화면일 때 숫자 크게 */
-.tm-track { height: 8px; border: 1px solid var(--border); border-radius: var(--radius-pill); overflow: hidden; background: var(--bg-secondary); margin: 8px 0 4px; }
+.tm-track { height: 8px; border: 1px solid transparent; border-radius: var(--radius-pill); overflow: hidden; background: var(--plate); margin: 8px 0 4px; }
 .tm-fill { height: 100%; width: 100%; background: var(--accent); transition: width 120ms linear; }
 .tool-page:fullscreen { padding: 4vh 4vw; background: var(--bg-primary); overflow: auto; }
 .tool-page:fullscreen .tool-display { font-size: min(22vw, 30vh); line-height: 1.05; }

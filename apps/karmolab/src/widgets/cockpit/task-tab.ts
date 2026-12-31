@@ -63,7 +63,7 @@ const DOMAIN_IMAGE: Record<string, string> = {
 const STATUS_COLORS: Record<string, string> = {
   seed:   '#55555a',
   ready:  '#7fa6d4',
-  active: '#a99bf5',
+  active: '#c66561',
   hold:   '#a08060',
   done:   '#9ec4a8',
   sealed: '#b7a3d6',

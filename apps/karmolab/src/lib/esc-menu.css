@@ -4,25 +4,27 @@
    메뉴는 진입점이라 세부 UI 와 수는 없다. 토큰은 Q2 로비와 같은 값 (첫 화면 밖에서도 뜨므로 따로 둔다).
    아이콘은 PNG 한 장을 mask 로 그려 밝은 판과 어두운 판에 같이 쓴다 */
 .esc-menu {
-    --esc-paper: rgba(255, 255, 255, 0.82);
-    --esc-paper2: rgba(255, 255, 255, 0.55);
-    --esc-edge: rgba(24, 34, 56, 0.16);
-    --esc-line: rgba(24, 34, 56, 0.14);
-    --esc-ink: #182238;
-    --esc-ink2: #56607a;
-    --esc-ink3: #96a0b8;
-    --esc-bg: #eef3f8;
-    --esc-dim: rgba(0, 0, 0, 0.28);
-    --esc-shadow: 0 20px 50px -30px rgba(24, 34, 56, 0.5);
+    --esc-paper: rgba(248, 245, 236, 0.8);
+    --esc-paper2: rgba(248, 245, 236, 0.5);
+    --esc-edge: rgba(13, 14, 17, 0.16);
+    --esc-line: rgba(13, 14, 17, 0.14);
+    --esc-ink: #0d0e11;
+    --esc-ink2: #3a3d44;
+    --esc-ink3: #535860;
+    --esc-bg: #f8f5ec;
+    --esc-dim: rgba(13, 14, 17, 0.3);
+    --esc-shadow: 0 20px 50px -30px rgba(13, 14, 17, 0.5);
     --esc-w: 560px;
     --esc-cell: 108px;
     --esc-icon: 52px;
     --esc-fs-label: 16px;
     --esc-fs-name: 16px;
-    --esc-fs-en: 10px;
+    --esc-fs-en: 11px;
     --esc-fs-close: 20px;
     --esc-font-ko: 'KarmoSans', 'Noto Sans KR', system-ui, sans-serif;
-    --esc-font-en: 'KarmoDisplay', 'Arial Narrow', 'Noto Sans KR', system-ui, sans-serif;
+    --esc-font-en: 'KarmoSans', system-ui, sans-serif;
+    --esc-sel: linear-gradient(100deg, #8b4046, #602633 70%) border-box;   /* 고른 칸. 정본의 진한 빨강과 크림 선 */
+    --esc-cream: #f8f5ec;
     --esc-fs-foot: 14px;
     --esc-t: 180ms ease;
     position: fixed;
@@ -32,15 +34,15 @@
     font-family: var(--esc-font-ko);
 }
 [data-theme="dark"] .esc-menu {
-    --esc-paper: rgba(20, 26, 36, 0.86);
-    --esc-paper2: rgba(255, 255, 255, 0.05);
-    --esc-edge: rgba(255, 255, 255, 0.18);
-    --esc-line: rgba(255, 255, 255, 0.14);
-    --esc-ink: #f2f4f7;
-    --esc-ink2: #aab2c0;
-    --esc-ink3: #6f7a8c;
-    --esc-bg: #0f141c;
-    --esc-dim: rgba(0, 0, 0, 0.45);
+    --esc-paper: rgba(13, 14, 17, 0.72);
+    --esc-paper2: rgba(248, 245, 236, 0.06);
+    --esc-edge: rgba(248, 245, 236, 0.16);
+    --esc-line: rgba(248, 245, 236, 0.14);
+    --esc-ink: #f8f5ec;
+    --esc-ink2: #d4d5cb;
+    --esc-ink3: #97a0a6;
+    --esc-bg: #0d0e11;
+    --esc-dim: rgba(13, 14, 17, 0.45);
     --esc-shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.8);
 }
 .esc-menu[hidden] { display: none; }
@@ -66,15 +68,14 @@
     flex-direction: column;
     gap: 22px;
     background: var(--esc-paper);
-    backdrop-filter: blur(14px);
-    border-right: 1px solid var(--esc-edge);
+    backdrop-filter: blur(18px) saturate(1.5);
     box-shadow: var(--esc-shadow);
     overflow: auto;
 }
 .esc-menu .esc-en {
     font-family: var(--esc-font-en);
     font-size: var(--esc-fs-en);
-    letter-spacing: 0.24em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--esc-ink3);
 }
@@ -86,7 +87,7 @@
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: 0;
+    border-radius: 50%;
     background: var(--esc-ink);
     color: var(--esc-bg);
     font-size: var(--esc-fs-close);
@@ -101,11 +102,10 @@
     border-radius: 50%;
     overflow: hidden;
     background: var(--esc-ink);
-    border: 2px solid var(--esc-edge);
 }
 .esc-menu .esc-av img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; }
 .esc-menu .esc-who { display: flex; flex-direction: column; gap: 1px; }
-.esc-menu .esc-name { font-size: var(--esc-fs-name); font-weight: 900; }
+.esc-menu .esc-name { font-size: var(--esc-fs-name); font-weight: 700; }
 .esc-menu .esc-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .esc-menu .esc-cell {
     height: var(--esc-cell);
@@ -124,8 +124,8 @@
     cursor: pointer;
     transition: background var(--esc-t), color var(--esc-t);
 }
-.esc-menu .esc-cell:hover, .esc-menu .esc-cell:focus-visible { background: var(--esc-ink); color: var(--esc-bg); outline: none; }
-.esc-menu .esc-cell b { font-size: var(--esc-fs-label); font-weight: 900; }
+.esc-menu .esc-cell:hover, .esc-menu .esc-cell:focus-visible { background: var(--esc-sel); color: var(--esc-cream); box-shadow: inset 0 -4px 0 var(--esc-cream); outline: none; }
+.esc-menu .esc-cell b { font-size: var(--esc-fs-label); font-weight: 700; }
 .esc-menu .esc-ic {
     display: block;
     width: var(--esc-icon);
@@ -141,9 +141,9 @@
 .esc-menu .esc-out {
     min-height: 32px;
     padding: 0 12px;
-    border: 1px solid var(--esc-line);
-    border-radius: 0;
-    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    background: var(--esc-line);
     color: var(--esc-ink2);
     font: inherit;
     cursor: pointer;

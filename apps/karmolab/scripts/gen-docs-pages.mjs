@@ -73,23 +73,23 @@ ${CSP_META}
 <meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:url" content="${canonical}">
 <style>
-  body { background:#171821; color:#e8e8ea; font-family:system-ui,-apple-system,'Segoe UI',sans-serif;
+  body { background:#0d0e11; color:#f8f5ec; font-family:system-ui,-apple-system,'Segoe UI',sans-serif;
     line-height:1.75; margin:0; padding:40px 20px; }
   main { max-width:760px; margin:0 auto; }
-  a { color:#b9a2ff; }
+  a { color:#f8f5ec; }
   h1 { font-size:24px; line-height:1.4; margin:0 0 8px; }
-  h2 { font-size:19px; margin:28px 0 10px; color:#b9a2ff; }
+  h2 { font-size:19px; margin:28px 0 10px; }
   h3 { font-size:16px; margin:22px 0 8px; }
-  .meta { font-size:13px; color:#a0a4b4; margin-bottom:22px; }
-  pre { background:#22232e; padding:14px; border-radius:8px; overflow-x:auto; }
-  code { background:#22232e; padding:2px 5px; border-radius:4px; }
+  .meta { font-size:13px; color:#97a0a6; margin-bottom:22px; }
+  pre { background:#16181c; padding:14px; overflow-x:auto; }
+  code { background:#1e2025; padding:2px 5px; }
   pre code { background:none; padding:0; }
   table { border-collapse:collapse; width:100%; }
   th, td { border:1px solid #33343f; padding:7px 10px; text-align:left; }
-  blockquote { border-left:3px solid #b9a2ff; margin:0; padding:8px 14px; background:rgba(185,162,255,.08); }
+  blockquote { border-left:3px solid #f8f5ec; margin:0; padding:8px 14px; background:rgba(185,162,255,.08); }
   img { max-width:100%; }
-  .go { display:inline-block; margin-top:26px; padding:9px 16px; border:1px solid #b9a2ff;
-    border-radius:8px; color:#b9a2ff; text-decoration:none; }
+  .go { display:inline-block; margin-top:26px; padding:9px 16px; border:1px solid #f8f5ec;
+    border-radius:999px; color:#f8f5ec; text-decoration:none; }
 </style>
 </head>
 <body>

@@ -91,10 +91,10 @@ interface GraphLink {
 
                     const dark = document.documentElement.getAttribute('data-theme') !== 'light';
                     const color = {
-                        link: dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.14)',
-                        text: dark ? '#e5e7eb' : '#1f2937',
-                        node: dark ? '#a79bef' : '#5f4dc2',
-                        nodeDim: dark ? '#4b4767' : '#c9c3e8',
+                        link: dark ? 'rgba(248,245,236,0.18)' : 'rgba(13,14,17,0.14)',
+                        text: dark ? '#f8f5ec' : '#0d0e11',
+                        node: dark ? '#c66561' : '#602633',
+                        nodeDim: dark ? '#535860' : '#97a0a6',
                     };
 
                     const degree = new Map<string, number>();

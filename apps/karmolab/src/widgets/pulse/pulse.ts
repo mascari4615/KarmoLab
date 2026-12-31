@@ -47,7 +47,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       bg: v('--bg-secondary', '#17171b'),
       fg: v('--text-primary', '#e8e8e8'),
       dim: v('--text-tertiary', '#8a8a92'),
-      accent: v('--accent', '#a99bf5')
+      accent: v('--accent', '#f8f5ec')
     };
   }
 

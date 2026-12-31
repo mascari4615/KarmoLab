@@ -115,19 +115,19 @@ ${jsonLd({
 })}
 </script>
 <style>
-  body { margin:0; padding:40px 20px; background:#0f0f12; color:#e8e8ef; line-height:1.7;
+  body { margin:0; padding:40px 20px; background:#0d0e11; color:#f8f5ec; line-height:1.7;
     font-family:'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
   main { max-width:720px; margin:0 auto; }
-  a { color:#b9a2ff; }
+  a { color:#f8f5ec; }
   h1 { font-size:24px; line-height:1.4; margin:0 0 8px; }
-  .meta { font-size:13px; color:#a0a4b4; margin-bottom:22px; }
+  .meta { font-size:13px; color:#97a0a6; margin-bottom:22px; }
   .body { white-space:pre-wrap; word-break:break-word; }
   ul { list-style:none; padding:0; margin:26px 0 0; }
-  li { border-top:1px solid rgba(255,255,255,.09); padding:12px 0; }
+  li { border-top:1px solid rgba(248,245,236,.09); padding:12px 0; }
   li p { margin:4px 0 0; white-space:pre-wrap; }
-  time { color:#767b8c; font-size:12px; margin-left:6px; }
-  .go { display:inline-block; margin-top:26px; padding:9px 16px; border:1px solid #b9a2ff;
-    border-radius:8px; color:#b9a2ff; text-decoration:none; }
+  time { color:#97a0a6; font-size:12px; margin-left:6px; }
+  .go { display:inline-block; margin-top:26px; padding:9px 16px; border:1px solid #f8f5ec;
+    border-radius:999px; color:#f8f5ec; text-decoration:none; }
 </style>
 </head>
 <body>

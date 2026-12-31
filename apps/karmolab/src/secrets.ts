@@ -146,7 +146,7 @@ function installConsoleHello(): void {
     try {
         console.log(
             t('secrets.t11'),
-            'font-weight:700;color:#a99bf5',
+            'font-weight:700;color:#c66561',
             'color:inherit',
             'font-family:monospace;color:#2aa9a0',
             'color:inherit'
