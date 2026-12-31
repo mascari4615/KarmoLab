@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -26,4 +26,12 @@ test('화면이 부르는 조각을 하나도 안 흘린다', async () => {
     } finally {
         await rm(dir, { recursive: true, force: true });
     }
+});
+
+test('밝은 화면의 값은 소개 장들과 같은 줄', async () => {
+    const light = (s) => /\/\* 밝은 화면: [\s\S]*?\/\* 밝은 화면 끝 \*\//.exec(s)?.[0];
+    const ours = light(await readFile(join(APP, 'index.html'), 'utf8'));
+    const canon = light(await readFile(join(APP, '../site-router/home/canon.css'), 'utf8'));
+    assert.ok(ours);
+    assert.equal(ours, canon);
 });
