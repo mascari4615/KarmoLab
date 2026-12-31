@@ -10,6 +10,7 @@ export const TEXT = {
   menu: 'Menu',
   rooms: 'Rooms',
   settings: 'Settings',
+  about: 'About',
   soundOn: 'Unmute',
   soundOff: 'Mute',
   volume: 'Volume',

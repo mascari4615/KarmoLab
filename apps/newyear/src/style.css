@@ -117,7 +117,7 @@ body.offline:not(.idle) .chat { opacity: 0.6; }
 .tile.live .tile-player { visibility: visible; }
 
 /* ---------- 메뉴 ---------- */
-dialog { border: 0; padding: 0; width: min(1120px, calc(100vw - 24px)); --top: max(12px, 5dvh); margin: var(--top) auto auto; max-height: calc(100dvh - var(--top) - 24px); border-radius: 16px; background: #141414; color: #fff; overflow: hidden; color-scheme: dark; }
+dialog { border: 0; padding: 0; width: min(1120px, calc(100vw - 24px)); max-width: none; --top: max(12px, 5dvh); margin: var(--top) auto auto; max-height: calc(100dvh - var(--top) - 24px); border-radius: 16px; background: #141414; color: #fff; overflow: hidden; color-scheme: dark; }
 /* 위쪽 자리를 고정해 길이가 달라도 탭과 닫기 단추는 제자리에. 길면 아래만 움직임 */
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
@@ -145,19 +145,25 @@ dialog label { position: relative; cursor: pointer; }
 .faces label:hover > span, .pill:hover { background: #3a3a3a; }
 .faces input:checked + span { background: #fff; color: #000; }
 dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px; }
-/* 아이디어의 출처. 새 방을 만드는 동안에는 칸에 자리를 내줌 */
-.source { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 24px; border-top: 1px solid #2a2a2a; color: #fff; font-size: 15px; line-height: 1.35; text-decoration: none; }
-.source:hover { background: #222; }
-.source:focus-visible { outline-offset: -4px; }
-.source img { flex: none; width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #2a2a2a; }
-.source i { font-style: normal; color: #a8a8a8; }
-dialog:has(#rooms:not([hidden]) #make:not([hidden])) .source { display: none; }
+/* 아이디어의 출처 */
+#about a { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: center; gap: 28px; color: #fff; text-decoration: none; }
+#about .still { position: relative; display: block; }
+#about img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #2a2a2a; }
+#about svg { position: absolute; inset: 0; margin: auto; width: 64px; height: 64px; padding: 14px; border-radius: 50%; background: rgb(0 0 0 / 0.6); }
+#about a:hover svg { background: #000; }
+#about :is(b, i) { display: block; font-style: normal; line-height: 1.4; }
+#about b { margin: 4px 0; font-weight: 500; font-size: 20px; }
+#about i { font-size: 15px; color: #a8a8a8; }
 
 /* ---------- 방. 왼쪽은 고르는 목록, 오른쪽은 고른 것과 할 일. 목록만 따로 움직임 ---------- */
 .split { display: flex; flex-direction: column; gap: 20px; }
 .split h2 { margin: 0; font: inherit; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
 .split p { margin: 0; font-size: 15px; line-height: 1.5; color: #a8a8a8; }
 .side { display: flex; flex-direction: column; gap: 12px; }
+/* 시간과 사람은 작품 설명이 아니라 이 방의 상태. 줄과 그림으로 갈라 둠 */
+.facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 12px 0; border-top: 1px solid #2a2a2a; font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.facts > span { display: flex; align-items: center; gap: 6px; }
+.facts svg { flex: none; width: 18px; height: 18px; }
 .side img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #2a2a2a; }
 .room, #scene-table tr { border-radius: 10px; }
 .room { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1.1fr) 56px; align-items: center; column-gap: 16px; width: 100%; padding: 6px 8px; text-align: left; line-height: 1.3; }
@@ -224,18 +230,27 @@ body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: 
   body:not(.resting) .top { justify-items: center; padding: 60px var(--pad) 2px; }
   body:not(.resting) .count { font-size: min(15vw, 64px); }
   .tools { top: 10px; right: 10px; left: 10px; flex-wrap: wrap; justify-content: flex-end; pointer-events: none; }
+  /* 폰에서는 메뉴가 화면을 다 씀 */
+  dialog { --top: 0px; width: 100%; height: 100dvh; max-height: none; border-radius: 0; }
+  .panes { flex: 1 1 auto; }
   .head { padding: 8px 6px 0 6px; }
+  .tabs { gap: 0; }
+  .tabs svg { display: none; }
+  #about a { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #make-mark, #make-check { flex: 1 0 100%; }
   #make #make-hit { flex: 1; min-width: 0; }
   .chat input { font-size: 16px; }
-  .pane { padding: 18px; }
+  .pane { padding: 16px; }
+  .room { padding: 9px 8px; }
+  #browse .list { margin: 0 -8px; }
   .faces label > span { padding: 6px 14px; }
   .flow { top: 132px; }
 }
 /* 좁은 창은 한 줄로. 목록에서는 지금 방이 먼저, 새 방에서는 시간, 영상, 만들기 차례 */
 @media (max-width: 860px) {
-  #browse .side { order: -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  #browse .side { order: -1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   #browse .side > div { align-self: center; }
+  #browse .side > .facts { grid-column: 1 / -1; padding: 12px 0 4px; }
   #make :is(.list, .side) { display: contents; }
   #make { gap: 16px; }
   #make > * > * { order: 3; }

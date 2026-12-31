@@ -402,7 +402,7 @@ function startTest() {
 
 /* ---------- 메뉴. 창 하나에 방과 설정 탭. 방 만들기는 방 탭의 같은 자리에서 바뀜 ---------- */
 
-const TABS = ['rooms', 'face'];
+const TABS = ['rooms', 'face', 'about'];
 
 /** 마우스로 연 메뉴는 닫을 때 단추에 초점을 남기지 않음. 다음 Enter 가 채팅으로 가게 */
 let menuByMouse = false;
@@ -611,7 +611,8 @@ function showHere() {
   bigStill($('here-still'), scene);
   $('here-title').textContent = nameOf(scene);
   $('here-work').textContent = scene.work || '';
-  $('here-info').textContent = `${txt('localTime', at === null ? txt('newYear') : timeText(at), zoneAt(realTarget().at))}, ${txt('here', state.people)}`;
+  $('here-when').textContent = txt('localTime', at === null ? txt('newYear') : timeText(at), zoneAt(realTarget().at));
+  $('here-count').textContent = txt('here', state.people);
 }
 
 /** 새 방에서 고를 영상 표. 한 줄이 영상 하나 */
