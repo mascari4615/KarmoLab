@@ -199,27 +199,24 @@ function numberish(v: string): { value: number; unit: string } | null {
 
 
 /**
- * 주소에 실려 온 표를 이 브라우저로 들인다 (주소의 `pack=...` 부분).
+ * 주소의 `#` 뒤 `pack=...` 에 실려 온 표를 이 브라우저로 들임
  *
- * 내 표 화면만 이 일을 하고 있었다. 그런데 자랑은 **놀이 화면 주소**로 나간다 . 
- * 받은 사람이 그 주소를 열면 놀이가 열리고, 정작 표는 안 들어와 남의 표로 놀게 된다.
- * 표를 쓰는 쪽이면 어디서든 같은 문을 지나게 한다. 이미 있는 표면 다시 안 만든다.
+ * 오락실이 다른 주소로 나가 KarmoToys 의 저장분을 못 읽음. 표를 만든 쪽이 링크에 표를 통째로 실어 보냄 (`arcadeUrl`)
+ * `#` 뒤라 서버로 안 가고 길이 제한도 없음. 이미 받은 표면 같은 자리에 새 내용으로
  */
 export function absorbFromUrl(): Pack | null {
-  const code = new URLSearchParams(location.search).get('pack');
-  if (!code) return null;
-  const p = codeToPack(code);
+  const code = location.hash.match(/[#&]pack=([\w-]+)/)?.[1];
+  const p = code ? codeToPack(code) : null;
   if (!p) return null;
-  const same = loadPacks().filter((x) => x.title === p.title && x.items.length === p.items.length)[0];
-  if (same) return same;
-  return putPack(p) ? p : null;
+  const id = loadPacks().find((x) => x.title === p.title)?.id ?? p.id;
+  return putPack({ ...p, id }) ? { ...p, id } : null;
 }
 
 /* ── 남에게 주기 ────────────────────────────────
  * 서버가 없으니 표 자체를 주소에 싣는다. 유니코드를 그대로 base64 에 넣을 수 없어서
  * 한 번 바이트로 편 뒤에 담는다(이걸 안 하면 한글 표가 통째로 깨진다). */
 export function packToCode(p: Pack): string {
-  const json = JSON.stringify({ t: p.title, e: p.emoji, f: p.fields, i: p.items });
+  const json = JSON.stringify({ t: p.title, e: p.emoji, f: p.fields, i: p.items, s: p.sharedId, b: p.sharedBy, w: p.well });
   const bytes = new TextEncoder().encode(json);
   let bin = '';
   bytes.forEach((b) => {
@@ -235,7 +232,16 @@ export function codeToPack(code: string): Pack | null {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const j = JSON.parse(new TextDecoder().decode(bytes));
     if (!j || !Array.isArray(j.i) || !Array.isArray(j.f)) return null;
-    return { id: 'p' + Date.now().toString(36), title: String(j.t || t('packs.receivedTable')), emoji: String(j.e || '🎲'), fields: j.f, items: j.i };
+    return {
+      id: 'p' + Date.now().toString(36),
+      title: String(j.t || t('packs.receivedTable')),
+      emoji: String(j.e || '🎲'),
+      fields: j.f,
+      items: j.i,
+      ...(j.s ? { sharedId: String(j.s) } : {}),
+      ...(j.b ? { sharedBy: String(j.b) } : {}),
+      ...(j.w ? { well: String(j.w) } : {})
+    };
   } catch {
     return null;
   }

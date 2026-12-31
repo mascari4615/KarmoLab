@@ -13,7 +13,7 @@
  */
 import { t } from './i18n.js';
 import { toolIndexPath } from './site-base';
-import { dashUrl, labUrl, blogUrl, aboutUrl, hostKind, onSplitHost } from './site-hosts';
+import { arcadeUrl, dashUrl, labUrl, blogUrl, aboutUrl, hostKind, onSplitHost } from './site-hosts';
 import escMenuCss from './esc-menu.css';
 import { pushLayer, type BackLayer } from './back-layer';
 
@@ -26,7 +26,7 @@ const CELLS: Cell[] = [
     { id: 'home', icon: 'home', key: 'shell.menu.home', fallback: '홈' },
     { id: 'mydash', icon: 'dash', key: 'shell.menu.dashboard', fallback: '대시보드' },
     { id: 'tools', icon: 'tool', key: 'shell.menu.tools', fallback: '도구' },
-    { id: 'arcade', icon: 'play', key: 'widgets.arcade.title', fallback: '오락실' },
+    { id: 'arcade', icon: 'play', key: 'site.cta.arcade', fallback: '오락실' },
     { id: 'community', icon: 'talk', key: 'shell.menu.community', fallback: '커뮤니티' },
     { id: 'favorites', icon: 'star', key: 'site.cta.favorites', fallback: '즐겨찾기' },
     { id: 'karmograph', icon: 'graph', key: 'shell.menu.graph', fallback: 'KarmoGraph' },
@@ -139,6 +139,7 @@ const KarmoEscMenu = (() => {
                주소 셋 (site-hosts): 다른 호스트로 가야 하면 절대 주소 링크 */
             if (c.id === 'tools') return `<a class="esc-cell" href="${esc(toolIndexPath())}" data-esc-close="1">${icon}<b>${label}</b></a>`;
             if (c.id === 'blog') return `<a class="esc-cell" href="${esc(blogUrl())}" data-esc-close="1">${icon}<b>${label}</b></a>`;
+            if (c.id === 'arcade') return `<a class="esc-cell" href="${esc(arcadeUrl())}" data-esc-close="1">${icon}<b>${label}</b></a>`;
             if (c.id === 'about') return `<a class="esc-cell" href="${esc(aboutUrl())}" data-esc-close="1">${icon}<b>${label}</b></a>`;
             if (onSplitHost()) {
                 const kind = hostKind();

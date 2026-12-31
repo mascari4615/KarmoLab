@@ -6,6 +6,7 @@ import { smokeBase } from './lib/smoke-base.mjs';
 import { WAIT } from './lib/waits.mjs';
 import { traceRtc } from './lib/rtc-diagnostics.mjs';
 import { nostrTestRelay } from './lib/nostr-test-relay.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade, setName } from './lib/arcade-page.mjs';
 
 const requestedPlayers = Number(process.argv[2] ?? 0);
 if (requestedPlayers === 0) {
@@ -30,7 +31,7 @@ const boardSelector = dimension === '3d' ? '.ac-yctable' : '.ac-ycsheet';
 console.log(`[arcade-yacht-ranked] relay=${relay ? 'local signaling, real WebRTC' : 'public nostr'}, view=${dimension}`);
 
 const server = await smokeBase();
-const pageUrl = `${server.base}/apps/karmolab/index.html?all=1`;
+const pageUrl = `${server.base}${ARCADE_PAGE}?all=1`;
 const ids = Array.from({ length: requestedPlayers }, (_, index) => `rank-${String.fromCharCode(97 + index)}`);
 const code = `Y${requestedPlayers}${Date.now().toString(36).toUpperCase().slice(-6)}`;
 const browser = await chromium.launch({
@@ -119,11 +120,11 @@ try {
       if (message.type() === 'error') consoleErrors.push(`${id}: ${message.text()}`);
     });
     await page.route('**/__dev', (route) => route.abort());
+    await quietArcade(page);
     await page.goto(pageUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-    await page.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
+    await arcadeReady(page, 30000);
     await page.waitForSelector('[data-obj="yacht"]', { timeout: 20000 });
-    await page.fill('#acName', `선수${seat + 1}`);
+    await setName(page, `선수${seat + 1}`);
     await page.click('[data-obj="yacht"]');
     await page.click('[data-rank="yacht"]');
     return page;

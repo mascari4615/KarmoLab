@@ -168,15 +168,15 @@ test('배포가 부르는 명령: 바뀐 표에만 앞 표를 붙이고, 틀어�
   assert.match(await run(`${base}/moved`), /^::warning::.*하나도 못 찾음/m);
 });
 
-test('배포 워크플로가 표를 합친 뒤, 사이트를 가르기 전에 이 명령을 부름', () => {
-  const steps = readFileSync(join(root, '../../.github/workflows/pages-deploy.yml'), 'utf8');
-  const order = ['apps/karmolab/ apps/blog/_site/apps/karmolab/', 'run: node scripts/daily/hold-today.mjs', 'run: node scripts/split-outputs.mjs', 'pages deploy "apps/blog/dist/$app"'];
-  const found = order.map((s) => steps.indexOf(s));
+test('배포 워크플로가 나갈 폴더를 지은 뒤, 올리기 전에 이 명령을 부름', () => {
+  const steps = readFileSync(join(root, '../../.github/workflows/deploy-arcade.yml'), 'utf8');
+  const found = ['npm run build:arcade', 'run: node scripts/daily/hold-today.mjs', 'wrangler@4 deploy'].map((s) => steps.indexOf(s));
   assert.ok(found[0] > 0);
   assert.deepEqual(found, [...found].sort((a, b) => a - b));
-  /* 견줄 주소가 실제로 올리는 그 프로젝트인가 */
-  assert.match(steps, /hold-today\.mjs \.\.\/blog\/_site\/apps\/karmolab\/data\/daily https:\/\/karmolab-lab\.pages\.dev\/apps\/karmolab\/data\/daily\n/);
-  assert.match(steps, /--project-name "karmolab-\$app"/);
+  /* 견줄 주소가 실제로 올리는 그 사이트인가 */
+  assert.match(steps, /hold-today\.mjs \.\.\/arcade\/dist\/apps\/karmolab\/data\/daily https:\/\/arcade\.mascari4615\.com\/apps\/karmolab\/data\/daily\n/);
+  assert.match(readFileSync(join(root, '../arcade/wrangler.toml'), 'utf8'), /directory = "\.\/dist"/);
+  assert.match(readFileSync(join(root, '../arcade/wrangler.toml'), 'utf8'), /pattern = "arcade\.mascari4615\.com"/);
 });
 
 /** 브라우저 흉내. 시계는 `clock.now` */

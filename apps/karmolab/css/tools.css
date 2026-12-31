@@ -343,12 +343,6 @@
 /* 멎는 자리는 **연출과 무관하게** 이 한 줄이 정한다. 연출을 꺼도 숫자는 제자리에 선다.
    (`is-run` 은 그리자마자가 아니라 한 프레임 뒤에 붙는다. 그래야 미끄러질 거리가 생긴다.) */
 
-@media (prefers-reduced-motion: no-preference) {
-    /* 공: 위에서 떨어져 → 착지에 눌리고 → 반동 뒤 선다 (부피 보존 25~50% 안쪽). */
-    .lt-result.is-revealing .lt-ball,
-    .lt-result.is-revealing .lt-plus,
-    /* 릴: 세로로 미끄러지다 감속해 멎는다. 자릿수마다 조금씩 늦게 멎어 왼쪽부터 확정된다. */
-}
 
 @keyframes lt-drop {
     0%   { transform: translateY(-150%) scaleY(1.22) scaleX(0.82); opacity: 0; }

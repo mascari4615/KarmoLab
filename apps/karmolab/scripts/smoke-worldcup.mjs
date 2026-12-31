@@ -6,7 +6,7 @@
  * 누르는 길은 여기서만
  *
  * 보는 것 (전부 실제 클릭):
- *  ① 판의 장(`/t/arcade/worldcup/`) 열림, 오락실이 그 판의 상세를 엶
+ *  ① 판의 장(`arcade.mascari4615.com/worldcup/`) 열림, 오락실이 그 판의 상세를 엶
  *  ② 처음 온 사람에게 고를 표 있음 (서버의 붙박이 표)
  *  ③ 8강 끝까지 눌러 우승자. 매 판 그림 둘이 서로 다름
  *  ④ 내가 고른 길과 지난 우승 남음
@@ -14,13 +14,13 @@
  *
  * 사용:
  *   npm run test:worldcup
- *   URL=http://127.0.0.1:8813/apps/karmolab/index.html?play=worldcup#arcade node scripts/smoke-worldcup.mjs
+ *   URL=http://127.0.0.1:8813/apps/arcade/src/index.html?play=worldcup node scripts/smoke-worldcup.mjs
  */
-import { livePage } from './lib/live-url.mjs';
+import { liveArcade } from './lib/live-url.mjs';
 import { launchOrSkip } from './lib/browser.mjs';
 import { WAIT } from './lib/waits.mjs';
 
-const URL_TARGET = process.env.URL || livePage('/t/arcade/worldcup/');
+const URL_TARGET = process.env.URL || liveArcade('/worldcup/');
 const problems = [];
 const browser = await launchOrSkip('smoke-worldcup');
 if (!browser) process.exit(0);

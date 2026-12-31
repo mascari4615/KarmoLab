@@ -225,7 +225,7 @@ if (BASE.startsWith('https://')) {
   if (!sm.ok) problems.push(`사이트맵을 못 받는다 (http ${sm.status})`);
   else {
     const xml = await sm.text();
-    /* 도구 장만 센다. `/t/` 허브와 `/t/arcade/<판>/` 16장은 도구가 아니다 (2026-09-05 실측: 70 중 16 이 오락실 판) */
+    /* 도구 장만 센다. `/t/` 허브는 도구가 아니다 */
     const blocks = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]).filter((b) => /<loc>[^<]*\/t\/[a-z0-9-]+\/<\/loc>/.test(b));
     /* 허브의 149장이 다 실려야 한다는 잣대는 생성기와 어긋난 채 매 판 빨갰다 (seo-ops 공백 ①, 8/29 부터).
        생성기(`assemble-site.mjs`)는 tools-seo.json 항목 700자 미만의 얇은 도구를 일부러 빼고, 묶음으로 접힌

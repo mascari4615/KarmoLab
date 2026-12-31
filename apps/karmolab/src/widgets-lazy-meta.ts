@@ -2374,20 +2374,6 @@ window.KARMOLAB_LAZY_META = [
     lazyScriptPaths: ['meong/meong']
   },
 
-  /* 오락실 (TASK-KL-242). 실험실 안의 놀이터. 미니게임 여럿을 커널 하나가 굴린다.
-     사람이 모자란 자리는 봇이 앉아서 혼자와 같이가 같은 코드다. */
-  {
-    id: 'arcade',
-    get title() { return t('widgets.arcade.title', undefined, "오락실"); },
-    category: '',
-    get desc() { return t('widgets-desc.arcade.desc', undefined, "여러 미니게임을 혼자서도 여럿이서도 합니다. 사람이 모자란 자리는 봇이 앉습니다"); },
-    layout: 'wide',
-    noHero: true,
-    icon: '<rect x="3" y="7" width="18" height="12" rx="3" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M8 11v4M6 13h4M15 12.5h.01M17.5 15h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-    lazyScriptPaths: ['arcade/arcade']
-  },
-
-
   /* 도감 (TASK-KL-196). 써 본 도구에 도장이 찍힌다. 새로 만드는 것 없이 160개를 채울 것으로. */
   {
     id: 'collection',

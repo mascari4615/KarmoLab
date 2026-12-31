@@ -1574,8 +1574,8 @@ const Toolbox = (() => {
             const SIDEBAR_TAB_KEY = 'toolbox_sidebar_tab';
             const STAR_ICON = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>';
             /* 만든 것 탭이 첫 자리, 기본 (change.karmolab-axis, 사용자 결정 2026-09-08).
-               첫 화면 카드 다섯과 같은 차례. 유틸 갈래는 그 뒤 */
-            const MADE_IDS = ['meok', 'heung', 'karmograph', 'arcade', 'wm'];
+               첫 화면 카드와 같은 차례. 유틸 갈래는 그 뒤 */
+            const MADE_IDS = ['meok', 'heung', 'karmograph', 'wm'];
             const MADE_ICON = '<path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M13 7l3 3"/>';
             let sidebarTab = localStorage.getItem(SIDEBAR_TAB_KEY) || 'mine';
             function catToolsOf(catId) {
@@ -1839,9 +1839,10 @@ const Toolbox = (() => {
             return;
         }
 
-        const initialPage = (entryTool && isValidPage(entryTool))
+        /* 다른 주소로 나간 도구 (MOVED_OUT) 는 주소로 부를 때만. 마지막 도구로 남아 있던 것까지 받으면 `/` 를 못 엶 */
+        const initialPage = (entryTool && (MOVED_OUT[entryTool] || isValidPage(entryTool)))
             ? entryTool
-            : (hashPage && isValidPage(hashPage))
+            : (hashPage && (MOVED_OUT[hashPage] || isValidPage(hashPage)))
                 ? hashPage
                 : (lastPage && isValidPage(lastPage) && !hasToolPage(lastPage) ? lastPage : 'home');
         /* 마지막 도구 복원은 제 주소가 없는 도구만. 제 주소가 있는 도구로 `/` 에서 자동 이동하면
@@ -2101,15 +2102,12 @@ const Toolbox = (() => {
     }
 
     /**
-     * 옮겨 간 도구. 옛 이름으로 오면 새 자리로 (TASK-KL-313)
-     *
-     * 도구를 합치면 그 이름을 부르던 링크, 북마크, 즐겨찾기가 **조용히 첫 화면으로 떨어진다**.
-     * 없는 도구와 옮겨 간 도구는 다르다. 옮겨 갔으면 데려다줘야 한다.
-     * 한 줄이 곧 이 이름은 이제 저기다는 선언이고, 지우는 대신 여기 남긴다.
+     * 다른 주소로 나간 도구. 옛 이름 (`#arcade`, 북마크, 즐겨찾기) 으로 오면 그 주소로
+     * 물음표 뒤에 실린 방 코드와 복기도 같이. `#` 뒤는 서버로 안 가 라우터가 못 넘김
      */
-    const MOVED = {
-        // 놀이터 → 오락실 (놀이로 들어가는 문을 하나로)
-        play: 'arcade'
+    const MOVED_OUT = {
+        arcade: 'https://arcade.mascari4615.com/',
+        play: 'https://arcade.mascari4615.com/'
     };
 
     /* 환경 설정은 도구가 아니라 창
@@ -2179,7 +2177,10 @@ const Toolbox = (() => {
             openSettingsModal();
             return;
         }
-        if (MOVED[pageId]) pageId = MOVED[pageId];
+        if (MOVED_OUT[pageId]) {
+            location.replace(MOVED_OUT[pageId] + location.search);
+            return;
+        }
         /* 화면이 바뀌는 순간 = 부팅 지표의 끝 (TASK-KL-201). 여기를 안 알려 주면 제일 큰 그림이
            방금 연 위젯 쪽으로 밀려서, 부팅이 아니라 그 위젯 크기를 재게 된다(실측 192ms → 2960ms). */
         (window.KLPerf?.mark ?? window.__klMark)?.('page:' + pageId);

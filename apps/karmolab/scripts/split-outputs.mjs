@@ -48,7 +48,7 @@ const SHARED = new Set(['apps', 'assets']);
 
 /**
  * 앱마다: 뿌리 장, 담는 방식, 넘김.
- *   lab  사이트 전부에서 blog, dash 자리만 제외 (도구, 오락실, 커뮤니티가 서로 참조)
+ *   lab  사이트 전부에서 blog, dash 자리만 제외 (도구, 커뮤니티가 서로 참조)
  *   blog, dash  시작 파일이 부르는 자산만 (`collectClosure`). 나머지 주소는 주인에게 301
  */
 const APPS = [

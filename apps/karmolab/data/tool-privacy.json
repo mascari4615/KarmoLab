@@ -32,13 +32,6 @@
         "당신이 적은 주소"
       ]
     },
-    "arcade": {
-      "where": "ours",
-      "sends": "점수, 기록이 KarmoToys 서버에 남습니다 (순위표용).",
-      "to": [
-        "bot.mascari4615.com"
-      ]
-    },
     "askpapers": {
       "where": "third-party",
       "sends": "검색어가 OpenAlex 로 전송됩니다. AI 요약을 켜면 논문 초록도 AI 로 갑니다.",

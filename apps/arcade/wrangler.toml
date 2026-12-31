@@ -7,8 +7,9 @@ routes = [
   { pattern = "arcade.mascari4615.com", custom_domain = true },
 ]
 
+# 나가는 폴더는 apps/karmolab/scripts/build-arcade-site.mjs 가 지음 (첫 화면과 파티게임 + 보드, 카드, 기록 게임)
 [assets]
-directory = "./src"
+directory = "./dist"
 run_worker_first = ["/api/*"]
 
 [version_metadata]

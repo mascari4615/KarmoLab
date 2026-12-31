@@ -1,5 +1,6 @@
 /**
- * 오락실. 실험실 안의 놀이터 (TASK-KL-242)
+ * 오락실의 판. 게임 상세, 방, 대국, 복기 (TASK-KL-242)
+ * 게임을 고르는 첫 화면은 `arcade-lobby.ts`, 둘을 잇는 약속은 `host.ts` (memo change.karmotoys)
  *
  * 사용자: "미니게임을 엄청엄청", "멀티가 일단 되어야 하고, 싱글도", "시뮬레이션 컨셉"
  *
@@ -22,7 +23,7 @@
  */
 import arcadeCss from './arcade.css';
 import { t, loadNamespace } from '../../lib/i18n';
-import { CARDS, cardById } from './catalog-meta.generated';
+import { cardById } from './catalog-meta.generated';
 import { SETUPS, optsFor, chooseOpt } from './setups';
 import { ensureGame, gameById } from './loader';
 import { Match, type MatchView, type SeatSpec } from './kernel';
@@ -38,6 +39,7 @@ import { buzz } from '../../lib/haptic';
 import { pickBots, withBotLevel, type BotLevel, type BotPersona } from './bots';
 import { CAST, EMOTES, castByName, castOfLevel, faceSvg, lineOf } from './cast';
 import { mountMdd } from './mdd';
+import { boardCode, homePath, type ArcadeHost, type ArcadeBoard } from './host';
 import { mountChrome } from './chrome';
 import { DECK_SKINS, deckSkin, setDeckSkin } from './deck';
 import { LESSONS, TUTOR_SIZE, TutorRun, cellOf, isAnswer } from './tutor';
@@ -47,7 +49,7 @@ import { notePlay, noteBest, bestOf } from './plays';
 import { withGhost, GHOST_NAME } from './ghost';
 import { fold, deal, turnOf, letterLink, letterFromUrl, type Letter } from './mail';
 import { split, isTeamy, teamScores, TEAM_NAMES, type Plan } from './teams';
-import { listRooms, holdRoom, type OpenRoom } from './open-rooms';
+import { holdRoom } from './open-rooms';
 import {
   enterQueue,
   gradeOf,
@@ -74,16 +76,14 @@ import type { Render } from './views';
 import type { Json } from './net';
 import { OnlineRun } from './online-run';
 import { ensureNet } from './net-loader';
+import { absorbFromUrl } from '../pack-store';
+import { putPick } from '../pack-pick';
 
 declare const Toolbox: {
-  register: (w: unknown) => void;
   onDispose?: (fn: () => void) => void;
   trackUse?: (s: string) => void;
   copyText?: (s: string, o?: { message?: string }) => Promise<void>;
-  /** 앱 안 도구로 화면만 바꾼다 (혼자 놀이로 건너갈 때. TASK-KL-313). */
-  switchPage?: (id: string) => void;
 };
-declare const Mdd: { linePreset?: (k: string, o?: { msg?: string }) => void } | undefined;
 
 /** 방금 판을 같은 규칙, 자리, 씨앗으로 되살릴 재료. */
 interface MatchRecipe {
@@ -105,2508 +105,2356 @@ interface Session {
   resultMeta: { moves: number; ms: number } | null;
 }
 
-(function (): void {
-  if (typeof Toolbox === 'undefined') return;
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-  const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function injectStyles(): void {
+  if (document.getElementById('ac-style')) return;
+  const el = document.createElement('style');
+  el.id = 'ac-style';
+  el.textContent = arcadeCss;
+  document.head.appendChild(el);
+}
 
-  Toolbox.register({
-    id: 'arcade',
-    title: t('widgets.arcade.title', undefined, '오락실'),
-    desc: t(
-      'widgets-desc.arcade.desc',
-      undefined,
-      '여러 미니게임을 혼자서도 여럿이서도 합니다. 사람이 모자란 자리는 봇이 앉습니다'
-    ),
-    layout: 'wide',
-    noHero: true,
-    icon: '<rect x="3" y="7" width="18" height="12" rx="3" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M8 11v4M6 13h4M15 12.5h.01M17.5 15h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-    tabs: [
-      {
-        id: 'app',
-        label: t('arcade.tab', undefined, '오락실'),
-        build: (container: HTMLElement): void => {
-          void loadNamespace('arcade').then(() => draw(container));
-        }
-      }
-    ]
-  });
+/** 판을 세움 */
+export async function openArcade(container: HTMLElement, host: ArcadeHost): Promise<ArcadeBoard> {
+  await loadNamespace('arcade');
+  return mountArcade(container, host);
+}
 
-  function injectStyles(): void {
-    if (document.getElementById('ac-style')) return;
-    const el = document.createElement('style');
-    el.id = 'ac-style';
-    el.textContent = arcadeCss;
-    document.head.appendChild(el);
+function mountArcade(container: HTMLElement, host: ArcadeHost): ArcadeBoard {
+  injectStyles();
+  const lobbyRun = new LobbyRun();
+  /* 판 세대. 나가기와 새 판 시작이 올림. 늦게 오는 타이머와 조각 로딩은 제 세대가 아니면 손 뗌.
+     없던 때의 사고 둘: 배우기 끝 타이머가 나간 뒤 로비에서 판을 엶, 조각을 받는 사이 다른 판을
+     고르면 먼저 고른 판이 나중에 덮어씀 (2026-09-02 감사) */
+  let epoch = 0;
+  const tutor = new TutorRun();
+  const nextEpoch = (): number => {
+    epoch += 1;
+    tutor.cancelPending();
+    return epoch;
+  };
+  /* 문서와 창에 건 리스너는 위젯이 내려갈 때 한 번에 끊는다. 핫리로드마다 쌓이던 것 */
+  const gone = new AbortController();
+  const dying = { signal: gone.signal };
+  /* 오락실 전용 스킨의 뿌리. 이 클래스 아래에서만 토큰이 바뀐다(다른 위젯 불변). */
+  container.classList.add('ac-root');
+
+  container.innerHTML =
+    '<div id="acLobby" style="display:none">' +
+    '<div id="acDetail"></div>' +
+    '</div>' +
+    '<div id="acWait" style="display:none">' +
+    '<div class="ac-code" id="acCode"></div>' +
+    '<div class="ac-share"><input type="text" id="acUrl" readonly aria-label="' + esc(t('arcade.aria.url')) +
+    '"><button class="btn btn-primary" id="acCopy">' + esc(t('arcade.btn.copy')) + '</button></div>' +
+    '<div class="ac-seats" id="acWaitSeats"></div>' +
+    '<div class="tool-status" id="acWaitStatus"></div>' +
+    '<div style="display:flex;gap:6px;margin-top:var(--space-lg)">' +
+    '<button class="btn btn-primary" id="acStart">' + esc(t('arcade.btn.start')) + '</button>' +
+    '<button class="btn btn-ghost" id="acWaitQuit">' + esc(t('arcade.btn.quit')) + '</button>' +
+    '</div></div>' +
+    '<div id="acPlay" style="display:none">' +
+    '<div class="ac-seats" id="acSeats"></div>' +
+    '<div class="ac-stage" id="acStage" tabindex="0">' +
+    '<div class="ac-intro" id="acIntro" style="display:none">' +
+    '<div class="ac-introicon" id="acIntroIcon"></div>' +
+    '<div class="ac-introname" id="acIntroName"></div>' +
+    '<div class="ac-introdesc" id="acIntroDesc"></div>' +
+    '<div class="ac-introcount" id="acIntroNum"></div>' +
+    '<div class="ac-introskip" id="acIntroSkip"></div>' +
+    '</div>' +
+    '<div id="acView"></div>' +
+    '<div class="ac-over" id="acOver" style="display:none">' +
+    '<div class="ac-overhead" id="acOverHead"></div>' +
+    '<ol class="ac-overlist" id="acOverList"></ol>' +
+    '<div class="ac-overnote" id="acOverNote"></div>' +
+    /* 등급전 패보 링크. 판이 서버에 올라간 뒤에만 뜬다 */
+    '<div class="ac-overtape" id="acOverTape" hidden></div>' +
+    '<div class="ac-overacts" id="acOverActs"></div>' +
+    /* 전신 자리. 지금은 도형, 그림이 오면 여기만 갈아 끼운다(`rules/mdd.md` 그림 규격) */
+    '<div class="ac-overbody" id="acOverBody" hidden></div>' +
+    '</div>' +
+    '</div>' +
+    '<div class="ac-letter" id="acLetter" style="display:none">' +
+    '<div id="acLetterSay"></div>' +
+    '<div style="display:flex;gap:6px;margin-top:6px">' +
+    '<input type="text" id="acLetterUrl" readonly aria-label="' + esc(t('arcade.letter.link')) + '" style="flex:1;min-width:0">' +
+    '<button class="btn btn-primary" id="acLetterCopy">' + esc(t('arcade.btn.copy')) + '</button>' +
+    '</div></div>' +
+    /* 제안 상자. 무승부, 색 바꿔 한 판 더. 상대가 수락하거나 거절할 때까지 판 위에 뜬다 */
+    '<div class="ac-offer" id="acOffer" style="display:none"><span id="acOfferSay"></span>' +
+    '<button class="btn btn-primary" id="acOfferYes">' + esc(t('arcade.btn.accept')) + '</button>' +
+    '<button class="btn btn-ghost" id="acOfferNo">' + esc(t('arcade.btn.decline')) + '</button></div>' +
+    '<div class="tool-status" id="acStatus"></div>' +
+    /* 판 도중의 굵은 알림. 상대가 나감 같은 것. 매 프레임 다시 적는 자리와 따로 */
+    '<div class="ac-gonebar" id="acGoneBar" hidden></div>' +
+    /* 방의 버튼은 하나(메뉴). 나머지는 메뉴 종이 안에 줄로. 레퍼런스(오목 가자) 실측: 대국 중 우상단 버튼은 일시정지 하나 */
+    '<button class="ac-menubtn" id="acMenu" aria-expanded="false" title="' + esc(t('arcade.btn.menu')) + '">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
+    '<div class="ac-controls" id="acControls" style="display:flex;gap:6px;margin-top:var(--space-lg)">' +
+    /* 무르기. 혼자 노는 판(봇 상대)에서만. 남과 두는 판은 합의가 필요해 아직 없다 */
+    '<button class="btn btn-ghost" id="acUndo" style="display:none">' + esc(t('arcade.btn.undo')) + '</button>' +
+    /* 힌트(레퍼런스의 연습 모드 분석). 혼자 판과 복기에서만. 온라인은 약속상 없음 */
+    '<button class="btn btn-ghost" id="acHint" style="display:none">' + esc(t('arcade.btn.hint')) + '</button>' +
+    /* 남과 두는 판의 예의. 무승부 제안과 기권. 둘이 둘 때만 */
+    '<button class="btn btn-ghost" id="acDraw" style="display:none">' + esc(t('arcade.btn.draw')) + '</button>' +
+    '<button class="btn btn-ghost" id="acResign" style="display:none">' + esc(t('arcade.btn.resign')) + '</button>' +
+    '<i class="ac-sep"></i>' +
+    '<button class="btn btn-ghost" id="acSound" aria-pressed="true" title="' + esc(t('arcade.btn.sound')) + '"><span class="ac-emoji">🔊</span><span class="ac-lbl">' + esc(t('arcade.btn.sound')) + '</span></button>' +
+    '<button class="btn btn-ghost" id="acFull" title="' + esc(t('arcade.btn.full')) + '"><span class="ac-emoji">⛶</span><span class="ac-lbl">' + esc(t('arcade.btn.full')) + '</span></button>' +
+    /* 표현 고르기. 규칙은 그대로, 보는 법만 바뀐다. 입체 화면이 있는 판에서만 뜬다. */
+    '<button class="btn btn-ghost" id="acDim" style="display:none" aria-pressed="false" title="' +
+    esc(t('arcade.btn.dim', undefined, '2D / 3D 로 보기')) + '">2D</button>' +
+    /* 방 갈아 끼우기. 입체 방이 있는 판에서만. 누를 때마다 다음 방 */
+    '<button class="btn btn-ghost" id="acScene" style="display:none" title="' + esc(t('arcade.btn.scene')) + '"></button>' +
+    '<button class="btn btn-ghost" id="acDeck" style="display:none" title="' + esc(t('arcade.btn.deck')) + '"></button>' +
+    /* 좌표와 수 번호(레퍼런스의 접근성 설정). 브라우저에 남고, 화면이 매 그림마다 읽는다 */
+    /* 손놀림. 누르기와 끌기가 섞이면 오동작이라 사람이 고름(`arcade/hands.ts`) */
+    '<button class="btn btn-ghost" id="acHand" title="' + esc(t('arcade.btn.hand')) + '"></button>' +
+    '<button class="btn btn-ghost" id="acCoords" style="display:none" aria-pressed="false">' + esc(t('arcade.btn.coords')) + '</button>' +
+    '<button class="btn btn-ghost" id="acNums" style="display:none" aria-pressed="false">' + esc(t('arcade.btn.numbers')) + '</button>' +
+    '<i class="ac-sep"></i>' +
+    /* MDD 는 확장. 끄면 이름 있는 봇, 얼굴과 말풍선과 컷인 없음. 기본 켬 (사용자 결정 2026-09-02. 저택 사람이 오락실의 얼굴) */
+    '<button class="btn btn-ghost" id="acMdd" aria-pressed="true" title="' + esc(t('arcade.btn.mdd')) + '">' + esc(t('arcade.btn.mdd')) + '</button>' +
+    '<button class="btn btn-ghost" id="acEmote" style="display:none">' + esc(t('arcade.btn.emote')) + '</button>' +
+    '<button class="btn btn-ghost" id="acSwap" style="display:none">' + esc(t('arcade.btn.swap')) + '</button>' +
+    '<button class="btn btn-ghost" id="acQuit">' + esc(t('arcade.btn.quit')) + '</button>' +
+    /* 끝난 판의 행동 셋. 방에서는 결과 종이 아래로 옮겨 간다(`placeEndButtons`) */
+    '<button class="btn btn-primary" id="acAgain" style="display:none">' + esc(t('arcade.btn.again')) + '</button>' +
+    /* 끝나면 색을 바꿔 한 판 더. 레퍼런스의 결과 화면 첫 버튼 */
+    '<button class="btn btn-ghost" id="acSwapColor" style="display:none">' + esc(t('arcade.btn.swapcolor')) + '</button>' +
+    '<button class="btn btn-ghost" id="acReplay" style="display:none">' + esc(t('arcade.btn.replay')) + '</button>' +
+    '</div>' +
+    /* 복기 타임라인. 결과의 다시 보기가 켠다. 방에서는 판 아래 가운데 한 줄 */
+    /* 반응 판. 내 자리 카드 위에 여섯. 누르면 내 카드에 말풍선, 온라인이면 상대에게도 */
+    '<div class="ac-emotes" id="acEmotes" hidden>' + EMOTES.map((e, i) => '<button class="ac-emotebtn" data-emote="' + i + '">' + esc(e) + '</button>').join('') + '</div>' +
+    '<div class="ac-cutin" id="acCutin" hidden></div>' +
+    /* 배우기 안내. 상태줄은 매 프레임 판 수로 덮이므로 따로 둔다 */
+    '<div class="ac-lesson" id="acLesson" hidden><b id="acLessonNo"></b><p id="acLessonSay"></p><button class="btn btn-ghost" id="acLessonQuit"></button></div>' +
+    '<div class="ac-timeline" id="acTimeline" hidden>' +
+    '<button class="ac-tlbtn" id="acTlFirst" title="' + esc(t('arcade.tl.first')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14M18 6l-8 6 8 6z"/></svg></button>' +
+    '<button class="ac-tlbtn" id="acTlPrev" title="' + esc(t('arcade.tl.prev')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6l-8 6 8 6z"/></svg></button>' +
+    '<button class="ac-tlbtn ac-tlplay" id="acTlPlay" title="' + esc(t('arcade.tl.play')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="ac-ico-play" d="M8 5l12 7-12 7z"/><path class="ac-ico-pause" d="M7 5v14M17 5v14"/></svg></button>' +
+    '<button class="ac-tlbtn" id="acTlNext" title="' + esc(t('arcade.tl.next')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l8 6-8 6z"/></svg></button>' +
+    '<button class="ac-tlbtn" id="acTlLast" title="' + esc(t('arcade.tl.last')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button>' +
+    '<input type="range" class="ac-tlbar" id="acTlBar" min="0" max="0" value="0" aria-label="' + esc(t('arcade.tl.bar')) + '">' +
+    '<span class="ac-tlnum" id="acTlNum"></span>' +
+    '<button class="ac-tlbtn ac-tlspeed" id="acTlSpeed" title="' + esc(t('arcade.tl.speed')) + '">1x</button>' +
+    '<span class="ac-tlbranch" id="acTlBranch" hidden></span>' +
+    '<button class="ac-tlbtn ac-tltext" id="acTlBack" hidden>' + esc(t('arcade.tl.back')) + '</button>' +
+    '<button class="ac-tlbtn ac-tltext" id="acTlExit">' + esc(t('arcade.tl.exit')) + '</button>' +
+    '</div>' +
+    '</div>';
+
+  const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
+  const lobby = $<HTMLElement>('#acLobby');
+  const wait = $<HTMLElement>('#acWait');
+  const play = $<HTMLElement>('#acPlay');
+  const seatsEl = $<HTMLElement>('#acSeats');
+  const viewEl = $<HTMLElement>('#acView');
+  const statusEl = $<HTMLElement>('#acStatus');
+  const againBtn = $<HTMLButtonElement>('#acAgain');
+  const swapBtn = $<HTMLButtonElement>('#acSwap');
+  const replayBtn = $<HTMLButtonElement>('#acReplay');
+  const startBtn = $<HTMLButtonElement>('#acStart');
+
+  const say = (m: string, kind = ''): void => {
+    statusEl.textContent = m;
+    statusEl.className = 'tool-status' + (kind ? ' ' + kind : '');
+  };
+  const myName = (): string => host.name() || t('arcade.name.default');
+  /**
+   * **콘텐츠 창을 다 쓴다** (사용자 요구. 여백이 있다).
+   * 셸은 도구 둘레에 64px 24px 48px 여백을 두고 사이드바 옆에 세운다. 방은 그 여백까지 방이어야
+   * 한다. 판 영역(`#acPlay`)을 헤더 아래, 사이드바 오른쪽에 고정으로 붙인다. 헤더와 사이드바는
+   * 그대로 남아 나가는 길. 크기는 실측해 CSS 변수로(사이드바는 접히기도 함)
+   */
+  const fillVars = (): void => {
+    const head = document.getElementById('headerBar')?.getBoundingClientRect();
+    const main = document.querySelector('.main-content')?.getBoundingClientRect();
+    /* 사이드바가 본문 위로 겹치는 폭이 있다. 본문 왼쪽만 보면 판이 사이드바 밑으로 들어가
+       거기 있는 버튼이 사이드바로 눌린다 (2026-09-01 실측: 1280 폭에서 본문 143, 사이드바 179) */
+    const side = document.getElementById('sidebar')?.getBoundingClientRect();
+    /* 폰에서는 옆줄이 화면을 통째로 덮는 겹침 판이다. 그 오른쪽 끝은 화면 끝이라 본문 왼쪽으로 쓰면
+       판이 폭 0 이 된다 (2026-09-05 실측: 390 폭과 740 폭에서 무대 0px, 오목 칸 0px)
+       화면 절반을 넘게 덮으면 옆에 선 줄이 아니라 덮개. 그때는 본문 왼쪽만 본다 */
+    const rail = side && side.width > 0 && side.right <= window.innerWidth * 0.5 ? side.right : 0;
+    const left = Math.max(main?.left ?? 0, rail);
+    /* 셸이 좁은 창에서 통째로 축소된다. 잰 값은 화면 자, 넣는 값은 축소 전 자라 그대로 넣으면
+       그 배율만큼 왼쪽으로 밀린다 (2026-09-01 실측: 1280 폭 배율 0.8, 사이드바 179 인데 판이 143) */
+    const scale = play.offsetWidth > 0 ? play.getBoundingClientRect().width / play.offsetWidth : 1;
+    const k = scale > 0.05 ? scale : 1;
+    play.style.setProperty('--ac-roomfill-y', `${Math.round((head?.bottom ?? 0) / k)}px`);
+    play.style.setProperty('--ac-roomfill-x', `${Math.round(left / k)}px`);
+  };
+  const fill = (on: boolean): void => {
+    if (on) fillVars();
+    play.classList.toggle('ac-roomfill', on);
+  };
+  const onFillResize = (): void => {
+    if (play.classList.contains('ac-roomfill')) fillVars();
+  };
+  window.addEventListener('resize', onFillResize, dying);
+
+  const show = (which: 'lobby' | 'detail' | 'wait' | 'play'): void => {
+    host.show(which);
+    lobby.style.display = which === 'detail' ? '' : 'none';
+    wait.style.display = which === 'wait' ? '' : 'none';
+    play.style.display = which === 'play' ? '' : 'none';
+    /* 판에서 돌아오면 첫 화면부터. 집었던 게임 화면에 걸려 있으면 길을 잃는다. */
+    if (which === 'lobby') {
+      $<HTMLElement>('#acDetail').innerHTML = '';
+      fill(false);
+      setBlipVoice('default');
+    }
+    /* 판이 도는 동안임을 뿌리에 남긴다. 좁게 눕힌 화면에서 셸 메뉴 띠를 접는 데 쓴다.
+       (아래 `--ac-playing` 규칙, 그 이유는 거기 적어 뒀다) */
+    document.documentElement.classList.toggle('ac-playing', which === 'play');
+  };
+
+  /**
+   * 첫 화면에서 게임을 고르면. 시작 단추의 data-* 는 `wireCards` 와 화면 검사가 같은 이름을 본다
+   */
+  function openDetail(id: string): void {
+    /* 감춘 놀이도 주소로 들어오면 열린다. 그래서 로비 목록이 아니라 전체 명패에서 찾는다 */
+    const g = cardById(id);
+    if (!g) return;
+    const [min, max] = g.seats;
+    /* **차례 놀이만** 편지로 둘 수 있다. 실시간 놀이를 편지로 두면 상대가 링크를 여는
+       순간에 이미 판이 끝나 있다. 그건 놀이가 아니라 결과 통보다.
+       **넷부터 편이 선다.** 둘, 셋은 나눠 봐야 한 편에 하나씩이라 개인전과 같다. */
+    const more =
+      (!g.realtime && g.seats[0] === 2
+        ? '<button data-letter="' + g.id + '">' + esc(t('arcade.btn.letter')) + '</button>'
+        : '') +
+      (isTeamy(g.seats[1])
+        ? '<button data-team="' + g.id + '">' + esc(t('arcade.btn.team')) + '</button>'
+        : '') +
+      '<button data-find="' + g.id + '">' + esc(t('arcade.btn.find')) + '</button>';
+    const d = $<HTMLElement>('#acDetail');
+    d.innerHTML =
+      '<button class="ac-back" id="acBack">‹ ' + esc(t('arcade.tab')) + '</button>' +
+      '<div class="ac-dwrap">' +
+      '<div class="ac-dface">' + iconOf(g.id) + '</div>' +
+      '<div class="ac-dinfo">' +
+      '<h3>' + esc(t('arcade.game.' + g.id + '.name')) + '</h3>' +
+      '<p>' + esc(t('arcade.game.' + g.id + '.desc')) + '</p>' +
+      '<div class="ac-dmeta">' +
+      '<span>' + esc(min === max ? t('arcade.seats.exact', { n: String(min) }) : t('arcade.seats.range', { min: String(min), max: String(max) })) + '</span>' +
+      /* 길이는 손으로 안 적는다. 저울이 잰 수에서 나온다(`length.ts`). */
+      '<span title="' +
+      esc(secondsOf(g.id) === null ? '' : t('arcade.len.secs', { n: String(Math.round(secondsOf(g.id) as number)) })) +
+      '">' + esc(t('arcade.len.' + lengthOf(g.id))) + '</span>' +
+      (bestOf(g.id) ? '<span>🏅 ' + esc(t('arcade.best.card', { n: String(bestOf(g.id)?.score ?? 0) })) + '</span>' : '') +
+      '</div>' +
+      setupRow(g.id) +
+      (max > 1 ? levelRow() : '') +
+      '<div class="ac-go">' +
+      '<button data-solo="' + g.id + '">' + esc(t('arcade.btn.solo')) + '</button>' +
+      '<button data-host="' + g.id + '">' + esc(t('arcade.btn.together')) + '</button>' +
+      (supportsRanked(g.id, g.seats)
+        ? '<button data-rank="' + g.id + '">' + esc(t('arcade.btn.rank')) + '</button>'
+        : '') +
+      /* 배우기(`tutor.ts`)는 처음 온 사람의 길이라 밑줄 글자가 아니라 버튼으로. 지금은 오목만 */
+      (g.id === 'gomoku' ? '<button data-tutor="' + g.id + '">' + esc(t('arcade.btn.tutor')) + '</button>' : '') +
+      '</div>' +
+      (supportsRanked(g.id, g.seats) ? '<div class="ac-grade" id="acGrade"></div>' : '') +
+      '<div class="ac-past" id="acPast" hidden></div>' +
+      '<div class="ac-more">' + more + '</div>' +
+      '</div></div>';
+    show('detail');
+    wireCards();
+    wireSetup(g.id);
+    wireLevel();
+    void paintGrade(g.id);
+    void paintPast(g.id);
+    const back = container.querySelector<HTMLButtonElement>('#acBack');
+    if (back) back.onclick = (): void => show('lobby');
   }
 
-  /** 방 이름. 짧고, 헷갈리는 글자(0/O, 1/I)는 뺀다. */
-
-  function draw(container: HTMLElement): void {
-    injectStyles();
-    const lobbyRun = new LobbyRun();
-    /* 판 세대. 나가기와 새 판 시작이 올림. 늦게 오는 타이머와 조각 로딩은 제 세대가 아니면 손 뗌.
-       없던 때의 사고 둘: 배우기 끝 타이머가 나간 뒤 로비에서 판을 엶, 조각을 받는 사이 다른 판을
-       고르면 먼저 고른 판이 나중에 덮어씀 (2026-09-02 감사) */
-    let epoch = 0;
-    const tutor = new TutorRun();
-    const nextEpoch = (): number => {
-      epoch += 1;
-      tutor.cancelPending();
-      return epoch;
-    };
-    /* 문서와 창에 건 리스너는 위젯이 내려갈 때 한 번에 끊는다. 핫리로드마다 쌓이던 것 */
-    const gone = new AbortController();
-    const dying = { signal: gone.signal };
-    /* 오락실 전용 스킨의 뿌리. 이 클래스 아래에서만 토큰이 바뀐다(다른 위젯 불변). */
-    container.classList.add('ac-root');
-    if (typeof Mdd !== 'undefined') Mdd?.linePreset?.('tool_run', { msg: t('arcade.mdd') });
-
-    /* 로비 구성 (사용자 결정 2026-09-08).
-       왼쪽 캐릭터(그림은 점선 자리) + 한마디, 오른쪽 게임 배너. 배너는 스팀 급 통과 게임만.
-       추천(오늘의 세 판, 캐릭터 추천, 이건 어때, 상황 묶음, 대회, 찾기)은 코드째 뺐다. */
-    container.innerHTML =
-      '<div id="acLobby">' +
-      /* 홈 전체. 게임을 집으면(#acDetail) 통째로 접힌다. */
-      '<div id="acShelfAll" class="ac-home">' +
-      '<div class="ac-homechar">' +
-      '<div class="ac-homebody" aria-hidden="true"></div>' +
-      '<p class="ac-homesay">' + esc(t('arcade.home.hello')) + '</p>' +
-      '<p class="ac-homename">' + esc(CAST.alisa.name) + '</p>' +
-      '</div>' +
-      '<div class="ac-homeright">' +
-      '<div class="ac-hometop">' +
-      '<label class="ac-namechip">' + esc(t('arcade.label.name')) +
-      '<input type="text" id="acName" maxlength="12" placeholder="' + esc(t('arcade.name.default')) +
-      '" aria-label="' + esc(t('arcade.aria.name')) + '"></label>' +
-      '</div>' +
-      '<div class="ac-room" id="acRoom" style="display:none"></div>' +
-      '<h1 class="ac-hometitle">' + esc(t('widgets.arcade.title', undefined, '오락실')) + '</h1>' +
-      '<div id="acGames" class="ac-banners"></div>' +
-      '<div id="acOpen"></div>' +
-      '<div class="ac-foot">' +
-      '<div class="ac-level" id="acLevel" role="group" aria-label="' + esc(t('arcade.level.aria')) + '">' +
-      ['mild', 'normal', 'spicy']
-        .map((v) => '<button data-level="' + v + '">' + esc(t('arcade.level.' + v)) + '</button>')
-        .join('') +
-      '<small>' + esc(t('arcade.level.note')) + '</small></div>' +
-      '</div>' +
-      '</div>' +
-      '</div>' +
-      '<div id="acDetail" style="display:none"></div>' +
-      '</div>' +
-      '<div id="acWait" style="display:none">' +
-      '<div class="ac-code" id="acCode"></div>' +
-      '<div class="ac-share"><input type="text" id="acUrl" readonly aria-label="' + esc(t('arcade.aria.url')) +
-      '"><button class="btn btn-primary" id="acCopy">' + esc(t('arcade.btn.copy')) + '</button></div>' +
-      '<div class="ac-seats" id="acWaitSeats"></div>' +
-      '<div class="tool-status" id="acWaitStatus"></div>' +
-      '<div style="display:flex;gap:6px;margin-top:var(--space-lg)">' +
-      '<button class="btn btn-primary" id="acStart">' + esc(t('arcade.btn.start')) + '</button>' +
-      '<button class="btn btn-ghost" id="acWaitQuit">' + esc(t('arcade.btn.quit')) + '</button>' +
-      '</div></div>' +
-      '<div id="acPlay" style="display:none">' +
-      '<div class="ac-seats" id="acSeats"></div>' +
-      '<div class="ac-stage" id="acStage" tabindex="0">' +
-      '<div class="ac-intro" id="acIntro" style="display:none">' +
-      '<div class="ac-introicon" id="acIntroIcon"></div>' +
-      '<div class="ac-introname" id="acIntroName"></div>' +
-      '<div class="ac-introdesc" id="acIntroDesc"></div>' +
-      '<div class="ac-introcount" id="acIntroNum"></div>' +
-      '<div class="ac-introskip" id="acIntroSkip"></div>' +
-      '</div>' +
-      '<div id="acView"></div>' +
-      '<div class="ac-over" id="acOver" style="display:none">' +
-      '<div class="ac-overhead" id="acOverHead"></div>' +
-      '<ol class="ac-overlist" id="acOverList"></ol>' +
-      '<div class="ac-overnote" id="acOverNote"></div>' +
-      /* 등급전 패보 링크. 판이 서버에 올라간 뒤에만 뜬다 */
-      '<div class="ac-overtape" id="acOverTape" hidden></div>' +
-      '<div class="ac-overacts" id="acOverActs"></div>' +
-      /* 전신 자리. 지금은 도형, 그림이 오면 여기만 갈아 끼운다(`rules/mdd.md` 그림 규격) */
-      '<div class="ac-overbody" id="acOverBody" hidden></div>' +
-      '</div>' +
-      '</div>' +
-      '<div class="ac-letter" id="acLetter" style="display:none">' +
-      '<div id="acLetterSay"></div>' +
-      '<div style="display:flex;gap:6px;margin-top:6px">' +
-      '<input type="text" id="acLetterUrl" readonly aria-label="' + esc(t('arcade.letter.link')) + '" style="flex:1;min-width:0">' +
-      '<button class="btn btn-primary" id="acLetterCopy">' + esc(t('arcade.btn.copy')) + '</button>' +
-      '</div></div>' +
-      /* 제안 상자. 무승부, 색 바꿔 한 판 더. 상대가 수락하거나 거절할 때까지 판 위에 뜬다 */
-      '<div class="ac-offer" id="acOffer" style="display:none"><span id="acOfferSay"></span>' +
-      '<button class="btn btn-primary" id="acOfferYes">' + esc(t('arcade.btn.accept')) + '</button>' +
-      '<button class="btn btn-ghost" id="acOfferNo">' + esc(t('arcade.btn.decline')) + '</button></div>' +
-      '<div class="tool-status" id="acStatus"></div>' +
-      /* 판 도중의 굵은 알림. 상대가 나감 같은 것. 매 프레임 다시 적는 자리와 따로 */
-      '<div class="ac-gonebar" id="acGoneBar" hidden></div>' +
-      /* 방의 버튼은 하나(메뉴). 나머지는 메뉴 종이 안에 줄로. 레퍼런스(오목 가자) 실측: 대국 중 우상단 버튼은 일시정지 하나 */
-      '<button class="ac-menubtn" id="acMenu" aria-expanded="false" title="' + esc(t('arcade.btn.menu')) + '">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
-      '<div class="ac-controls" id="acControls" style="display:flex;gap:6px;margin-top:var(--space-lg)">' +
-      /* 무르기. 혼자 노는 판(봇 상대)에서만. 남과 두는 판은 합의가 필요해 아직 없다 */
-      '<button class="btn btn-ghost" id="acUndo" style="display:none">' + esc(t('arcade.btn.undo')) + '</button>' +
-      /* 힌트(레퍼런스의 연습 모드 분석). 혼자 판과 복기에서만. 온라인은 약속상 없음 */
-      '<button class="btn btn-ghost" id="acHint" style="display:none">' + esc(t('arcade.btn.hint')) + '</button>' +
-      /* 남과 두는 판의 예의. 무승부 제안과 기권. 둘이 둘 때만 */
-      '<button class="btn btn-ghost" id="acDraw" style="display:none">' + esc(t('arcade.btn.draw')) + '</button>' +
-      '<button class="btn btn-ghost" id="acResign" style="display:none">' + esc(t('arcade.btn.resign')) + '</button>' +
-      '<i class="ac-sep"></i>' +
-      '<button class="btn btn-ghost" id="acSound" aria-pressed="true" title="' + esc(t('arcade.btn.sound')) + '"><span class="ac-emoji">🔊</span><span class="ac-lbl">' + esc(t('arcade.btn.sound')) + '</span></button>' +
-      '<button class="btn btn-ghost" id="acFull" title="' + esc(t('arcade.btn.full')) + '"><span class="ac-emoji">⛶</span><span class="ac-lbl">' + esc(t('arcade.btn.full')) + '</span></button>' +
-      /* 표현 고르기. 규칙은 그대로, 보는 법만 바뀐다. 입체 화면이 있는 판에서만 뜬다. */
-      '<button class="btn btn-ghost" id="acDim" style="display:none" aria-pressed="false" title="' +
-      esc(t('arcade.btn.dim', undefined, '2D / 3D 로 보기')) + '">2D</button>' +
-      /* 방 갈아 끼우기. 입체 방이 있는 판에서만. 누를 때마다 다음 방 */
-      '<button class="btn btn-ghost" id="acScene" style="display:none" title="' + esc(t('arcade.btn.scene')) + '"></button>' +
-      '<button class="btn btn-ghost" id="acDeck" style="display:none" title="' + esc(t('arcade.btn.deck')) + '"></button>' +
-      /* 좌표와 수 번호(레퍼런스의 접근성 설정). 브라우저에 남고, 화면이 매 그림마다 읽는다 */
-      /* 손놀림. 누르기와 끌기가 섞이면 오동작이라 사람이 고름(`arcade/hands.ts`) */
-      '<button class="btn btn-ghost" id="acHand" title="' + esc(t('arcade.btn.hand')) + '"></button>' +
-      '<button class="btn btn-ghost" id="acCoords" style="display:none" aria-pressed="false">' + esc(t('arcade.btn.coords')) + '</button>' +
-      '<button class="btn btn-ghost" id="acNums" style="display:none" aria-pressed="false">' + esc(t('arcade.btn.numbers')) + '</button>' +
-      '<i class="ac-sep"></i>' +
-      /* MDD 는 확장. 끄면 이름 있는 봇, 얼굴과 말풍선과 컷인 없음. 기본 켬 (사용자 결정 2026-09-02. 저택 사람이 오락실의 얼굴) */
-      '<button class="btn btn-ghost" id="acMdd" aria-pressed="true" title="' + esc(t('arcade.btn.mdd')) + '">' + esc(t('arcade.btn.mdd')) + '</button>' +
-      '<button class="btn btn-ghost" id="acEmote" style="display:none">' + esc(t('arcade.btn.emote')) + '</button>' +
-      '<button class="btn btn-ghost" id="acSwap" style="display:none">' + esc(t('arcade.btn.swap')) + '</button>' +
-      '<button class="btn btn-ghost" id="acQuit">' + esc(t('arcade.btn.quit')) + '</button>' +
-      /* 끝난 판의 행동 셋. 방에서는 결과 종이 아래로 옮겨 간다(`placeEndButtons`) */
-      '<button class="btn btn-primary" id="acAgain" style="display:none">' + esc(t('arcade.btn.again')) + '</button>' +
-      /* 끝나면 색을 바꿔 한 판 더. 레퍼런스의 결과 화면 첫 버튼 */
-      '<button class="btn btn-ghost" id="acSwapColor" style="display:none">' + esc(t('arcade.btn.swapcolor')) + '</button>' +
-      '<button class="btn btn-ghost" id="acReplay" style="display:none">' + esc(t('arcade.btn.replay')) + '</button>' +
-      '</div>' +
-      /* 복기 타임라인. 결과의 다시 보기가 켠다. 방에서는 판 아래 가운데 한 줄 */
-      /* 반응 판. 내 자리 카드 위에 여섯. 누르면 내 카드에 말풍선, 온라인이면 상대에게도 */
-      '<div class="ac-emotes" id="acEmotes" hidden>' + EMOTES.map((e, i) => '<button class="ac-emotebtn" data-emote="' + i + '">' + esc(e) + '</button>').join('') + '</div>' +
-      '<div class="ac-cutin" id="acCutin" hidden></div>' +
-      /* 배우기 안내. 상태줄은 매 프레임 판 수로 덮이므로 따로 둔다 */
-      '<div class="ac-lesson" id="acLesson" hidden><b id="acLessonNo"></b><p id="acLessonSay"></p><button class="btn btn-ghost" id="acLessonQuit"></button></div>' +
-      '<div class="ac-timeline" id="acTimeline" hidden>' +
-      '<button class="ac-tlbtn" id="acTlFirst" title="' + esc(t('arcade.tl.first')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14M18 6l-8 6 8 6z"/></svg></button>' +
-      '<button class="ac-tlbtn" id="acTlPrev" title="' + esc(t('arcade.tl.prev')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6l-8 6 8 6z"/></svg></button>' +
-      '<button class="ac-tlbtn ac-tlplay" id="acTlPlay" title="' + esc(t('arcade.tl.play')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="ac-ico-play" d="M8 5l12 7-12 7z"/><path class="ac-ico-pause" d="M7 5v14M17 5v14"/></svg></button>' +
-      '<button class="ac-tlbtn" id="acTlNext" title="' + esc(t('arcade.tl.next')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l8 6-8 6z"/></svg></button>' +
-      '<button class="ac-tlbtn" id="acTlLast" title="' + esc(t('arcade.tl.last')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button>' +
-      '<input type="range" class="ac-tlbar" id="acTlBar" min="0" max="0" value="0" aria-label="' + esc(t('arcade.tl.bar')) + '">' +
-      '<span class="ac-tlnum" id="acTlNum"></span>' +
-      '<button class="ac-tlbtn ac-tlspeed" id="acTlSpeed" title="' + esc(t('arcade.tl.speed')) + '">1x</button>' +
-      '<span class="ac-tlbranch" id="acTlBranch" hidden></span>' +
-      '<button class="ac-tlbtn ac-tltext" id="acTlBack" hidden>' + esc(t('arcade.tl.back')) + '</button>' +
-      '<button class="ac-tlbtn ac-tltext" id="acTlExit">' + esc(t('arcade.tl.exit')) + '</button>' +
-      '</div>' +
-      '</div>';
-
-    const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
-    const lobby = $<HTMLElement>('#acLobby');
-    const wait = $<HTMLElement>('#acWait');
-    const play = $<HTMLElement>('#acPlay');
-    const seatsEl = $<HTMLElement>('#acSeats');
-    const viewEl = $<HTMLElement>('#acView');
-    const statusEl = $<HTMLElement>('#acStatus');
-    const againBtn = $<HTMLButtonElement>('#acAgain');
-    const swapBtn = $<HTMLButtonElement>('#acSwap');
-    const replayBtn = $<HTMLButtonElement>('#acReplay');
-    const startBtn = $<HTMLButtonElement>('#acStart');
-    const nameInput = $<HTMLInputElement>('#acName');
-    nameInput.value = lobbyRun.storedName();
-
-    const say = (m: string, kind = ''): void => {
-      statusEl.textContent = m;
-      statusEl.className = 'tool-status' + (kind ? ' ' + kind : '');
-    };
-    const myName = (): string => nameInput.value.trim() || t('arcade.name.default');
-    /**
-     * **콘텐츠 창을 다 쓴다** (사용자 요구. 여백이 있다).
-     * 셸은 도구 둘레에 64px 24px 48px 여백을 두고 사이드바 옆에 세운다. 방은 그 여백까지 방이어야
-     * 한다. 판 영역(`#acPlay`)을 헤더 아래, 사이드바 오른쪽에 고정으로 붙인다. 헤더와 사이드바는
-     * 그대로 남아 나가는 길. 크기는 실측해 CSS 변수로(사이드바는 접히기도 함)
-     */
-    const fillVars = (): void => {
-      const head = document.getElementById('headerBar')?.getBoundingClientRect();
-      const main = document.querySelector('.main-content')?.getBoundingClientRect();
-      /* 사이드바가 본문 위로 겹치는 폭이 있다. 본문 왼쪽만 보면 판이 사이드바 밑으로 들어가
-         거기 있는 버튼이 사이드바로 눌린다 (2026-09-01 실측: 1280 폭에서 본문 143, 사이드바 179) */
-      const side = document.getElementById('sidebar')?.getBoundingClientRect();
-      /* 폰에서는 옆줄이 화면을 통째로 덮는 겹침 판이다. 그 오른쪽 끝은 화면 끝이라 본문 왼쪽으로 쓰면
-         판이 폭 0 이 된다 (2026-09-05 실측: 390 폭과 740 폭에서 무대 0px, 오목 칸 0px)
-         화면 절반을 넘게 덮으면 옆에 선 줄이 아니라 덮개. 그때는 본문 왼쪽만 본다 */
-      const rail = side && side.width > 0 && side.right <= window.innerWidth * 0.5 ? side.right : 0;
-      const left = Math.max(main?.left ?? 0, rail);
-      /* 셸이 좁은 창에서 통째로 축소된다. 잰 값은 화면 자, 넣는 값은 축소 전 자라 그대로 넣으면
-         그 배율만큼 왼쪽으로 밀린다 (2026-09-01 실측: 1280 폭 배율 0.8, 사이드바 179 인데 판이 143) */
-      const scale = play.offsetWidth > 0 ? play.getBoundingClientRect().width / play.offsetWidth : 1;
-      const k = scale > 0.05 ? scale : 1;
-      play.style.setProperty('--ac-roomfill-y', `${Math.round((head?.bottom ?? 0) / k)}px`);
-      play.style.setProperty('--ac-roomfill-x', `${Math.round(left / k)}px`);
-    };
-    const fill = (on: boolean): void => {
-      if (on) fillVars();
-      play.classList.toggle('ac-roomfill', on);
-    };
-    const onFillResize = (): void => {
-      if (play.classList.contains('ac-roomfill')) fillVars();
-    };
-    window.addEventListener('resize', onFillResize, dying);
-
-    const show = (which: 'lobby' | 'wait' | 'play'): void => {
-      lobby.style.display = which === 'lobby' ? '' : 'none';
-      wait.style.display = which === 'wait' ? '' : 'none';
-      play.style.display = which === 'play' ? '' : 'none';
-      /* 판에서 로비로 돌아오면 진열장부터. 집었던 물건 화면에 걸려 있으면 길을 잃는다. */
-      if (which === 'lobby') {
-        closeDetail();
-        fill(false);
-        setBlipVoice('default');
-      }
-      /* 판이 도는 동안임을 뿌리에 남긴다. 좁게 눕힌 화면에서 셸 메뉴 띠를 접는 데 쓴다.
-         (아래 `--ac-playing` 규칙, 그 이유는 거기 적어 뒀다) */
-      document.documentElement.classList.toggle('ac-playing', which === 'play');
-    };
-
-    /**
-     * 물건을 집으면. 진열장이 접히고 그 물건이 탁자 가운데로 온다.
-     * 시작 단추의 data-* 는 카드 시절 그대로다(`wireCards`, 화면 검사가 같은 이름을 본다).
-     */
-    function openDetail(id: string): void {
-      /* 감춘 놀이도 주소로 들어오면 열린다. 그래서 로비 목록이 아니라 전체 명패에서 찾는다 */
-      const g = cardById(id);
-      if (!g) return;
-      /* 번호는 로비에 보이는 차례. 감춘 놀이는 번호가 없다 */
-      const no = CARDS.indexOf(g) + 1;
-      const [min, max] = g.seats;
-      /* **차례 놀이만** 편지로 둘 수 있다. 실시간 놀이를 편지로 두면 상대가 링크를 여는
-         순간에 이미 판이 끝나 있다. 그건 놀이가 아니라 결과 통보다.
-         **넷부터 편이 선다.** 둘, 셋은 나눠 봐야 한 편에 하나씩이라 개인전과 같다. */
-      const more =
-        (!g.realtime && g.seats[0] === 2
-          ? '<button data-letter="' + g.id + '">' + esc(t('arcade.btn.letter')) + '</button>'
-          : '') +
-        (isTeamy(g.seats[1])
-          ? '<button data-team="' + g.id + '">' + esc(t('arcade.btn.team')) + '</button>'
-          : '') +
-        '<button data-find="' + g.id + '">' + esc(t('arcade.btn.find')) + '</button>';
-      const d = $<HTMLElement>('#acDetail');
-      d.innerHTML =
-        '<button class="ac-back" id="acBack">‹ ' + esc(t('widgets.arcade.title', undefined, '오락실')) + '</button>' +
-        '<div class="ac-dwrap">' +
-        '<div class="ac-dface">' + iconOf(g.id) + '</div>' +
-        '<div class="ac-dinfo">' +
-        '<h3>' + (no > 0 ? '<i>' + no + '</i>' : '') + esc(t('arcade.game.' + g.id + '.name')) + '</h3>' +
-        '<p>' + esc(t('arcade.game.' + g.id + '.desc')) + '</p>' +
-        '<div class="ac-dmeta">' +
-        '<span>' + esc(t('arcade.seats', { min: String(min), max: String(max) })) + '</span>' +
-        /* 길이는 손으로 안 적는다. 저울이 잰 수에서 나온다(`length.ts`). */
-        '<span title="' +
-        esc(secondsOf(g.id) === null ? '' : t('arcade.len.secs', { n: String(Math.round(secondsOf(g.id) as number)) })) +
-        '">' + esc(t('arcade.len.' + lengthOf(g.id))) + '</span>' +
-        (bestOf(g.id) ? '<span>🏅 ' + esc(t('arcade.best.card', { n: String(bestOf(g.id)?.score ?? 0) })) + '</span>' : '') +
-        '</div>' +
-        setupRow(g.id) +
-        '<div class="ac-go">' +
-        '<button data-solo="' + g.id + '">' + esc(t('arcade.btn.solo')) + '</button>' +
-        '<button data-host="' + g.id + '">' + esc(t('arcade.btn.together')) + '</button>' +
-        (supportsRanked(g.id, g.seats)
-          ? '<button data-rank="' + g.id + '">' + esc(t('arcade.btn.rank')) + '</button>'
-          : '') +
-        /* 배우기(`tutor.ts`)는 처음 온 사람의 길이라 밑줄 글자가 아니라 버튼으로. 지금은 오목만 */
-        (g.id === 'gomoku' ? '<button data-tutor="' + g.id + '">' + esc(t('arcade.btn.tutor')) + '</button>' : '') +
-        '</div>' +
-        (supportsRanked(g.id, g.seats) ? '<div class="ac-grade" id="acGrade"></div>' : '') +
-        '<div class="ac-past" id="acPast" hidden></div>' +
-        '<div class="ac-more">' + more + '</div>' +
-        '</div></div>';
-      $<HTMLElement>('#acShelfAll').style.display = 'none';
-      d.style.display = '';
-      wireCards();
-      wireSetup(g.id);
-      void paintGrade(g.id);
-      void paintPast(g.id);
-      const back = container.querySelector<HTMLButtonElement>('#acBack');
-      if (back) back.onclick = closeDetail;
-    }
-
-    /**
-     * 시작 전에 고르는 줄. **껍데기는 무엇을 고르는지 모른다** (`setups.ts` 가 정본).
-     * 고를 게 없는 놀이는 빈 글자라 아무 자리도 안 차지함
-     */
-    function setupRow(id: string): string {
-      const choices = SETUPS[id];
-      if (!choices) return '';
-      const now = optsFor(id);
-      return (
-        '<div class="ac-setup">' +
-        choices
-          .map(
-            (c) =>
-              '<div class="ac-setrow"><b>' + esc(t(c.label)) + '</b><div class="ac-setpick">' +
-              c.options
-                .map(
-                  (o) =>
-                    '<button data-set="' + esc(id) + '" data-setkey="' + esc(c.key) + '"' +
-                    ' data-setval="' + esc(String(o.value)) + '"' +
-                    ' aria-pressed="' + String(now[c.key] === o.value) + '">' +
-                    esc(t(o.label)) + '</button>'
-                )
-                .join('') +
-              '</div></div>'
-          )
-          .join('') +
-        '</div>'
-      );
-    }
-
-    /** 고른 값을 적고 그 줄만 다시 그린다. 판을 다시 열면 사람이 어디였는지 잊는다 */
-    function wireSetup(id: string): void {
-      container.querySelectorAll<HTMLButtonElement>('#acDetail button[data-set]').forEach((b) => {
-        b.onclick = () => {
-          const key = b.dataset.setkey as string;
-          const raw = b.dataset.setval as string;
-          const value: number | boolean = raw === 'true' ? true : raw === 'false' ? false : Number(raw);
-          chooseOpt(id, key, value);
-          const box = container.querySelector<HTMLElement>('#acDetail .ac-setup');
-          if (box) box.outerHTML = setupRow(id);
-          wireSetup(id);
-        };
-      });
-    }
-
-    function closeDetail(): void {
-      const d = $<HTMLElement>('#acDetail');
-      d.style.display = 'none';
-      d.innerHTML = '';
-      $<HTMLElement>('#acShelfAll').style.display = '';
-    }
-
-    function remember(): void {
-      lobbyRun.rememberName(nameInput.value);
-    }
-
-    /** 논 놀이를 기억만 한다. 로비에 최근 줄은 없다 (change.omok-steam-level) */
-    function noteRecent(id: string): void {
-      lobbyRun.noteRecent(id);
-    }
-
-    /** 카드는 찾을 때마다 다시 그려지므로 배선도 그때마다 다시 한다. */
-    function wireCards(): void {
-      const on = (attr: string, key: string, go: (id: string) => void): void => {
-        container.querySelectorAll<HTMLButtonElement>('[' + attr + ']').forEach((b) => {
-          b.onclick = (): void => {
-            remember();
-            go(String(b.dataset[key]));
-          };
-        });
-      };
-      on('data-obj', 'obj', openDetail);
-      on('data-situation', 'situation', openDetail);
-      on('data-solo', 'solo', startSolo);
-      on('data-pick', 'pick', startSolo);
-      on('data-host', 'host', openRoom);
-      on('data-pickhost', 'pickhost', openRoom);
-      on('data-letter', 'letter', startLetter);
-      on('data-pickletter', 'pickletter', startLetter);
-      on('data-team', 'team', startTeam);
-      on('data-pickteam', 'pickteam', startTeam);
-      on('data-find', 'find', (id) => openRoom(id, true));
-      on('data-tutor', 'tutor', startTutor);
-      on('data-pickfind', 'pickfind', (id) => openRoom(id, true));
-      on('data-rank', 'rank', startRanked);
-    }
-
-    /**
-     * 지금 열린 방. 혼자 연 사람이 남을 만나는 유일한 길 (arcade-next ★2).
-     *
-     * 못 물어보면(봇이 죽었거나 회선이 끊겼거나) **그냥 안 그린다.** 불러올 수 없음을
-     * 띄우면 로비가 고장 난 것처럼 보이는데, 이건 있으면 좋은 것이지 없으면 안 되는 것이 아니다.
-     */
-    const paintOpen = async (): Promise<void> => {
-      const box = $<HTMLElement>('#acOpen');
-      const rooms = await listRooms();
-      /* 내 방은 빼고 보여 준다. 내가 연 방에 내가 들어가는 단추는 뜻이 없다. */
-      const mine = new Set(online.connection ? [$<HTMLElement>('#acCode').textContent ?? ''] : []);
-      const list = rooms.filter((r) => !mine.has(r.code));
-      if (!list.length) { box.innerHTML = ''; return; }
-      box.innerHTML =
-        '<h2 class="ac-kind">' + esc(t('arcade.open.title')) + ' <i>' + list.length + '</i></h2>' +
-        '<div class="ac-openstrip">' +
-        list
-          .map((r: OpenRoom) =>
-            /* 판이 이미 돌면 들어가도 구경이다. 그걸 누르기 전에 말해 준다 */
-            '<button class="ac-opencard" data-join="' + esc(r.code) + '">' +
-            '<span>' + iconOf(r.game) + '</span>' +
-            esc(t(r.playing ? 'arcade.open.watch' : 'arcade.open.card', {
-              game: gameById(r.game) ? t('arcade.game.' + r.game + '.name') : r.game,
-              host: r.host
-            })) + '</button>')
-          .join('') +
-        '</div>';
-      container.querySelectorAll<HTMLButtonElement>('[data-join]').forEach((b) => {
-        b.onclick = (): void => {
-          remember();
-          joinRoomAs(String(b.dataset.join));
-        };
-      });
-    };
-
-    /* 게임 배너. 통과한 게임만 `CARDS` 에 있다(`catalog.ts` 의 hidden). 이름, 한 줄, 인원과 길이.
-       `data-obj` 는 화면 검사와 `wireCards` 가 보는 이름이라 그대로 둔다. */
-    const bannerOf = (g: (typeof CARDS)[number]): string =>
-      '<button type="button" class="ac-banner" data-obj="' + g.id + '">' +
-      '<b>' + esc(t('arcade.game.' + g.id + '.name')) + '</b>' +
-      '<span>' + esc(t('arcade.game.' + g.id + '.desc')) + '</span>' +
-      '<small>' + esc(g.seats[0] === g.seats[1]
-        ? t('arcade.seats.exact', { n: String(g.seats[0]) })
-        : t('arcade.seats.range', { min: String(g.seats[0]), max: String(g.seats[1]) })) +
-      ', ' + esc(t('arcade.len.' + lengthOf(g.id))) + '</small>' +
-      '</button>';
-
-    const paintGames = (): void => {
-      $<HTMLElement>('#acGames').innerHTML = CARDS.map(bannerOf).join('');
-      wireCards();
-    };
-
-    paintGames();
-    void paintOpen();
-    /* 목록은 살아 있는 것이라 가끔 다시 본다. 로비에 있을 때만. */
-    // 보이는 동안만 다시 본다 (`lib/tick`). 덮어 둔 탭에서 방 목록을 받아 올 이유가 없다.
-    Toolbox.onDispose?.(intervalWhileVisible(() => {
-      if (lobby.style.display !== 'none') void paintOpen();
-    }, 20000));
-
-    /* ── 판 ──────────────────────────────────────────────────────── */
-    let match: Match<unknown, unknown> | null = null;
-    /** 판을 만든 규칙 정의 그대로(봇 세기, 고스트까지). 복기와 곁가지는 이걸로 다시 굴려야 같은 판(2026-08-30 실측: 고스트를 빼고 굴려 딴 판이 됐다) */
-    const session: Session = {
-      recipe: { seed: 0, seats: [], personas: {}, level: 'normal', def: null },
-      lastBest: null,
-      seenMoves: 0,
-      hurriedAt: -1,
-      ended: false,
-      soundedRound: -1,
-      resultMeta: null
-    };
-    const resetMatchSignals = (): void => {
-      session.seenMoves = match?.moves ?? 0;
-      session.hurriedAt = -1;
-      session.ended = false;
-      session.soundedRound = -1;
-      session.resultMeta = null;
-    };
-    let tape: Tape<unknown> | null = null;
-    /** 편을 갈랐으면 자리→편 표. 개인전이면 null. */
-    let plan: Plan | null = null;
-    /** 지금 화면에 도는 것이 **다시 보기**인가. 그렇다면 손이 안 먹는다. */
-    let replaying = false;
-    /**
-     * 복기. 판을 씨앗으로 다시 굴려 **수마다 장면**을 잡아 두고 타임라인으로 넘김
-     * `branch` 는 Try Play. 그 수까지 굴린 살아 있는 판에서 다른 수를 이어 두는 것
-     */
-    let review: ReviewRun<unknown> | null = null;
-    let render: Render<unknown> | null = null;
-    const online = new OnlineRun();
-    /* 저택 사람의 얼굴, 말풍선, 컷인. 판의 그림은 물어서 씀 (`mdd.ts`) */
-    const mdd = mountMdd({ container, view: () => match?.view() ?? shadow?.v ?? null, mySeat: () => mySeat });
-    /** 힌트. 규칙이 고른 수와 언제까지 보일지. 복기에서는 그 장면 동안 */
-    let hintAt: { action: unknown; until: number } | null = null;
-    function canHint(): boolean {
-      const g = gameById(gameId);
-      return !!g?.hint && !online.connection && !letter && !watching && tutor.at === null && (review !== null || (!!match && !match.view().finished));
-    }
-    function paintHint(): void {
-      const b = container.querySelector<HTMLButtonElement>('#acHint');
-      if (b) b.style.display = canHint() ? '' : 'none';
-    }
-    function askHint(): void {
-      const g = gameById(gameId);
-      if (!g?.hint || !canHint()) return;
-      const v = review && !review.branch ? review.frames[review.at].v : match?.view();
-      if (!v) return;
-      const turn = (v.state as { turn?: number } | null)?.turn;
-      const seat = review && !review.branch && typeof turn === 'number' ? turn : mySeat;
-      const action = g.hint(v.state as never, seat);
-      if (action === null || action === undefined) return;
-      hintAt = { action, until: performance.now() + (review && !review.branch ? 60000 : 3500) };
-      if (review && !review.branch) seek(review.at);
-    }
-    let raf = 0;
-    let t0 = 0;
-    let gameId = '';
-    let mySeat = 0;
-    /** 봇 세기. 고른 것은 이 브라우저에만 남는다. */
-    const LEVEL_KEY = 'karmolab.arcade.level';
-    const levelNow = (): BotLevel => {
-      try {
-        const v = localStorage.getItem(LEVEL_KEY);
-        if (v === 'mild' || v === 'spicy' || v === 'normal') return v;
-      } catch {
-        /* 못 읽으면 보통 */
-      }
-      return 'normal';
-    };
-
-    /** 자리를 못 받아 **구경만** 하는 중인가 (TASK-KL-264 D2). */
-    let watching = false;
-    /** 손님 쪽엔 커널이 없다. 주인이 보낸 판을 들고 그린다. */
-    let shadow: { v: MatchView<unknown>; now: number; at: number } | null = null;
-
-    /**
-     * 끝난 판의 결과를 **판 위에 덮어** 보여 준다 (TASK-KL-264 C2).
-     *
-     * 전에는 판 아래 한 줄이 전부였다. 이슬이 이겼다. 몇 점이었는지, 내가 몇 등인지는
-     * 자리 줄을 눈으로 훑어야 알았고, 게임마다 제 나름의 결과를 그리기도 했다. 이걸 껍데기
-     * 한 곳으로 모은다: **51개가 한꺼번에 같은 결과 화면을 얻는다.**
-     *
-     * 등수는 `rank.ts` 가 센다. 대회 점수와 같은 셈이라 화면과 점수표가 안 갈린다.
-     */
-    function showResult(v: MatchView<unknown>, draw: boolean, top: number, note: string): void {
-      /* 편을 갈랐으면 **편 점수로** 줄을 세운다. 개인 등수를 보여 주면 편이 아니라 개인전이다. */
-      if (plan) {
-        const ts = teamScores(plan, v.seats.map((x) => x.score));
-        const best = Math.max(...ts);
-        const myTeam = plan[mySeat] ?? -1;
-        $<HTMLElement>('#acOverHead').textContent = ts[0] === ts[1]
-          ? '🤝 ' + t('arcade.team.draw')
-          : (ts[myTeam] === best ? '🏆 ' : '🏁 ') + t('arcade.team.win', { who: TEAM_NAMES[ts.indexOf(best)] ?? '' });
-        $<HTMLElement>('#acOverList').innerHTML = ts
-          .map((sc, ti) =>
-            '<li class="ac-overrow' + (ti === myTeam ? ' ac-me' : '') + '">' +
-            '<span class="ac-overrank">' + esc(TEAM_NAMES[ti] ?? '') + '</span>' +
-            '<span class="ac-overname">' +
-            v.seats.filter((_, i) => plan?.[i] === ti).map((x) => esc(x.name)).join(', ') +
-            '</span><span class="ac-overscore">' + sc + '</span></li>')
-          .join('');
-        $<HTMLElement>('#acOverNote').textContent = note;
-        $<HTMLElement>('#acOver').style.display = '';
-        placeEndButtons(true);
-        return;
-      }
-      const order = ranks(v.seats.map((x) => x.score));
-      /* 구경꾼에게는 내가 이겼다가 없다. 자리가 -1 이라 점수가 0 인데, 아무도 점수를
-         못 낸 판(0:0)에서는 그 0 이 1등과 같아져 구경꾼이 이긴 것으로 뜬다. */
-      const mine = watching ? NaN : (v.seats[mySeat]?.score ?? 0);
-      $<HTMLElement>('#acOverHead').textContent = draw
-        ? '🤝 ' + t('arcade.result.draw')
-        : mine === top
-          ? '🏆 ' + t('arcade.over.mine')
-          : '🏁 ' + t('arcade.result.win', { who: v.seats.filter((x) => x.score === top).map((x) => x.name).join(', ') });
-      $<HTMLElement>('#acOverList').innerHTML = v.seats
-        .map((sq, i) => ({ sq, i, r: order[i] }))
-        .sort((a, b) => a.r - b.r || a.i - b.i)
+  /**
+   * 시작 전에 고르는 줄. **껍데기는 무엇을 고르는지 모른다** (`setups.ts` 가 정본).
+   * 고를 게 없는 놀이는 빈 글자라 아무 자리도 안 차지함
+   */
+  function setupRow(id: string): string {
+    const choices = SETUPS[id];
+    if (!choices) return '';
+    const now = optsFor(id);
+    return (
+      '<div class="ac-setup">' +
+      choices
         .map(
-          ({ sq, i, r }) =>
-            '<li class="ac-overrow' + (i === mySeat ? ' ac-me' : '') + '">' +
-            '<span class="ac-overrank">' + (r + 1) + '</span>' +
-            '<span class="ac-overname">' + esc(sq.name) + (sq.bot && !castByName(sq.name) ? ' 🤖' : '') + '</span>' +
-            '<span class="ac-overscore">' + sq.score + '</span></li>'
+          (c) =>
+            '<div class="ac-setrow"><b>' + esc(t(c.label)) + '</b><div class="ac-setpick">' +
+            c.options
+              .map(
+                (o) =>
+                  '<button data-set="' + esc(id) + '" data-setkey="' + esc(c.key) + '"' +
+                  ' data-setval="' + esc(String(o.value)) + '"' +
+                  ' aria-pressed="' + String(now[c.key] === o.value) + '">' +
+                  esc(t(o.label)) + '</button>'
+              )
+              .join('') +
+            '</div></div>'
         )
-        .join('');
-      /* 어제 N. 기록이 있고 혼자 논 판일 때만. 남과 논 판의 점수는 내 기록과 견줄 것이 아니다. */
-      const mineNow = v.seats[mySeat]?.score ?? 0;
-      const record = session.lastBest !== null && !online.connection && !watching
-        ? (mineNow > session.lastBest
-            ? t('arcade.best.new', { n: String(mineNow), was: String(session.lastBest) })
-            : t('arcade.best.was', { n: String(session.lastBest) }))
-        : '';
-      /* 몇 수에 얼마나 걸렸나. 주인과 혼자 판은 커널에서, 손님은 주인이 보낸 것에서 */
-      const meta = match ? { moves: match.moves, ms: match.clock() } : session.resultMeta;
-      const count = meta && meta.moves > 0 ? t('arcade.result.moves', { n: String(meta.moves), t: clockText(meta.ms) }) : '';
-      $<HTMLElement>('#acOverNote').textContent = [note, count, record].filter(Boolean).join(', ');
-      $<HTMLElement>('#acOver').style.display = '';
-      placeEndButtons(true);
-      paintOverBody(v, top);
-    }
+        .join('') +
+      '</div>'
+    );
+  }
 
-    /** 결과 종이 옆의 전신. 이긴 사람(비기면 상대). MDD 가 꺼져 있으면 없음 */
-    function paintOverBody(v: MatchView<unknown>, top: number): void {
-      const el = $<HTMLElement>('#acOverBody');
-      const room = !!play.querySelector('.ac-t3room');
-      if (!room || !mdd.on()) {
-        el.hidden = true;
-        return;
-      }
-      const win = v.seats.find((sq, i) => i !== mySeat && sq.score === top) ?? v.seats.find((_, i) => i !== mySeat);
-      const c = win ? castByName(win.name) : null;
-      if (!c) {
-        el.hidden = true;
-        return;
-      }
-      el.innerHTML = faceSvg(c, win && win.score === top ? 'glad' : 'sad');
-      el.hidden = false;
-    }
-
-    /** 1:03 꼴. 한 시간 넘는 판은 없다고 본다 */
-    function clockText(ms: number): string {
-      const s = Math.max(0, Math.round(ms / 1000));
-      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    }
-
-    /** 다음 판, 나가기 전에 걷는다. 안 걷으면 다음 판이 지난 결과 뒤에서 돈다. */
-    function hideResult(): void {
-      $<HTMLElement>('#acOver').style.display = 'none';
-      $<HTMLElement>('#acOverBody').hidden = true;
-      placeEndButtons(false);
-    }
-
-    /** 끝난 판의 버튼 셋(한 판 더, 색 바꿔, 다시 보기). 방에서는 결과 종이 아래로, 아니면 원래 줄로 */
-    function placeEndButtons(inOver: boolean): void {
-      const acts = $<HTMLElement>('#acOverActs');
-      const room = inOver && !!play.querySelector('.ac-t3room');
-      const btns = ['#acAgain', '#acSwapColor', '#acReplay'].map((q) => $<HTMLButtonElement>(q));
-      if (room) acts.append(...btns);
-      else $<HTMLElement>('#acControls').append(...btns);
-    }
-
-    /** 얼굴 한 장. 내 자리는 조수, 봇 자리는 그 사람. 표정은 차례와 결과에서 */
-    function paint(v: MatchView<unknown>, now: number): void {
-      /* 지금 이 창이 **들고 있는 판**을 밖에서 볼 수 있게 둔다 (TASK-KL-264).
-         감추기가 새는지는 화면으로 못 잡는다. 화면은 남의 배를 애초에 안 그리므로,
-         새어도 그림은 똑같다(일부러 새게 해 보고 검사가 안 빨개지는 것을 확인했다).
-         새는 자리는 보낸 값이라 받은 값을 직접 읽어야 한다. 이 창이 이미 가진 것이므로
-         내보낸다고 더 알려지는 것은 없다. */
-      /* 이 판이 **언제 저절로 끝나나**(`endsAt`)도 같이 내놓는다. 놀이마다 제한이 25초에서 300초까지 다르다.
-         밖에서 기다리는 검사가 그걸 모르면 제 맘대로 잡은 참을성으로 안 끝났다고 적는다(2026-08-17 실측:
-         참을성 60초인데 지뢰찾기 제한이 180초라, 그 놀이가 뽑히면 무조건 빨강이었다). */
-      (window as unknown as { __arcade?: unknown }).__arcade = { game: gameId, mySeat, state: v.state, finished: v.finished, endsAt: (v.state as { endsAt?: number } | undefined)?.endsAt ?? null, realtime: cardById(gameId)?.realtime === true, hint: (v as { hint?: unknown }).hint ?? null, tap: (a: unknown) => sendAct(a), refresh: () => render?.(v, mySeat, now) };
-      paintSeats(v, now);
-      render?.(v, mySeat, now);
-      if (match && match.moves !== session.seenMoves && tutor.at === null) {
-        hintAt = null;
-        const turn = (v.state as { turn?: number } | null)?.turn;
-        /* 봇이 둔 뒤 한마디. 아래 좋은 수와 겹치면 그쪽이 이긴다(덮어쓰기라 마지막이 남는다) */
-        if (match.moves > session.seenMoves && turn === mySeat && !v.finished) mdd.castSay(1 - mySeat, 'move', 0.3);
-        /* 방금 둔 수가 넷이면 컷인. 사람이 만들면 리치, 내가 만들면 사람의 위기 */
-        if (match.moves > session.seenMoves && !v.finished && v.seats.length === 2 && typeof turn === 'number') {
-          const mover = 1 - turn;
-          const cue = gameById(gameId)?.cue?.(v.state, mover) ?? null;
-          if (cue === 'four') mdd.cutIn(mover === mySeat ? 1 - mySeat : mover, mover === mySeat ? 'danger' : 'four');
-          /* 내가 좋은 수를 두면 상대가 한마디. 컷인까지는 아니고 말풍선. 봇의 둔 뒤 한마디보다 이것이 먼저 */
-          else if (cue === 'open3' && mover === mySeat) mdd.castSay(1 - mySeat, 'good', 1);
-        }
-        session.seenMoves = match.moves;
-      }
-      /* 내 시계가 10초 아래면 상대가 재촉한다. 한 차례에 한 번 */
-      if (match && !v.finished && tutor.at === null) {
-        const st = v.state as { limit?: number; turnEndsAt?: number; turn?: number } | null;
-        if (st?.limit && st.turn === mySeat && st.turnEndsAt && st.turnEndsAt - now <= 10000) {
-          if (session.hurriedAt !== match.moves) {
-            session.hurriedAt = match.moves;
-            mdd.castSay(1 - mySeat, 'hurry', 0.8);
-          }
-        }
-      }
-      /* 복기 장면. 결과와 알림과 기록은 안 건드린다. 곁가지(살아 있는 판)는 보통 판처럼 간다 */
-      if (review && !review.branch) {
-        paintTimeline();
-        return;
-      }
-      /* 화면이 판을 다시 그리면 **짚은 자리 표시가 같이 지워진다** (2026-08-16 실측).
-         매 프레임 `innerHTML` 을 새로 쓰는 놀이에서는 화살표를 눌러도 테두리가 0.4초 안에
-         사라져, 키로는 못 논다고 느낀다(체커, 미니장기, 여우와사냥개, 대통령, 도미노 다섯이 그랬다).
-         표시는 그림의 일부라 그림을 다시 그리면 다시 얹어야 한다. 여기가 그 자리다. */
-      markKeyCursor();
-      paintUndo();
-      paintRitual(v);
-
-      /* 배우기 정답은 판의 승리가 아니라 다음 장으로 넘기는 손짓 */
-      if (v.finished && tutor.at !== null) {
-        hideResult();
-        return;
-      }
-      if (v.finished) {
-        const top = Math.max(...v.seats.map((s) => s.score));
-        const win = v.seats.filter((s) => s.score === top);
-        againBtn.style.display = online.connection && !online.connection.host ? 'none' : '';
-        /* 방을 든 주인에게는 다른 게임이 하나 더 뜬다. 방을 닫지 않고 갈아탄다. */
-        swapBtn.style.display = online.connection?.host ? '' : 'none';
-        /* 끝난 판의 말은 **한 번만** 적는다. 매 프레임 다시 적으면 대회 점수판을 적어 놔도
-           다음 프레임에 이겼다/졌다로 덮인다(실측. 점수판이 안 보였다). */
-        if (!session.ended) {
-          session.ended = true;
-          if (online.connection?.host && match) online.connection.say({ kind: 'result', moves: match.moves, ms: match.clock() });
-          v.seats.forEach((sq, i) => { if (i !== mySeat) mdd.cutIn(i, sq.score === top ? 'win' : 'lose'); });
-          /* 혼자 앉은 판(솔리테어, 월드컵)은 비길 상대가 없다. 자리 하나면 비김이 아니라 끝낸 것 */
-          const draw = v.seats.length > 1 && win.length === v.seats.length;
-          const mine = watching ? NaN : (v.seats[mySeat]?.score ?? 0);
-          say(
-            draw ? t('arcade.result.draw') : t('arcade.result.win', { who: win.map((s) => s.name).join(', ') }),
-            'ok'
-          );
-          /* 구경꾼에게는 이기고 지는 소리가 없다. 남의 승부다. */
-          blip(watching ? 'good' : draw ? 'good' : mine === top ? 'win' : 'lose');
-          buzz(watching ? 'tap' : draw ? 'tap' : mine === top ? 'win' : 'lose');
-          const note = '';
-          /* 끝난 순간의 기록을 챙긴다. 다음 판을 시작하면 커널이 새로 만들어져 사라진다. */
-          /* 곁가지(Try Play)의 끝은 원래 판의 기록을 덮어쓰지 않는다 */
-          if (match && !replaying && !review) {
-            const g0 = gameById(gameId);
-            if (g0) tape = record(g0, match as never, session.recipe.seats, session.recipe.seed) as Tape<unknown>;
-          }
-          /* 여태 가장 잘한 판이면 남긴다. 다음 판에 이 사람이 옆자리에 앉는다 (`ghost.ts`).
-             혼자 둔 판만 남긴다: 여럿이 둔 판의 내 수는 남의 수에 기대어 나온 것이라
-             혼자 하는 판에 옮겨 놓으면 어제의 나가 아니라 딴사람이 된다. */
-          if (tape && !online.connection && !replaying && !review && mySeat >= 0) {
-            const mine = tape.moves.filter((mv) => mv.seat === mySeat).map((mv) => ({ at: mv.at, action: mv.action }));
-            if (mine.length) noteBest(gameId, v.seats[mySeat]?.score ?? 0, mine);
-          }
-          /* 다시 보기는 **내 커널이 있을 때만**. 손님은 판을 받아 그리기만 해서 되살릴 것이 없다. */
-          replayBtn.style.display = tape && tape.moves.length >= 0 && !replaying && !review ? '' : 'none';
-          showResult(v, draw, top, note);
-          /**
-           * 등급전이면 점수에 반영. 양쪽이 각자 보내고 서버가 둘을 맞춰 봄
-           *
-           * **패보를 먼저 올림.** 서버는 그 패보로 판을 다시 굴려 승자를 제 손으로 셈
-           * (`arcade-verify.ts`). 둘을 나란히 보내면 보고가 먼저 닿는 판이 생기고,
-           * 그때는 셀 것이 없어 그냥 통과한다. 그러면 재검증이 있으나 마나가 됨
-           */
-          if (rankedRun.paired && !replaying && !review) {
-            void (async () => {
-              await keepTape();
-              await tellRanked(v, draw);
-            })();
-          }
-        }
-      } else if (v.note) {
-        /* ★ **한 줄 알림이 판을 죽이면 안 된다** (2026-08-17, 진짜로 죽였다).
-           i18n 은 없는 열쇠를 **던진다**. 열쇠 이름이 화면에 뜨는 것보다 낫다는 판단이고 옳다.
-           그런데 그 던짐이 그리기 고리 한가운데서 나면 판이 거기서 멎는다: 지뢰를 밟는 순간
-           `arcade.mine.boom` 이 없어서 대회 한 판이 통째로 안 끝났다(빠진 열쇠 17개를 찾아 채웠다).
-           알림은 **그 순간의 곁말**이라 없어도 놀이는 굴러가야 한다. 못 옮기면 조용히 건너뛴다 . 
-           대신 창 기록에 한 번 남긴다(감사 `audit:i18n-keys` 가 push 전에 잡으므로 여기는 마지막 그물이다). */
-        try {
-          say(t(v.note.key, v.note.params));
-        } catch (err) {
-          console.warn('[arcade] 알림 글을 못 옮겼다. 판은 그대로 간다:', v.note.key, err);
-        }
-      } else {
-        if (v.round !== session.soundedRound) {
-          session.soundedRound = v.round;
-          blip('start');
-        }
-        say(t('arcade.status.round', { n: String(v.round + 1), of: String(v.rounds) }));
-      }
-    }
-
-    /**
-     * 자리 카드. **바뀐 자리만** 고쳐 씀
-     *
-     * 전에는 매 프레임 `innerHTML` 통째 교체. CSS 전환(.2s, .3s)과 얼굴 애니메이션이 매번
-     * 처음부터라 아무것도 안 움직임, 말풍선은 그래서 상태로 들고 얹는 우회 (2026-09-02 감사).
-     * 자리마다 그린 글자를 `data-k` 에 남기고 같으면 손대지 않음.
-     * 화면이 얹는 `ac-turn` 은 그대로 (매 프레임 화면이 다시 판정)
-     */
-    function paintSeats(v: MatchView<unknown>, now: number): void {
-      const items: { cls: string; bot: boolean; html: string }[] = [];
-      if (watching) items.push({ cls: 'ac-seat ac-watch', bot: false, html: '👀 ' + esc(t('arcade.watch.now')) });
-      v.seats.forEach((s, i) =>
-        items.push({
-          cls: 'ac-seat' + (i === mySeat ? ' ac-me' : '') + (plan ? ' ac-team' + plan[i] : ''),
-          /* 봇 자리에는 표를 단다. 이름이 사람 이름(캐릭터)이라 글자로는 못 가른다 */
-          bot: !!s.bot,
-          html:
-            (plan ? esc(TEAM_NAMES[plan[i]] ?? '') + ' ' : '') +
-            mdd.faceOf(v, i) +
-            '<span class="ac-seatname">' + esc(s.name) + (s.bot && !castByName(s.name) ? ' 🤖' : '') + '</span> <b>' + s.score + '</b>' +
-            mdd.bubbleOf(i)
-        })
-      );
-      while (seatsEl.children.length > items.length) seatsEl.lastElementChild?.remove();
-      /* 상대 자리 수. 공용 상이 위 줄을 고르게 나눌 때 씀 */
-      seatsEl.style.setProperty('--ac-rows', String(items.filter((it) => !it.cls.includes('ac-me') && !it.cls.includes('ac-watch')).length));
-      let row = 0;
-      items.forEach((it, i) => {
-        let el = seatsEl.children[i] as HTMLElement | undefined;
-        if (!el) {
-          el = document.createElement('span');
-          seatsEl.append(el);
-        }
-        /* 상대 자리의 줄 번호. 방 표현이 위에서부터 한 장씩 내려 놓는다 */
-        const mine = it.cls.includes('ac-me') || it.cls.includes('ac-watch');
-        el.style.setProperty('--ac-row', String(mine ? 0 : row));
-        if (!mine) row += 1;
-        const key = it.cls + '|' + (it.bot ? 1 : 0) + '|' + it.html;
-        if (el.dataset.k === key) return;
-        el.dataset.k = key;
-        const turn = el.classList.contains('ac-turn');
-        el.className = it.cls + (turn ? ' ac-turn' : '');
-        if (it.bot) el.dataset.bot = '1';
-        else delete el.dataset.bot;
-        el.innerHTML = it.html;
-      });
-    }
-
-    function loop(): void {
-      raf = requestAnimationFrame(loop);
-      if (match) {
-        const now = performance.now() - t0;
-        match.step(now);
-        const v0 = match.view();
-        if (hintAt && performance.now() > hintAt.until) hintAt = null;
-        const v = hintAt ? { ...v0, hint: hintAt.action } : v0;
-        paint(v, now);
-        /* 다시 보기는 이 창 안의 일이다. 남에게 흘리면 손님 화면이 지난 판으로 되돌아간다. */
-        if (replaying) return;
-        /* 주인은 판을 통째로 흘려보낸다. 손님이 커널을 안 돌려야 판정이 하나로 남는다. */
-        sendBoard(v, now);
-      } else if (shadow) {
-        /* 손님 시계는 주인이 보낸 시각에서 이어 간다. 소식이 30ms 마다 와도 막대는 부드럽다. */
-        paint(shadow.v, shadow.now + (performance.now() - shadow.at));
-      }
-    }
-
-    /**
-     * 판을 손님들에게 보낸다.
-     *
-     * 감출 것이 있는 게임이면 **자리마다 다른 판**을 만들어 각자에게 따로 보낸다 . 
-     * 통째로 뿌리면 화면이 안 그려도 값은 이미 건너간 뒤다(개발자 도구로 다 보인다).
-     */
-    function sendBoard(v: MatchView<unknown>, now: number): void {
-      if (!online.connection?.host) return;
-      const g = gameById(gameId);
-      const base = { game: gameId, now, seatOf: online.seatOf, rankRoster: rankedRun.roster?.sync() ?? [] };
-      if (!g?.redact) {
-        online.connection.sync({ ...base, v: v as unknown as Json });
-        return;
-      }
-      for (const [peerId, seat] of Object.entries(online.seatOf)) {
-        const safe = { ...v, state: g.redact(v.state, seat) };
-        online.connection.sync({ ...base, v: safe as unknown as Json }, peerId);
-      }
-      /* 자리를 못 받은 사람 = 구경꾼. **빼먹으면 빈 화면 앞에 앉아 있게 된다**. 위 고리는
-         자리 있는 사람에게만 보내기 때문이다. 구경꾼 몫은 자리마다 겹쳐 지운 판이다. */
-      const watchers = online.peers.filter((p) => online.seatOf[p.id] === undefined);
-      if (!watchers.length) return;
-      const shown = { ...v, state: forWatcher(g, v.state, v.seats.length) };
-      for (const w of watchers) online.connection.sync({ ...base, v: shown as unknown as Json }, w.id);
-    }
-
-    /* ── 키로 논다 (TASK-KL-314 다음, arcade-next ★1) ───────────────
-     *
-     * **규약을 51개에 나눠 주지 않는다.** 화면들은 이미 `<button>` 으로 판을 그린다. 오목의 칸,
-     * 반응 측정의 고르기, 카드 한 장. 그러면 껍데기가 할 일은 하나뿐이다:
-     * **그 단추들 위를 화살표로 옮기고 엔터로 누른다.** 게임 화면은 이 사실을 몰라도 된다.
-     *
-     * 열리는 것 셋: 마우스 없는 데스크톱, 화면낭독기, **검사가 좌표 대신 키로 두는 것**
-     * (지금은 좌표를 눌러야 해서 놀이마다 다르게 짠다).
-     *
-     * 판이 격자면 2차원으로 움직인다. 칸 수를 CSS 에서 읽는다(`grid-template-columns`).
-     * 격자가 아니면 한 줄로 본다. 그림판(canvas)만 쓰는 놀이 10개는 손이 그대로 마우스다 . 
-     * 거기까지 키로 하려면 게임마다 뜻이 달라 규약이 깨진다.
-     */
-    let keyAt = -1;
-
-    /** 지금 화면에서 누를 수 있는 단추들. 화면이 다시 그려지면 이 목록도 새로 만든다. */
-    const keyable = (): HTMLElement[] =>
-      [...viewEl.querySelectorAll<HTMLElement>('button:not([disabled]),[role="button"]:not([aria-disabled="true"])')]
-        .filter((e) => e.offsetParent !== null);
-
-    const paintKey = (list: HTMLElement[]): void => {
-      list.forEach((e, i) => e.classList.toggle('ac-key', i === keyAt));
-    };
-
-    /** 그림을 다시 그린 뒤 짚은 자리를 도로 얹는다. 아직 아무 데도 안 짚었으면 아무것도 안 한다. */
-    const markKeyCursor = (): void => {
-      if (keyAt < 0) return;
-      const list = keyable();
-      if (!list.length) return;
-      // 단추 수가 줄었으면(카드를 냈다) 끝으로 당긴다. 안 그러면 짚은 자리가 사라진다.
-      keyAt = Math.min(keyAt, list.length - 1);
-      paintKey(list);
-    };
-
-    /** 격자면 한 줄에 몇 칸인가. 아니면 0. */
-    const cols = (el: HTMLElement): number => {
-      const box = el.parentElement;
-      if (!box) return 0;
-      const t = getComputedStyle(box).gridTemplateColumns;
-      return t && t !== 'none' ? t.split(' ').filter(Boolean).length : 0;
-    };
-
-    /** 상 위 카드처럼 자리로 놓인 단추. 그 방향에서 가장 가까운 것, 없으면 제자리 */
-    const nearest = (list: HTMLElement[], from: number, down: boolean): number => {
-      /* 화면 자리가 아니라 상 위 자리. 화면은 원근 때문에 먼 줄이 가운데로 모여 옆 열로 샘 */
-      const c = (e: HTMLElement): { x: number; y: number } =>
-        e.dataset.z === undefined ? { x: Infinity, y: Infinity } : { x: Number(e.dataset.x), y: Number(e.dataset.z) };
-      const at = c(list[from]);
-      let best = from;
-      let far = Infinity;
-      list.forEach((e, i) => {
-        const p = c(e);
-        const dy = down ? p.y - at.y : at.y - p.y;
-        if (!(dy > 0.01) || !Number.isFinite(dy)) return;
-        const d = dy + Math.abs(p.x - at.x) * 3;
-        if (d < far) { far = d; best = i; }
-      });
-      return best;
-    };
-
-    $<HTMLElement>('#acStage').addEventListener('keydown', (ev: KeyboardEvent) => {
-      /* 막대, 글칸, 펼침 줄은 자판을 스스로 씀. 가로채면 조준 막대가 안 움직이고, 세밀 조정을 펼치려던 Enter 가 발사가 됨 */
-      if ((ev.target as HTMLElement).closest('input,select,textarea,summary')) return;
-      const list = keyable();
-      if (!list.length) return;
-      /* Tab 으로 온 단추면 거기서부터. 안 그러면 Enter 가 딴 단추를 누름 */
-      const own = list.indexOf(ev.target as HTMLElement);
-      if (own >= 0 && (ev.target as HTMLElement).matches(':focus-visible')) keyAt = own;
-      const key = ev.key;
-      if (key === 'Enter' || key === ' ') {
-        if (keyAt < 0) keyAt = 0;
-        list[Math.min(keyAt, list.length - 1)]?.click();
-        ev.preventDefault();
-        return;
-      }
-      const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
-      let move = step[key];
-      if (move === undefined && (key === 'ArrowDown' || key === 'ArrowUp')) {
-        const here = list[Math.max(0, keyAt)] ?? list[0];
-        if (keyAt >= 0 && here.parentElement?.classList.contains('ac-stagekeys')) {
-          const i = list.indexOf(here);
-          move = nearest(list, i, key === 'ArrowDown') - i;
-        }
-        const n = cols(here);
-        move ??= (key === 'ArrowDown' ? 1 : -1) * (n || 1);
-      }
-      if (move === undefined) return;
-      /* 처음 누르는 화살표는 고르기 시작이다. 그때 0번으로 들어간다. */
-      keyAt = keyAt < 0 ? 0 : Math.min(list.length - 1, Math.max(0, keyAt + move));
-      paintKey(list);
-      if (own >= 0) list[keyAt]?.focus();
-      list[keyAt]?.scrollIntoView({ block: 'nearest' });
-      ev.preventDefault();
+  /** 고른 값을 적고 그 줄만 다시 그린다. 판을 다시 열면 사람이 어디였는지 잊는다 */
+  function wireSetup(id: string): void {
+    container.querySelectorAll<HTMLButtonElement>('#acDetail button[data-set]').forEach((b) => {
+      b.onclick = () => {
+        const key = b.dataset.setkey as string;
+        const raw = b.dataset.setval as string;
+        const value: number | boolean = raw === 'true' ? true : raw === 'false' ? false : Number(raw);
+        chooseOpt(id, key, value);
+        const box = container.querySelector<HTMLElement>('#acDetail .ac-setup');
+        if (box) box.outerHTML = setupRow(id);
+        wireSetup(id);
+      };
     });
+  }
 
-    /**
-     * 그리는 법을 고른다. **규칙은 그대로, 표현만 바뀐다** (`views.ts` 의 좁은 구멍).
-     *
-     * 입체 화면이 있는 판에서 3D 를 골랐고 그 조각이 이미 와 있으면 그것으로, 아니면 2D 로.
-     * 아직 안 왔다는 조용히 2D 다. 표현 하나 못 받았다고 판이 안 서면 안 된다.
-     */
-    function viewFor(id: string): ReturnType<typeof viewById> {
-      if (dim() === '3d' && cardById(id)?.d3) {
-        const v3 = view3dById(id);
-        if (v3) return v3;
-      }
-      return viewById(id);
-    }
+  /** 논 놀이를 기억만 한다. 로비에 최근 줄은 없다 (change.omok-steam-level) */
+  function noteRecent(id: string): void {
+    lobbyRun.noteRecent(id);
+  }
 
-    function mountView(id: string): void {
-      const gv = viewFor(id);
-      /* 입체로 보기로 했는데 조각이 아직이면 **평면을 먼저 세우지 않는다**. 잠깐 보이는 2D 가 거슬린다(사용자 지적).
-         빈 무대(어두운 방)로 두고 조각이 오면 붙인다. 인트로 3초 동안 미리 받으므로 대개 안 기다린다 */
-      const wait3d = dim() === '3d' && !!cardById(id)?.d3 && !view3dById(id);
-      viewEl.innerHTML = '';
-      render = gv && !wait3d ? (gv.mount(viewEl, (a: unknown) => sendAct(a)) as Render<unknown>) : null;
-      /* 껍데기를 걷을지는 표현이 정한다(`views.ts` 의 `bare`). 판 하나가 다 말하는 놀이가 있다 */
-      play.classList.toggle('ac-bare', gv?.bare === true || wait3d);
-      /* 방인가는 소리와 바탕만 가름. 화면 채움은 평면이든 입체든 늘 켬
-         (2026-09-01 사용자 확정: 모든 놀이가 콘텐츠 칸을 다 씀) */
-      const roomNow = dim() === '3d' && !!cardById(id)?.d3;
-      /* 2D 공용 상. 표현이 켜면 자리 카드가 상 둘레로 (C1, 사용자 결정 B) */
-      play.classList.toggle('ac-table', gv?.table === true && !roomNow && !wait3d);
-      fill(true);
-      setBlipVoice(roomNow ? 'room' : 'default');
-      /* 조각이 아직 안 왔으면 받아서 **그때 다시 붙인다** (TASK-KL-242 쪼개기).
-         그 사이 `render` 는 null 이고 `paint` 는 그걸 이미 견딘다. 판은 커널이 들고 있어서
-         화면이 늦게 와도 놓치는 수가 없다. 그 사이 딴 게임으로 넘어갔으면 안 붙인다. */
-      if (!gv) void ensureGame(id).then(() => { if (gameId === id && !render) mountView(id); });
-      /* 3D 로 보기로 했는데 그 표현이 아직 없으면 받아 두고 **그때 갈아 끼운다**.
-         지금은 2D 가 이미 서 있으므로 사람은 끊김을 안 본다. */
-      else if (dim() === '3d' && cardById(id)?.d3 && !view3dById(id)) {
-        /* 다시 그리라고 부르지 않는다. 시계가 매 tick 그린다(`paint`). 붙이기만 하면 다음 칸에 찬다. */
-        void ensureView3d(id).then((ok) => {
-          if (ok && gameId === id && dim() === '3d') mountView(id);
-        });
-      }
-      paintDim(id);
-      paintScene(id);
-    }
-
-    /** 지금 표현. 사람이 고른 것이 브라우저에 남는다. */
-    /**
-     * 지금 표현. **입체가 정본이고 평면은 물러설 자리다** (사용자 확정).
-     *
-     * 그래서 안 고른 사람은 입체로 본다. 평면으로 내려오는 길은 셋뿐이다: 사람이 골랐거나,
-     * 그 판에 입체 화면이 없거나, WebGL 을 못 얻었거나. 앞의 둘은 여기서, 마지막은
-     * `three-board.ts` 가 `ok:false` 를 내면 부르는 쪽이 조용히 내려옴
-     */
-    function dim(): '2d' | '3d' {
-      try {
-        return localStorage.getItem('karmolab.arcade.dim') === '2d' ? '2d' : '3d';
-      } catch {
-        return '3d';
-      }
-    }
-
-    /** 이 판에 입체 화면이 있을 때만 단추가 선다. 없는 판에 죽은 단추를 두지 않는다. */
-    /* ── 끝의 의식 (레퍼런스: 색 바꿔 재대국, 무승부 제안, 수와 시간) ─────────── */
-    /** 지금 뜬 제안. 상대 답을 기다리는 동안 두 번 안 보낸다 */
-    let offerOpen: 'draw' | 'again' | null = null;
-    /** 둘이 두는 판인가(사람 둘). 무승부와 기권은 여기서만 뜻이 있다 */
-    function twoHumans(): boolean {
-      const v = match?.view() ?? shadow?.v;
-      return !!v && v.seats.length === 2 && v.seats.every((s) => !s.bot) && !!online.connection && mySeat >= 0;
-    }
-
-    function paintRitual(v: MatchView<unknown>): void {
-      const live = !v.finished && !replaying && !letter;
-      $<HTMLButtonElement>('#acDraw').style.display = live && twoHumans() ? '' : 'none';
-      $<HTMLButtonElement>('#acResign').style.display = live && twoHumans() ? '' : 'none';
-      /* 색 바꿔 한 판 더: 끝난 판, 두 자리 판, 혼자거나 주인. 대회와 편지는 아님 */
-      const canSwap = v.finished && v.seats.length === 2 && !letter && !replaying && (!online.connection || online.connection.host);
-      $<HTMLButtonElement>('#acSwapColor').style.display = canSwap ? '' : 'none';
-    }
-
-    /** 제안 상자를 띄운다. 수락과 거절은 아래 단추가 답한다 */
-    function showOffer(what: 'draw' | 'again', from: string): void {
-      offerOpen = what;
-      $<HTMLElement>('#acOfferSay').textContent = t(what === 'draw' ? 'arcade.offer.draw' : 'arcade.offer.again', { who: from });
-      $<HTMLElement>('#acOffer').style.display = '';
-      blip('start');
-    }
-    function hideOffer(): void {
-      offerOpen = null;
-      $<HTMLElement>('#acOffer').style.display = 'none';
-    }
-
-    /** 주인이 받는 판 밖의 손. 손님이 보낸 것도, 주인 자신의 것도 여기로 */
-    function onMeta(seat: number, meta: string): void {
-      if (!match) return;
-      const v = match.view();
-      const who = v.seats[seat]?.name ?? '';
-      const other = 1 - seat;
-      switch (meta) {
-        case 'draw':
-          /* 상대에게 묻는다. 상대가 주인이면 상자를, 손님이면 소식을 */
-          if (other === 0) showOffer('draw', who);
-          else online.connection?.say({ kind: 'offer', what: 'draw', from: who });
-          break;
-        case 'accept-draw':
-          hideOffer();
-          match.end(v.seats.map(() => 0), { key: 'arcade.result.agreed' });
-          break;
-        case 'decline-draw':
-        case 'decline-again':
-          hideOffer();
-          if (seat === 0) online.connection?.say({ kind: 'declined' });
-          else say(t('arcade.offer.declined'), 'warn');
-          break;
-        case 'resign':
-          match.end(v.seats.map((_, i) => (i === seat ? 0 : 1)), { key: 'arcade.result.resign', params: { who } });
-          break;
-        case 'again':
-          if (other === 0) showOffer('again', who);
-          else online.connection?.say({ kind: 'offer', what: 'again', from: who });
-          break;
-        case 'accept-again':
-          hideOffer();
-          startTogether(undefined, true);
-          break;
-        default:
-          if (meta.startsWith('emote:')) {
-            const text = meta.slice(6);
-            mdd.sayAs(seat, text);
-            online.connection?.say({ kind: 'emote', seat, text });
-          }
-          break;
-      }
-    }
-
-    /** 내 손. 주인이면 바로 처리, 손님이면 주인에게 보낸다 */
-    function meta(what: string): void {
-      if (!online.connection) return;
-      if (online.connection.host) onMeta(mySeat, what);
-      else online.connection.act({ meta: what });
-    }
-
-    $<HTMLButtonElement>('#acDraw').onclick = (): void => {
-      if (offerOpen) return;
-      offerOpen = 'draw';
-      say(t('arcade.offer.sent'), 'ok');
-      meta('draw');
-    };
-    $<HTMLButtonElement>('#acResign').onclick = (): void => meta('resign');
-    $<HTMLButtonElement>('#acSwapColor').onclick = (): void => {
-      if (!gameId) return;
-      if (!online.connection) {
-        startSolo(gameId, true);
-        return;
-      }
-      if (offerOpen) return;
-      offerOpen = 'again';
-      say(t('arcade.offer.sent'), 'ok');
-      meta('again');
-    };
-    $<HTMLButtonElement>('#acOfferYes').onclick = (): void => {
-      const what = offerOpen;
-      hideOffer();
-      if (what === 'draw') meta('accept-draw');
-      else if (what === 'again') meta('accept-again');
-    };
-    $<HTMLButtonElement>('#acOfferNo').onclick = (): void => {
-      const what = offerOpen;
-      hideOffer();
-      if (what === 'draw') meta('decline-draw');
-      else if (what === 'again') meta('decline-again');
-    };
-
-    /** 무를 수 있는 판인가. 혼자, 봇 상대, 다시보기 아님, 편지 아님, 판 놀이 */
-    function canUndo(): boolean {
-      /* 판류와 혼자 하는 놀이. 솔리테어는 레퍼런스(solitr.com)도 Undo 를 머리 줄에 둠
-         남과 붙는 판에서는 상대 수까지 되감기므로 안 엶 */
-      const card = cardById(gameId);
-      const solo = card?.seats?.[1] === 1;
-      return !!match && !online.connection && !letter && !replaying && tutor.at === null && (card?.kind === 'board' || solo) && match.tape.length > 0 && !match.view().finished;
-    }
-    function paintUndo(): void {
-      const btn = container.querySelector<HTMLButtonElement>('#acUndo');
-      if (btn) btn.style.display = canUndo() ? '' : 'none';
-      paintHint();
-    }
-    function undo(): void {
-      if (!canUndo() || !match) return;
-      match.rewind(1);
-      blip('tap');
-      paintUndo();
-      mdd.castSay(1 - mySeat, 'undo');
-    }
-
-    function paintScene(id: string): void {
-      /* 카드 무늬 고르기 (감사 D4). 값과 저장은 deck.ts 에 다 있었고 고르는 자리만 없었다. 카드 갈래에서만 */
-      const deckBtn = container.querySelector<HTMLButtonElement>('#acDeck');
-      if (deckBtn) {
-        const cardGame = cardById(id)?.kind === 'card';
-        deckBtn.style.display = cardGame ? '' : 'none';
-        if (cardGame) deckBtn.textContent = t('arcade.btn.deck') + '. ' + t(deckSkin().nameKey);
-      }
-      const btn = container.querySelector<HTMLButtonElement>('#acScene');
-      if (!btn) return;
-      const on = dim() === '3d' && !!cardById(id)?.d3;
-      btn.style.display = on ? '' : 'none';
-      const em = container.querySelector<HTMLButtonElement>('#acEmote');
-      if (em) em.style.display = on && mdd.on() ? '' : 'none';
-      if (!on) $<HTMLElement>('#acEmotes').hidden = true;
-      mdd.paint();
-      for (const [sel, key] of [['#acCoords', 'karmolab.arcade.coords'], ['#acNums', 'karmolab.arcade.numbers']] as const) {
-        const b = container.querySelector<HTMLButtonElement>(sel);
-        if (!b) continue;
-        /* 좌표와 수 번호는 평면에도 있다(2026-08-31). 판놀이면 표현과 무관하게 */
-        b.style.display = cardById(id)?.kind === 'board' ? '' : 'none';
-        let v = false;
-        try {
-          v = localStorage.getItem(key) === 'on';
-        } catch {
-          /* 못 읽으면 꺼짐 */
-        }
-        b.setAttribute('aria-pressed', v ? 'true' : 'false');
-      }
-      btn.textContent = t(specOf(sceneOf(id)).label);
-    }
-
-    function paintDim(id: string): void {
-      const btn = container.querySelector<HTMLButtonElement>('#acDim');
-      if (!btn) return;
-      const has = !!cardById(id)?.d3;
-      btn.style.display = has ? '' : 'none';
-      const on3d = dim() === '3d';
-      btn.textContent = on3d ? '3D' : '2D';
-      btn.setAttribute('aria-pressed', String(on3d));
-    }
-
-    function sendAct(a: unknown): void {
-      /* 구경꾼의 손은 여기서 멈춘다. 주인도 자리 없는 사람의 수는 흘리지만, **화면이 반응하면
-         사람은 자기가 두고 있다고 믿는다**. 막는 자리는 손이 나가기 전이어야 한다. */
-      if (watching) return;
-      /* 배우는 중이면 정답 자리만 먹는다 */
-      if (tutor.at !== null) {
-        const cell = (a as { cell?: number } | null)?.cell;
-        if (typeof cell === 'number') tutorPlay(cell);
-        return;
-      }
-      /* 복기 중 판을 누르면 Try Play. 그 수까지 굴린 살아 있는 판에서 이어 둔다 */
-      if (review && !review.branch) {
-        if (!branchFrom(review.at)) return;
-      } else if (replaying) return;
-      /* 편지 판이면 **내 차례에 한 수만** 둔다. 두고 나면 링크가 새로 나온다. */
-      if (letter) {
-        if (turnOf(letter) !== mySeat || match?.view().finished) return;
-        const before = JSON.stringify(match?.view().state);
-        match?.dispatch(mySeat, a);
-        if (JSON.stringify(match?.view().state) === before) return; /* 못 두는 수는 안 적는다 */
-        letter = { ...letter, moves: [...letter.moves, a] };
-        blip('tap');
-        buzz('tap');
-        paintLetter();
-        return;
-      }
-      /* 놀이마다 소리를 붙이지 않는다. **손이 지나가는 자리가 여기 하나**라, 여기서 울리면
-         51개가 한꺼번에 소리를 얻는다(게임 파일은 소리를 몰라도 된다). */
-      blip('tap');
-      if (match) match.dispatch(mySeat, a);
-      else online.connection?.act({ a: a as Json });
-    }
-
-    function beginMatch(id: string, seats: SeatSpec[], seed: number, want?: number, mine = 0, run = nextEpoch()): void {
-      const g = gameById(id);
-      /* 조각이 아직이면 **받아서 다시 들어온다** (TASK-KL-242 쪼개기). 부르는 자리가 예닐곱인데
-         저마다 기다리게 하면 언젠가 한 곳을 빠뜨린다. 문을 하나로 두고 여기서만 기다린다. */
-      if (!g) {
-        void ensureGame(id).then(() => {
-          if (run === epoch && gameById(id)) beginMatch(id, seats, seed, want, mine, run);
-        });
-        return;
-      }
-      gameId = id;
-      mySeat = mine;
-      offerOpen = null;
-      $<HTMLElement>('#acOffer').style.display = 'none';
-      watching = false;
-      /* 빈 자리를 **이름 있는 사람**으로 채운다 (TASK-KL-264). 커널이 채우면 봇 1이 되는데,
-         그건 자리를 채운 것이지 같이 논 것이 아니다. 손버릇도 여기서 정해 판 내내 지킨다. */
-      /* 인원은 **판이 아니라 오락실이** 정한다 (`seating.ts`). 최솟값으로 채우면 1명부터인
-         판 17개가 혼자 열었을 때 봇 없이 혼자 돈다. 경주에 상대가 없었다(F1 실측). */
-      /* 편을 가른 판은 인원을 편이 정한다(넷). 그 밖에는 오락실이 정한다(`seating.ts`). */
-      const need = Math.max(0, (want ?? partySize(g)) - seats.length);
-      const crew = pickBots(need);
-      /* 판놀이는 저택 사람이 앉는다(MDD). 단계가 사람을 고른다(임시 대응, `cast.ts`) */
-      /* 단계(`ai`)가 있는 놀이 전부(오목, 야추). 봇이 여럿이면 남은 사람도 차례로 앉는다(야추는 넷까지). MDD 스위치를 따른다 */
-      if (mdd.on() && crew.length && (cardById(id)?.kind === 'board' || SETUPS[id]?.some((c) => c.key === 'ai'))) {
-        const first = castOfLevel(Number(optsFor(id).ai) || 3);
-        const rest = Object.values(CAST).filter((c) => c.slug !== first.slug);
-        crew[0] = { ...crew[0], name: first.name };
-        for (let i = 1; i < crew.length && i - 1 < rest.length; i += 1) crew[i] = { ...crew[i], name: rest[i - 1].name };
-      }
-      const personas: Record<number, BotPersona> = {};
-      crew.forEach((b, i) => {
-        personas[seats.length + i] = b;
-      });
-      const withCrew: SeatSpec[] = [...seats, ...crew.map((b) => ({ name: b.name, bot: true }))];
-
-      /* **어제의 나**를 마지막 자리에 앉힌다 (TASK-KL-264 A3). 고스트는 봇의 한 종류라
-         여기 한 줄이면 끝난다. 자리도 점수도 결과 화면도 이미 있는 것을 쓴다.
-         혼자 놀 때만. 여럿이 있는 방에 내 지난 판을 끼워 넣으면 자리가 하나 줄어든다. */
-      /* 판놀이(오목처럼 둘이 번갈아 두는 것)에는 안 앉힌다. 고스트는 남의 판 수를 시각대로 흉내 낼 뿐이라
-         판놀이에서는 엉뚱한 자리를 찌르다 수가 떨어지면 가만히 있고, 판이 안 끝난다(2026-08-30 실측) */
-      const past = !online.connection && cardById(id)?.kind !== 'board' ? bestOf(id) : null;
-      /* 끝나면 `noteBest` 가 덮으므로 **시작할 때** 챙겨 둔다. 결과에 어제 N을 적으려면 필요하다. */
-      session.lastBest = bestOf(id)?.score ?? null;
-      const level = levelNow();
-      let def = withBotLevel(g, level, personas);
-      if (past && withCrew.length > seats.length) {
-        const gseat = withCrew.length - 1;
-        withCrew[gseat] = { name: GHOST_NAME, bot: true };
-        def = withGhost(def, gseat, past as never) as typeof def;
-      }
-      noteRecent(id);
-      match = new Match(def, seed, withCrew, matchOpts(id)) as Match<unknown, unknown>;
-      resetMatchSignals();
-      /* 되살릴 재료. 씨앗과 자리. 이 둘과 누른 것이면 판이 다시 만들어진다(`replay.ts`). */
-      session.recipe = { seed, seats: withCrew, personas, level, def: def as GameDef<unknown, unknown> };
-      mdd.clearBubbles();
-      withCrew.forEach((sq, i) => { if (sq.bot && castByName(sq.name)) window.setTimeout(() => { if (match) mdd.sayAs(i, lineOf(castByName(sq.name) as NonNullable<ReturnType<typeof castByName>>, 'hello', withCrew[mine]?.name ?? '')); }, 900); });
-      tape = null;
-      endReview(false);
-      replaying = false;
-      shadow = null;
-      mountView(id);
-      againBtn.style.display = 'none';
-      show('play');
-      t0 = performance.now();
-      cancelAnimationFrame(raf);
-      loop();
-      /* 판이 서면 무대에 초점을 준다. 키를 누를 곳이 어디인지 화면이 말해 줘야 한다.
-         `preventScroll` 없이 부르면 폰에서 화면이 무대로 튄다. */
-      keyAt = -1;
-      $<HTMLElement>('#acStage').focus({ preventScroll: true });
-      Toolbox.trackUse?.(id);
-      /* 안 해 본 것 먼저가 성립하려면 해 본 것을 적어야 한다 (`plays.ts`). */
-      notePlay(id);
-    }
-
-    /**
-     * 판 시작 3초 (TASK-KL-264).
-     *
-     * **51개가 한꺼번에 얻는다**. 껍데기에서 하니 게임 파일은 이걸 모른다. 규칙 한 줄은
-     * 로비에 이미 적혀 있는 그 문장을 그대로 쓴다(두 벌 적으면 갈라진다).
-     *
-     * 왜 3초인가: 처음 여는 놀이는 규칙을 읽을 틈이 있어야 하고, 두 번째부터는 그 3초가
-     * 이제 시작한다는 신호가 된다. 커널은 이 시간 동안 아예 안 돈다. 덮개를 씌운 채로
-     * 시계를 돌리면 반응 측정 같은 놀이는 시작하자마자 지고 있다.
-     */
-    /** 세는 중에 나가면 물린다. 안 그러면 로비로 돌아간 뒤에 판이 저 혼자 시작한다(실측). */
-    let dropIntro: (() => void) | null = null;
-
-    function withIntro(id: string, go: () => void): void {
-      /* **세는 동안 받는다** (TASK-KL-242 쪼개기). 셋, 둘, 하나 3초가 그대로 조각 받는 시간이
-         되어, 사람 눈에는 기다림이 하나도 안 는다. 못 받아도 `beginMatch` 가 한 번 더 기다린다. */
-      void ensureGame(id);
-      const introEl = $<HTMLElement>('#acIntro');
-      const numEl = $<HTMLElement>('#acIntroNum');
-      $<HTMLElement>('#acIntroIcon').textContent = iconOf(id);
-      $<HTMLElement>('#acIntroName').textContent = t('arcade.game.' + id + '.name');
-      $<HTMLElement>('#acIntroDesc').textContent = t('arcade.game.' + id + '.desc');
-      /* 입체 방으로 들어가는 판이면 인트로도 그 방의 종이 한 장. 보라 숫자와 이모지는 그 방에 없다(사용자 지적) */
-      const roomBound = dim() === '3d' && !!cardById(id)?.d3;
-      introEl.classList.toggle('ac-intro-room', roomBound);
-      /* 방으로 가는 판이면 소리도 방 것(나무, 풍경). 인트로 셋, 둘, 하나부터 */
-      setBlipVoice(roomBound ? 'room' : 'default');
-      /* 판은 평면이든 입체든 콘텐츠 칸을 다 씀(2026-09-01 사용자 확정). 방 표현만 폈더니
-         나머지 마흔여섯 판이 가운데 좁은 상자에 갇혀 있었음 */
-      fill(true);
-      /* 입체 조각도 셋둘하나 동안 미리 받는다. 안 받으면 판이 서고 나서 기다린다 */
-      if (roomBound) void ensureView3d(id);
-      introEl.style.display = '';
-      /* 지난 판의 결과와 한 판 더를 치운다. 안 치우면 다음 판을 세는 동안 지난 판이
-         아직 안 끝난 것처럼 보인다(대회에서 다음 판이 안 넘어가는 것처럼 보였다). */
-      againBtn.style.display = 'none';
-      swapBtn.style.display = 'none';
-      replayBtn.style.display = 'none';
-      hideResult();
-      say('');
-      $<HTMLElement>('#acIntroSkip').textContent = t('arcade.intro.skip');
-      let left = 3;
-      let done = false;
-      const finish = (): void => {
-        if (done) return;
-        done = true;
-        stopTick();
-        introEl.style.display = 'none';
-        introEl.onclick = null;
-        go();
-      };
-      /* 두 번째부터는 규칙을 이미 안다. 누르면 바로 시작한다. */
-      introEl.onclick = finish;
-      dropIntro = (): void => {
-        done = true;
-        stopTick();
-        introEl.style.display = 'none';
-        introEl.onclick = null;
-      };
-      numEl.textContent = String(left);
-      blip('start');
-      // 시작 카운트다운도 보이는 동안만. 안 보는 사이에 판이 시작돼 있으면 지고 들어간다.
-      const stopTick = intervalWhileVisible(() => {
-        left -= 1;
-        if (left > 0) {
-          numEl.textContent = String(left);
-          blip('tap');
-          return;
-        }
-        finish();
-      }, 900);
-      Toolbox.onDispose?.(stopTick);
-    }
-
-    /* ── 편지로 두기 (TASK-KL-264 D5) ─────────────────────────────
-     *
-     * 방을 안 연다. 판 전체가 링크 안에 있고, **한 수 두면 새 링크가 나온다.**
-     * 그래서 이 자리에는 그물망도 봇도 없다. 사람 둘이 번갈아 둘 뿐이다.
-     */
-    let letter: Letter | null = null;
-    /**
-     * 배우기 시작. 봇이 안 두는 판을 세우고 첫 장을 깖
-     * 씨앗은 아무거나. 장면은 `dispatch` 로 심으므로 난수가 판을 안 바꿈
-     */
-    function startTutor(id: string, run = nextEpoch()): void {
-      const g = gameById(id);
-      if (!g) {
-        void ensureGame(id).then(() => { if (run === epoch && gameById(id)) startTutor(id, run); });
-        return;
-      }
-      online.leave();
-      plan = null;
-      letter = null;
-      watching = false;
-      endReview(false);
-      tutor.start();
-      gameId = id;
-      mySeat = 0;
-      show('play');
-      mountView(id);
-      layTutor();
-    }
-
-    /** 그 장의 장면을 깐다. 커널을 새로 세우고 돌을 심는다 */
-    function layTutor(): void {
-      const g = gameById(gameId);
-      if (!g || tutor.at === null) return;
-      const lesson = tutor.lesson;
-      if (!lesson) {
-        /* 다 배웠으면 곧바로 한 판. 로비로 돌려보내면 처음부터 다시 고른다 */
-        $<HTMLElement>('#acLesson').hidden = true;
-        const id = gameId;
-        cancelAnimationFrame(raf);
-        match = null;
-        say(t('arcade.tutor.done'), 'ok');
-        tutor.finish(() => startSolo(id));
-        return;
-      }
-      /* 봇이 없는 판. 배우는 동안은 상대가 두지 않는다 */
-      const def = { ...g, bot: () => null } as typeof g;
-      /* 가르치는 자리. MDD 를 끄면 캐릭터 이름 대신 중립 이름 */
-      const seats: SeatSpec[] = [{ name: myName(), bot: false }, { name: t(mdd.on() ? 'arcade.tutor.teacher' : 'arcade.tutor.teacher.plain'), bot: true }];
-      cancelAnimationFrame(raf);
-      match = new Match(def, 1, seats, { size: TUTOR_SIZE, renju: true, limit: 0, ai: 1 }) as Match<unknown, unknown>;
-      resetMatchSignals();
-      session.recipe = { seed: 1, seats, personas: {}, level: 'normal', def: def as GameDef<unknown, unknown> };
-      mdd.clearBubbles();
-      hintAt = null;
-      /* 돌 심기. 차례를 번갈아 맞추려고 빈 곳을 채우는 대신 **그 색 차례일 때만** 둔다 */
-      const want = lesson.board.slice();
-      for (let guard = 0; guard < 200 && want.length; guard += 1) {
-        const turn = (match.view().state as { turn?: number }).turn ?? 0;
-        const k = want.findIndex((b) => b.who === turn + 1);
-        const pick = k >= 0 ? k : 0;
-        const b = want.splice(pick, 1)[0];
-        match.dispatch(b.who - 1, { cell: cellOf(b.x, b.y) });
-      }
-      /* 내 차례(흑)가 아니면 한 수 더 심어 맞춘다. 장면 표가 흑 차례로 끝나게 짜 두는 것이 먼저 */
-      /* 장면 심기는 사람이 둔 것이 아니다. 알림과 컷인을 안 깨운다 */
-      session.seenMoves = match.moves;
-      mdd.clearBubbles();
-      $<HTMLElement>('#acCutin').hidden = true;
-      const box = $<HTMLElement>('#acLesson');
-      box.hidden = false;
-      $<HTMLElement>('#acLessonNo').textContent = `${tutor.at + 1} / ${LESSONS.length}`;
-      $<HTMLElement>('#acLessonSay').textContent = t(lesson.say);
-      $<HTMLElement>('#acLessonQuit').textContent = t('arcade.btn.quit');
-      t0 = performance.now() - match.clock();
-      loop();
-      paintHint();
-    }
-
-    /** 배우는 중의 한 수. 맞으면 다음 장, 틀리면 물린다 */
-    function tutorPlay(cell: number): void {
-      if (tutor.at === null || !match) return;
-      const lesson = tutor.lesson;
-      if (!lesson) return;
-      if (isAnswer(lesson, cell)) {
-        match.dispatch(mySeat, { cell });
-        blip('good');
-        tutor.advance(layTutor);
-        return;
-      }
-      $<HTMLElement>('#acLessonSay').textContent = t(lesson.miss);
-      blip('bad');
-    }
-
-    function paintLetter(): void {
-      const box = $<HTMLElement>('#acLetter');
-      if (!letter) { box.style.display = 'none'; return; }
-      box.style.display = '';
-      const mine = turnOf(letter) === mySeat;
-      const done = match?.view().finished;
-      const packed = fold(letter);
-      $<HTMLInputElement>('#acLetterUrl').value = packed ? letterLink('arcade', packed) : '';
-      $<HTMLElement>('#acLetterSay').textContent = done
-        ? t('arcade.letter.over')
-        : !packed
-          ? t('arcade.letter.toobig')
-          : mine
-            ? t('arcade.letter.your')
-            : t('arcade.letter.sent');
-    }
-
-    /** 링크로 들어왔다. 적힌 수를 다 두고, 다음 차례면 내가 둘 수 있게 연다. */
-    function openLetter(post: Letter, run = nextEpoch()): void {
-      const g = gameById(post.game);
-      if (!g) {
-        void ensureGame(post.game).then(() => {
-          if (run === epoch && gameById(post.game)) openLetter(post, run);
-        });
-        return;
-      }
-      online.leave();
-      letter = post;
-      gameId = post.game;
-      /* **내 자리는 다음에 둘 자리다.** 링크를 받은 사람이 지금 둘 사람이므로. */
-      mySeat = turnOf(post);
-      watching = false;
-      replaying = false;
-      match = deal(g, post) as Match<unknown, unknown>;
-      resetMatchSignals();
-      session.lastBest = null;
-      shadow = null;
-      mountView(post.game);
-      show('play');
-      t0 = performance.now() - match.clock();
-      cancelAnimationFrame(raf);
-      loop();
-      paintLetter();
-    }
-
-    /** 편지 판을 새로 시작한다. 아직 아무도 안 둔 판. */
-    function startLetter(id: string): void {
-      /* 조각은 아직 없어도 된다. 새 편지 판은 이름과 씨앗만 있으면 접힌다.
-         받아 오는 것은 `openLetter` 한 곳에서만 기다린다(문을 둘로 만들지 않는다). */
-      if (!cardById(id)) return;
-      /* 편지 판은 제한시간을 안 싣는다. 며칠 뒤 여는 판에 수당 30초는 뜻이 없다 */
-      openLetter({ game: id, seed: seedFrom(id + String(Date.now())), who: [myName(), t('arcade.letter.friend')], moves: [], opts: { ...optsFor(id), limit: 0 } });
-    }
-
-    /**
-     * 편 갈라. 넷이 앉아 둘씩 나눈다 (TASK-KL-264 E1).
-     *
-     * 커널에는 아무 말도 안 한다. 자리는 그대로 각자 점수를 내고 **합치는 것만 여기서** 한다 . 
-     * 그래서 게임 파일은 편이 있다는 것을 모르고, 같은 규칙이 우리가 잘하기로 달리 놀린다.
-     */
-    function startTeam(id: string): void {
-      const card = cardById(id);
-      if (!card) return;
-      online.leave();
-      letter = null;
-      const n = Math.min(4, card.seats[1]);
-      plan = split(n);
-      const run = nextEpoch();
-      show('play');
-      withIntro(id, () =>
-        beginMatch(id, [{ name: myName(), bot: false }], seedFrom(id + String(Date.now())), n, 0, run));
-    }
-
-    /** 혼자. 그물망 없이 커널만. 빈 자리는 봇이 앉는다. */
-    function startSolo(id: string, swap = false): void {
-      online.leave();
-      plan = null;
-      show('play');
-      /* 색을 바꾸면 봇이 먼저 앉는다(0 번 = 흑). 나는 1 번 */
-      const seats: SeatSpec[] = swap
-        ? [{ name: pickBots(1)[0]?.name ?? '봇', bot: true }, { name: myName(), bot: false }]
-        : [{ name: myName(), bot: false }];
-      const run = nextEpoch();
-      withIntro(id, () => beginMatch(id, seats, seedFrom(id + String(Date.now())), undefined, swap ? 1 : 0, run));
-    }
-
-    /* ── 여럿 ────────────────────────────────────────────────────── */
-    function paintWait(code: string, host: boolean): void {
-      $<HTMLElement>('#acCode').textContent = code;
-      $<HTMLElement>('#acWaitSeats').innerHTML = [
-        '<span class="ac-seat ac-me">' + esc(myName()) + '</span>',
-        ...online.peers.map((p) => '<span class="ac-seat">' + esc(p.name) + '</span>')
-      ].join('');
-      /* 자리가 몇이고 지금 몇이 넘치는지를 **기다리는 동안** 말해 준다. 시작하고 나서
-         나는 왜 못 두지를 겪게 하면 그건 관전이 아니라 고장으로 느껴진다. */
-      const cap = rankedRun.roster?.seats ?? cardById(gameId)?.seats[1] ?? 0;
-      const over = Math.max(0, online.peers.length + 1 - cap);
-      $<HTMLElement>('#acWaitStatus').textContent =
-        rankedRun.linkTimedOut ? t('arcade.rank.nolink') :
-        (host ? t('arcade.wait.host', { n: String(online.peers.length + 1) }) : t('arcade.wait.guest')) +
-        (over > 0 ? ', ' + t('arcade.watch.over', { n: String(over) }) : '');
-      /* 등급전 방은 시작 버튼도 링크도 없음. 상대는 서버가 정함, 오면 바로 판 */
-      startBtn.style.display = host && !rankedRun.autoStart ? '' : 'none';
-      $<HTMLElement>('.ac-share').style.display = host && !rankedRun.autoStart ? '' : 'none';
-    }
-
-    /**
-     * 로그인 창을 연다. 등급전은 로그인 필수 (사용자 결정 2026-08-31)
-     * - 셸의 account 묶음이 늦게 실리므로 없으면 내 정보 화면으로 보냄
-     */
-    function askSignIn(): void {
-      const account = (window as unknown as { KarmoAccount?: { signIn?: () => void } }).KarmoAccount;
-      if (account?.signIn) {
-        account.signIn();
-        return;
-      }
-      Toolbox.switchPage?.('user');
-    }
-
-    /**
-     * 지난 판 몇 개. 끝의 링크를 놓쳐도 여기서 다시 엶
-     * - 로그인 안 했거나 판이 없으면 아예 안 그림
-     * - 시각은 상대 시간으로. 어제 몇 시였나보다 얼마 전인가가 먼저 읽힘
-     */
-    async function paintPast(id: string): Promise<void> {
-      const box = container.querySelector<HTMLElement>('#acPast');
-      if (!box) return;
-      const past = await myTapes(id, 3);
-      if (!past.length || container.querySelector('#acPast') !== box) return;
-      box.hidden = false;
-      box.innerHTML =
-        '<b>' + esc(t('arcade.past.title')) + '</b>' +
-        past
-          .map(
-            (x) =>
-              '<button type="button" data-tape="' + esc(x.id) + '">' +
-              esc(t('arcade.past.row', { who: x.who.join(', '), ago: agoText(x.at) })) +
-              '</button>'
-          )
-          .join('');
-      container.querySelectorAll<HTMLButtonElement>('#acPast button[data-tape]').forEach((b) => {
-        b.onclick = (): void => void openTape(String(b.dataset.tape));
-      });
-    }
-
-    /** 얼마 전인가. 분, 시간, 날 셋이면 충분 */
-    function agoText(at: number): string {
-      const secs = Math.max(0, Math.round((Date.now() - at) / 1000));
-      if (secs < 3600) return t('arcade.past.min', { n: String(Math.max(1, Math.round(secs / 60))) });
-      if (secs < 86400) return t('arcade.past.hour', { n: String(Math.round(secs / 3600)) });
-      return t('arcade.past.day', { n: String(Math.round(secs / 86400)) });
-    }
-
-    /**
-     * 내 단위와 점수 한 줄. 상세 화면을 연 뒤 물어서 채움
-     * - 못 물어보면 아무 것도 안 그림. 등급전은 있으면 좋은 것이지 없으면 안 되는 것이 아님
-     * - 한 판도 안 둔 사람에게는 첫 판 문구. 1500 이라는 숫자만 보여 주면 뜻이 없음
-     */
-    async function paintGrade(id: string): Promise<void> {
-      const box = container.querySelector<HTMLElement>('#acGrade');
-      if (!box) return;
-      const [rec, count] = await Promise.all([myRating(id), queueCount(id)]);
-      /* 그 사이에 사람이 다른 물건을 집었으면 남의 자리에 적지 않음 */
-      if (!rec || container.querySelector('#acGrade') !== box) return;
-      /* 줄에 선 사람이 있으면 그 수부터. 아무도 없는 문을 누르게 두면 안 됨 */
-      const waiting = count ? count.beginner + count.upper : 0;
-      const line = waiting > 0 ? ' ' + t('arcade.rank.queued', { n: String(waiting) }) : '';
-      /* 로그인 안 했으면 점수 대신 로그인 문. 누르면 그 자리에서 로그인 */
-      if (!rec.signedIn) {
-        box.innerHTML =
-          esc(t('arcade.rank.signin.why')) + ' <button type="button" id="acSignIn">' + esc(t('arcade.rank.signin.go')) + '</button>' +
-          (line ? '<b class="ac-queued">' + esc(line.trim()) + '</b>' : '');
-        const btn = container.querySelector<HTMLButtonElement>('#acSignIn');
-        if (btn) btn.onclick = askSignIn;
-        return;
-      }
-      if (rec.games === 0) {
-        box.textContent = t('arcade.rank.first') + line;
-        return;
-      }
-      const g = gradeOf(rec.rating);
-      const name = t('arcade.rank.tier.' + g.tier) + (g.level ? ' ' + g.level : '');
-      /**
-       * 아직 자리를 찾는 중 (2026-09-01, 레퍼런스 대조)
-       *
-       * - 판이 적으면 점수가 크게 흔들림. 우리 K값이 20판 미만 40, 그 뒤 32
-       * - 체스판들도 같은 자리에 임시(provisional)를 붙인다. lichess 는 대개 15에서 20판,
-       *   그동안 점수가 큰 걸음으로 움직여 제자리를 빨리 찾게 함
-       * - 안 적으면 다섯 판 둔 사람이 그 단위를 제 실력으로 읽음. 그건 거짓말
-       */
-      const settling = rec.settleGames !== null && rec.games < rec.settleGames;
-      box.innerHTML =
-        '<b>' + esc(name) + '</b> ' +
-        esc(t('arcade.rank.record', { n: String(rec.rating), games: String(rec.games), wins: String(rec.wins) })) +
-        (settling
-          ? ', ' + esc(t('arcade.rank.settling', { n: String(rec.games), of: String(rec.settleGames) }))
-          : g.toNext !== null
-            ? ', ' + esc(t('arcade.rank.tonext', { n: String(g.toNext) }))
-            : '') +
-        (line ? '<b class="ac-queued">' + esc(line.trim()) + '</b>' : '');
-    }
-
-    /**
-     * 끝난 등급전 판을 서버에 두고 복기 링크를 보여 줌
-     * - 양쪽이 각자 보냄. 서버가 한 판에 하나만 적고 같은 id 를 돌려줌
-     * - 못 올리면 링크 자리를 아예 안 그림. 링크는 있으면 좋은 것
-     */
-    async function keepTape(): Promise<void> {
-      const m = rankedRun.paired;
-      const box = container.querySelector<HTMLElement>('#acOverTape');
-      if (!m || !box) return;
-      /* 손님에게는 되살릴 것이 없음. 주인이 올린 뒤 코드로 링크만 물음 */
-      const id = tape ? await saveTape(m.code, tape) : await findTape(m.code);
-      if (!id || rankedRun.paired !== m) return;
-      box.hidden = false;
-      box.innerHTML = '<button type="button" id="acTapeCopy">' + esc(t('arcade.tape.copy')) + '</button>';
-      const btn = container.querySelector<HTMLButtonElement>('#acTapeCopy');
-      if (btn) btn.onclick = (): void => {
-        void Toolbox.copyText?.(tapeLink(id), { message: t('arcade.copy.done') });
-      };
-    }
-
-    /**
-     * 링크에 실린 패보를 편다. 판을 되살려 복기 화면으로
-     * - 자리와 옵션까지 서버가 들고 있어 그때 그 판이 그대로 펴짐
-     * - 없는 패보면 조용히 로비. 남의 주소를 잘못 눌렀을 뿐
-     */
-    async function openTape(id: string): Promise<void> {
-      const raw = (await loadTape(id)) as Tape<unknown> | null;
-      if (!raw || !raw.game) return;
-      /* 규칙 파일을 먼저 받아야 함. 안 받으면  가 아직 없음을 돌려줌(실측: 빈 화면) */
-      await ensureGame(raw.game);
-      if (!gameById(raw.game)) return;
-      gameId = raw.game;
-      mountView(raw.game);
-      session.recipe = { seed: raw.seed, seats: raw.seats, personas: {}, level: 'normal', def: null };
-      tape = raw;
-      mySeat = -1;
-      watching = true;
-      show('play');
-      startReview();
-    }
-
-    /* 등급전 한 수 제한과 임시 경계는 **서버 규칙이 내려 줌** (감사 B6). 전에는 60 과 20 을 여기 적어
-       서버 K 경계와 어긋날 자리였음. 짝이 나면 그 답의 값(`moveLimitSec`), 점수를 물으면 그 답의 값(`settleGames`).
-       초과하면 커널이 상대 승으로 끝냄(`gomoku.ts` 의 `tick`). 친선전과 혼자 판은 사람이 고름 */
-    const rankedRun = new RankedRun();
-
-    /** 이 판에 쓸 옵션. 등급전이면 시간 제한을 덮어씀 */
-    function matchOpts(id: string): ReturnType<typeof optsFor> {
-      const base = optsFor(id);
-      return (rankedRun.paired || rankedRun.autoStart) && rankedRun.limit ? { ...base, limit: rankedRun.limit } : base;
-    }
-
-    /**
-     * 짝이 났는데 못 붙는 경우 (2026-09-01, 레퍼런스 대조)
-     *
-     * 판은 브라우저끼리(nostr 중계로 짝짓고 WebRTC 로) 돈다. 그런데 **누구나 붙는 것이 아니다**:
-     * 제작사들 실측으로 10에서 30%가 직접 연결에 실패해 릴레이(TURN)로 넘어간다. 대칭 NAT 뒤가
-     * 11%, ICE 실패의 85%가 NAT 와 방화벽 탓. 우리는 TURN 이 없으니 그만큼은 못 붙음.
-     * 서버가 짝을 지어 줬는데 못 붙으면 사람은 빈 판 앞에서 영영 기다림. 그 자리에 말을 줌
-     */
-    function stopLinkWatch(): void {
-      rankedRun.stopLinkWatch();
-    }
-
-    /** 매칭부터 실제 판 시작까지 감시. 다인전의 일부 연결도 대기 상태 */
-    function watchLink(): void {
-      stopLinkWatch();
-      rankedRun.watchLink(() => {
-        if (!rankedRun.paired || match) return;
-        const word = t('arcade.rank.nolink');
-        /* 아직 판이 안 떴으면 대기 화면에 적는다. 판 위의 띠는 그때 안 보인다 */
-        const waiting = $<HTMLElement>('#acWait').style.display !== 'none';
-        if (waiting) {
-          $<HTMLElement>('#acWaitStatus').textContent = word;
-        } else {
-          const bar = container.querySelector<HTMLElement>('#acGoneBar');
-          if (bar) {
-            bar.textContent = word;
-            bar.hidden = false;
-          }
-        }
-        say(word, 'warn');
-      });
-    }
-
-    /**
-     * 등급전 결과를 서버에 보고
-     * - 점수 높은 자리 순서로 적고 동점자는 한 자리에 묶음
-     * - 양쪽이 각자 보냄. 한쪽 말만으로는 점수가 안 움직임
-     * - 못 보내도 판은 이미 끝났음. 조용히 넘어감
-     */
-    async function tellRanked(v: MatchView<unknown>, draw: boolean): Promise<void> {
-      const m = rankedRun.paired;
-      const outcome = rankedRun.roster?.outcomeFor(v.seats.map((seat) => seat.score));
-      if (!m || mySeat < 0 || !outcome) return;
-      /* 먼저 보고한 쪽은 그 자리에서 답을 못 받음. 상대가 아직 안 보냈기 때문
-         - 같은 보고를 다시 던져 확인. 서버는 같은 판을 두 번 안 적고 결과만 돌려줌
-         - 세 번(약 12초)까지. 그 안에 상대가 안 보내면 점수는 그대로 대기 */
-      for (let tries = 0; tries < 4; tries++) {
-        if (tries > 0) await new Promise((r) => setTimeout(r, 4000));
-        if (rankedRun.paired !== m) return;
-        const said = await reportResult(m, outcome);
-        if (!said) return;
-        if (said.disagreed) {
-          say(t('arcade.rank.disagreed'), 'warn');
-          return;
-        }
-        /* 서버가 패보로 다시 세어 보고 어긋난 판. 점수가 안 움직였다는 것을 사람이 알아야 함 */
-        if (said.forged) {
-          say(t('arcade.rank.forged'), 'warn');
-          return;
-        }
-        if (said.applied) {
-          const d = said.delta ?? 0;
-          /* 왜 이 점수인가를 같이 적는다. 폭이 깎였는데 말이 없으면 셈이 틀린 것으로 읽힘 */
-          const why =
-            (said.damped ? ' ' + t('arcade.rank.damped') : '') +
-            (said.verified ? ' ' + t('arcade.rank.verified') : '');
-          say(
-            t('arcade.rank.applied', { d: (d > 0 ? '+' : '') + String(d), n: String(said.rating ?? 0) }) + why,
-            d >= 0 ? 'ok' : 'warn'
-          );
-          return;
-        }
-        if (tries === 0) say(t('arcade.rank.waiting.other'));
-      }
-      /* 여기까지 왔으면 상대 보고가 끝내 안 옴. 조용히 두면 점수가 붙은 줄 앎 */
-      if (rankedRun.paired === m) say(t('arcade.rank.nopoint'), 'warn');
-    }
-
-    /** 등급전 줄. 서 있는 동안만 */
-
-    function maybeAutoStart(): void {
-      if (!rankedRun.autoStart || match || !rankedRun.roster || online.peers.length < rankedRun.roster.seats - 1 || !rankedRun.roster.ready) return;
-      rankedRun.autoStart = false;
-      stopLinkWatch();
-      startTogether();
-    }
-
-    function openRoom(id: string, publicly = false, fixed?: string): void {
-      /* 이미 방을 들고 있으면 새로 파지 않는다. 그게 방 유지의 전부다. */
-      if (online.connection?.host) {
-        startTogether(id);
-        return;
-      }
-      const code = fixed ?? makeCode();
-      /* 같이 찾기로 연 방만 목록에 올린다. 같이는 그대로 링크 아는 사람만이다. */
-      online.closeListing();
-      /* 값이 아니라 **부를 것**을 준다. 사람이 들어오고 판이 시작된 것이 그대로 올라가게 */
-      online.listing = publicly
-        ? holdRoom(() => ({
-            code,
-            game: id,
-            host: myName(),
-            /* 나까지 세어야 사람 수다. peers 는 나 말고 */
-            seats: online.peers.length + 1,
-            playing: !!match
-          }))
-        : null;
-      gameId = id;
-      online.peers = [];
-      show('wait');
-      $<HTMLInputElement>('#acUrl').value = inviteLink('arcade', code);
-      paintWait(code, true);
-      /* P2P 조각은 여기서 처음 받는다. 받는 사이 나갔으면(세대가 바뀜) 방을 안 연다 */
-      const e = epoch;
-      void ensureNet().then((connect) => {
-      if (e !== epoch || online.connection) return;
-      online.connection = connect(code, true, myName(), {
-        onPeers: (list) => {
-          const was = online.peers.length;
-          online.peers = list;
-          paintWait(code, true);
-          paintRoom();
-          if (was > 0 && !list.length) rivalGone();
-          /* 사람이 드나든 그 순간에 알린다. 주기를 기다리면 초대 카드가 한동안 거짓말을 함 */
-          if (was !== list.length) online.listing?.poke();
-          /* 등급전: 서버가 붙여 준 상대 도착 시 즉시 시작. 둘째 사람 대기 없음 */
-          maybeAutoStart();
-        },
-        onAct: (peerId, data) => {
-          const meta = (data as { meta?: string }).meta;
-          if (rankedRun.roster?.acceptPeerMeta(peerId, meta)) { maybeAutoStart(); return; }
-          const seat = online.seatOf[peerId];
-          if (seat === undefined) return;
-          if (meta) {
-            onMeta(seat, meta);
-            return;
-          }
-          match?.dispatch(seat, (data as { a?: unknown }).a);
-        },
-        onSync: () => {
-          /* 주인은 남의 판을 안 받는다 */
-        },
-        onSay: () => {
-          /* 주인은 제 소식을 안 받는다 */
-        }
-      });
-      }, () => say(t('arcade.room.nonet'), 'warn'));
-    }
-
-    /* ── 등급전 ────────────────────────────────────────────────────
-     *
-     * - 줄서기 -> 서버(KarmoLab 봇)가 같은 점수 방의 둘을 붙여 방 코드 하나
-     * - 먼저 선 쪽이 주인. 그 코드로 방을 열고 상대 도착 시 시작 버튼 없이 바로 판
-     * - 서버가 죽으면 여기만 멈춤. 같이, 같이 찾기는 그대로 */
-    const roomLabel = (room: RankRoom): string => t('arcade.rank.room.' + room);
-
-    /**
-     * 등급전 상대가 창을 닫음
-     * - 사실만 알림. 이겼다 졌다는 안 정함. 한쪽 말로 점수를 안 매기는 규칙과 같은 자리
-     * - 점수는 양쪽 보고가 맞아야 움직임. 상대가 안 돌아오면 그 판은 점수 없이 끝
-     * - 방치(자기 차례에 안 두는 것) 처리는 아직 사용자 결정 대기. 여기서 안 정함
-     */
-    function rivalGone(): void {
-      if (!rankedRun.paired) return;
-      const bar = container.querySelector<HTMLElement>('#acGoneBar');
-      if (!bar) return;
-      bar.textContent = t('arcade.rank.gone');
-      bar.hidden = false;
-    }
-
-    /** 알림 띠 접기. 새 판을 열 때 */
-    function hideGoneBar(): void {
-      const bar = container.querySelector<HTMLElement>('#acGoneBar');
-      if (bar) bar.hidden = true;
-    }
-
-    /** 기다리는 동안 한 줄. 방, 같은 방 인원, 기다린 시간 */
-    function paintRankWait(): void {
-      const secs = Math.max(0, Math.round((Date.now() - rankedRun.since) / 1000));
-      $<HTMLElement>('#acCode').textContent = roomLabel(rankedRun.room);
-      $<HTMLElement>('#acWaitStatus').textContent =
-        t('arcade.rank.waiting', { n: String(rankedRun.others) }) +
-        ', ' + t('arcade.rank.waited', { t: clockText(secs * 1000) }) +
-        (rankedRun.limit ? ', ' + t('arcade.rank.limit', { n: String(rankedRun.limit) }) : '');
-    }
-
-    function startRanked(id: string): void {
-      if (online.connection) quit();
-      hideGoneBar();
-      gameId = id;
-      online.peers = [];
-      show('wait');
-      rankedRun.reset();
-      rankedRun.startWaiting(paintRankWait);
-      $<HTMLElement>('#acWaitSeats').innerHTML = '<span class="ac-seat ac-me">' + esc(myName()) + '</span>';
-      paintRankWait();
-      /* 나가기가 로비로 가는 문이 아니라 줄에서 빠지는 문임을 글자로 */
-      $<HTMLElement>('#acWaitQuit').textContent = t('arcade.rank.leave');
-      startBtn.style.display = 'none';
-      $<HTMLElement>('.ac-share').style.display = 'none';
-      rankedRun.queue = enterQueue(id, myName(), {
-        onWaiting: (room, others, limitSec) => {
-          rankedRun.limit = limitSec;
-          rankedRun.room = room;
-          rankedRun.others = others;
-          paintRankWait();
-        },
-        onMatched: (m) => {
-          rankedRun.queue = null;
-          rankedRun.stopWaiting();
-          rankedRun.paired = { code: m.code, you: m.you, ids: m.ids, seat: m.seat };
-          rankedRun.limit = m.moveLimitSec;
-          rankedRun.roster = new RankedRoster(rankedRun.paired, m.host);
-          watchLink();
-          if (m.host) {
-            /* 등급전 방은 링크 안 나눔. 셋째가 들어오면 판이 아니라 구경 */
-            rankedRun.autoStart = true;
-            openRoom(id, false, m.code);
-          } else {
-            /* 손님 화면 올리기는 지금 놀이와 다를 때만 열림. 미리 채운 이름 비우기
-               (실측: 안 비우면 손님 창에 판이 영영 안 뜸) */
-            gameId = '';
-            joinRoomAs(m.code);
-          }
-          $<HTMLElement>('#acWaitStatus').textContent = t('arcade.rank.matched', { name: m.opponent });
-        },
-        onDown: () => {
-          rankedRun.queue = null;
-          say(t('arcade.rank.down'), 'warn');
-          quit();
-        },
-        onNeedSignIn: () => {
-          rankedRun.queue = null;
-          quit();
-          say(t('arcade.rank.signin.why'), 'warn');
-          askSignIn();
-        }
-      });
-    }
-
-    function joinRoomAs(code: string): void {
-      online.peers = [];
-      show('wait');
-      paintWait(code, false);
-      const e = epoch;
-      void ensureNet().then((connect) => {
-      if (e !== epoch || online.connection) return;
-      online.connection = connect(code, false, myName(), {
-        onPeers: (list) => {
-          const was = online.peers.length;
-          online.peers = list;
-          paintWait(code, false);
-          /* act 는 연결 전 메시지를 보관하지 않는다. 처음 joinRoomAs 에서 보낸 등급전 자리표가
-             유실될 수 있으므로 peer 발견 뒤 다시 보내 주인이 명단을 확정하게 한다. */
-          if (rankedRun.roster && list.length) online.connection?.act({ meta: rankedRun.roster.joinMeta() });
-          if (was > 0 && !list.length) rivalGone();
-        },
-        onAct: () => {
-          /* 손님은 남의 손을 안 받는다 */
-        },
-        onSay: (data) => {
-          /* 판 밖의 소식. 지금은 하나뿐. 주인이 다음 판을 고르는 중이다.
-             `sync` 로는 못 알린다: 그 순간 보낼 판이 아예 없다. */
-          const kind = (data as { kind?: string })?.kind;
-          if (kind === 'offer') {
-            const d = data as { what?: string; from?: string };
-            showOffer(d.what === 'again' ? 'again' : 'draw', d.from ?? '');
-            return;
-          }
-          if (kind === 'declined') {
-            say(t('arcade.offer.declined'), 'warn');
-            return;
-          }
-          if (kind === 'emote') {
-            const d = data as { seat?: number; text?: string };
-            if (typeof d.seat === 'number' && d.seat !== mySeat) mdd.sayAs(d.seat, String(d.text ?? ''));
-            return;
-          }
-          if (kind === 'result') {
-            const d = data as { moves?: number; ms?: number };
-            session.resultMeta = { moves: d.moves ?? 0, ms: d.ms ?? 0 };
-            return;
-          }
-          if (kind !== 'picking') return;
-          $<HTMLElement>('#acOverHead').textContent = '⏳ ' + t('arcade.room.picking');
-          $<HTMLElement>('#acOverList').innerHTML = '';
-          $<HTMLElement>('#acOverNote').textContent = '';
-          $<HTMLElement>('#acOver').style.display = '';
-        },
-        onSync: (data) => {
-          const p = data as unknown as { game: string; now: number; seatOf: Record<string, number>; rankRoster?: string[]; v: MatchView<unknown> };
-          if (!p?.v) return;
-          stopLinkWatch();
-          if (gameId !== p.game) {
-            gameId = p.game;
-            mountView(p.game);
-            show('play');
-            cancelAnimationFrame(raf);
-            match = null;
-            loop();
-          }
-          online.seatOf = p.seatOf || {};
-          rankedRun.roster?.applySync(p.rankRoster);
-          /* **자리가 없으면 -1.** 0 으로 두면 구경꾼이 제가 1번 자리인 줄 알고 수를 두려 든다
-             (주인이 흘리므로 판은 안 깨지지만, 화면은 내 차례라고 말한다). */
-          mySeat = online.seatOf[online.connection?.selfId ?? ''] ?? -1;
-          watching = mySeat < 0;
-          shadow = { v: p.v, now: p.now, at: performance.now() };
-        }
-      });
-      if (rankedRun.roster) online.connection.act({ meta: rankedRun.roster.joinMeta() });
-      }, () => say(t('arcade.room.nonet'), 'warn'));
-    }
-
-    /** 주인이 판을 연다. 자리를 정하는 것은 주인 하나뿐이다. */
-    /**
-     * 방에 있는 사람들과 시작한다. **판이 끝나도 방은 안 닫는다** (TASK-KL-264 D3).
-     *
-     * 전에는 한 판 더가 **같은 게임**만 다시 열었다. 다른 것을 하려면 방을 닫고, 링크를
-     * 다시 보내고, 다시 모여야 했다. 모으는 비용이 노는 비용보다 커서 실제로는 한 판 하고 끝났다.
-     * 그래서 주인은 로비로 **방을 든 채** 돌아가 아무 게임이나 고를 수 있다. 손님 쪽은 이미
-     * 받은 판의 게임이 바뀌면 갈아 끼운다로 되어 있어서 따라오는 데 새 코드가 필요 없었다.
-     */
-    function startTogether(id?: string, swap = false): void {
-      if (id) gameId = id;
-      const card = cardById(gameId);
-      if (!card) return;
-      /* 자리를 정하는 것은 주인 하나다. 0 번은 주인, 그다음은 들어온 차례대로.
-         색을 바꾸면 손님들이 앞에, 주인이 맨 뒤(둘이면 손님이 흑) */
-      const take = (rankedRun.roster ? rankedRun.roster.orderPeers(online.peers) : online.peers).slice(0, card.seats[1] - 1);
-      online.seatOf = {};
-      take.forEach((p, i) => {
-        online.seatOf[p.id] = swap ? i : i + 1;
-      });
-      const me: SeatSpec = { name: myName(), bot: false };
-      const others = take.map((p) => ({ name: p.name, bot: false }));
-      const seats: SeatSpec[] = swap ? [...others, me] : [me, ...others];
-      show('play');
-      withIntro(gameId, () => {
-        /* 등급전 명단이 있으면 그 수가 정본. 일반 파티 기본값(셋)으로 봇을 더 앉히면
-           서버 명단과 판의 인원이 달라져 결과 합의가 불가능해짐 */
-        beginMatch(gameId, seats, seedFrom(gameId + String(Date.now())), rankedRun.roster?.seats, swap ? others.length : 0);
-        /* 판이 시작된 것을 그 자리에서 알린다. 들어오는 사람이 구경이라는 것을 미리 알게 */
-        online.listing?.poke();
-      });
-    }
-
-    /* 단추는 마우스 사건을 넘긴다. 그게 게임 이름 자리에 들어가면 안 된다. */
-    startBtn.onclick = (): void => startTogether();
-
-    /* 링크로 들어온 사람은 곧장 손님이 된다.
-     *
-     * **주소의 `#` 뒤는 셸의 것이다.** 셸이 어느 화면을 열었는지를 거기 적기 때문에, 방 이름을
-     * `#r=...` 로 달면 화면이 열리는 순간 `#arcade` 로 덮여 사라진다(실측: `#r=CRL99` → `#home`
-     * → `#arcade`). 그래서 방 이름은 **물음표 뒤**에 단다. 그쪽은 셸이 안 건드린다. */
-    const joined = location.search.match(/[?&]r=([A-Za-z0-9]{4,12})/);
-    if (joined) joinRoomAs(joined[1]);
-
-    /* 패보가 실려 있으면 복기로 연다. 방(`?r=`), 편지(`?m=`)와 다른 자리(`?g=`) */
-    const taped = tapeFromUrl();
-    if (taped) void openTape(taped);
-
-    /* 편지가 실려 있으면 그 판을 편다. 방과 다른 자리(`?m=`)를 쓴다 (TASK-KL-264 D5). */
-    const posted = letterFromUrl();
-    if (posted) openLetter(posted);
-
-    /* 판 장(`/t/arcade/<game>/`)으로 들어왔으면 그 판의 상세를 연다 (감사 E1). 주소 `?play=<id>` 도 같음.
-       방, 패보, 편지가 먼저면 그쪽이 이김 */
-    const entryGame = (window as unknown as { KARMOLAB_ARCADE_GAME?: string }).KARMOLAB_ARCADE_GAME
-      || location.search.match(/[?&]play=([a-z0-9-]+)/)?.[1] || '';
-    if (entryGame && !joined && !taped && !posted && cardById(entryGame)) openDetail(entryGame);
-
-    $<HTMLButtonElement>('#acLetterCopy').onclick = (): void => {
-      void Toolbox.copyText?.($<HTMLInputElement>('#acLetterUrl').value, { message: t('arcade.copy.done') });
-    };
-
-    $<HTMLButtonElement>('#acCopy').onclick = (): void => {
-      void Toolbox.copyText?.($<HTMLInputElement>('#acUrl').value, { message: t('arcade.copy.done') });
-    };
-
-    /**
-     * 로비 머리의 방 유지 중 띠. 방을 든 채 로비에 서 있다는 것을 **화면이 말해야 한다** . 
-     * 안 그러면 게임을 고르는 순간 방이 닫혔는지 이어지는지 아무도 모른다.
-     */
-    function paintRoom(): void {
-      const box = $<HTMLElement>('#acRoom');
-      if (!online.connection?.host) {
-        box.style.display = 'none';
-        return;
-      }
-      box.style.display = '';
-      box.innerHTML =
-        '<b>🔗 ' + esc(t('arcade.room.kept', { n: String(online.peers.length + 1) })) + '</b>' +
-        '<span style="flex:1"></span>' +
-        '<button class="btn btn-ghost" id="acRoomClose">' + esc(t('arcade.room.close')) + '</button>';
-      const close = container.querySelector<HTMLButtonElement>('#acRoomClose');
-      if (close) {
-        close.onclick = (): void => {
-          online.reset();
-          paintRoom();
+  /** 상세는 열 때마다 다시 그려지므로 배선도 그때마다 */
+  function wireCards(): void {
+    const on = (attr: string, key: string, go: (id: string) => void): void => {
+      container.querySelectorAll<HTMLButtonElement>('[' + attr + ']').forEach((b) => {
+        b.onclick = (): void => {
+          go(String(b.dataset[key]));
         };
-      }
-    }
-
-    /**
-     * 다시 보기. 방금 그 판을 처음부터 다시 굴린다 (TASK-KL-264).
-     *
-     * 판을 저장해 두고 되감는 것이 **아니다.** 씨앗과 누가 언제 무엇을 눌렀나로 커널을
-     * 다시 굴린다. 그래서 51개가 한꺼번에 얻는다. 게임 파일은 이걸 모른다.
-     */
-    replayBtn.onclick = (): void => startReview();
-
-    /**
-     * 복기 시작. 판을 씨앗으로 처음부터 굴리며 **수가 먹힐 때마다 장면**을 잡음
-     * 장면 0 은 빈 판. 한 판이 서른 수면 서른한 장. 상태는 규칙이 매번 새 객체를 내므로 그대로, 자리 점수만 복사
-     */
-    function startReview(): void {
-      const g = gameById(gameId);
-      if (!g || !tape) return;
-      /* 판을 만든 정의(고스트 등)로 굴린다. 맨 정의로 굴리면 딴 판이 된다 (2026-08-30 사고) */
-      const { frames, order } = scenes(session.recipe.def ?? withBotLevel(g, session.recipe.level, session.recipe.personas), tape);
-      cancelAnimationFrame(raf);
-      match = null;
-      replaying = true;
-      review = new ReviewRun(frames, order);
-      session.ended = false;
-      hideResult();
-      againBtn.style.display = 'none';
-      swapBtn.style.display = 'none';
-      replayBtn.style.display = 'none';
-      $<HTMLElement>('#acTimeline').hidden = false;
-      /* 화면을 새로 세운다. 끝 장면에서 다가선 카메라가 남아 있으면 복기 판 위가 잘린다(실측) */
-      mountView(gameId);
-      say(t('arcade.replay.now'), 'ok');
-      seek(0);
-    }
-
-    /** 그 수의 장면으로. 자리 카드의 시계도 그때 값 */
-    function seek(k: number): void {
-      if (!review || review.branch) return;
-      const before = review.at;
-      const f = review.seek(k);
-      if (review.at !== before) hintAt = null;
-      const v: MatchView<unknown> = { ...f.v, review: { order: review.order, at: review.at, total: review.total }, hint: hintAt?.action };
-      paint(v, f.at);
-    }
-
-    function paintTimeline(): void {
-      const tlEl = $<HTMLElement>('#acTimeline');
-      if (!review) {
-        tlEl.hidden = true;
-        return;
-      }
-      tlEl.hidden = false;
-      tlEl.classList.toggle('ac-branch', review.branch);
-      const n = review.total;
-      const bar = $<HTMLInputElement>('#acTlBar');
-      if (bar.max !== String(n)) bar.max = String(n);
-      if (bar.value !== String(review.at)) bar.value = String(review.at);
-      $<HTMLElement>('#acTlNum').textContent = `${review.at} / ${n}`;
-      $<HTMLElement>('#acTlPlay').classList.toggle('ac-on', review.playing);
-      $<HTMLElement>('#acTlSpeed').textContent = `${review.speed}x`;
-      $<HTMLElement>('#acTlBack').hidden = !review.branch;
-      const br = $<HTMLElement>('#acTlBranch');
-      br.hidden = !review.branch;
-      if (review.branch) br.textContent = t('arcade.tl.branch', { n: String(review.at) });
-    }
-
-    function tlPlay(on: boolean): void {
-      if (!review) return;
-      review.setPlaying(on, () => {
-        if (!review || review.branch) return;
-        if (review.at >= review.total) {
-          tlPlay(false);
-          return;
-        }
-        seek(review.at + 1);
-      }, intervalWhileVisible);
-      paintTimeline();
-    }
-
-    /**
-     * Try Play. 복기 중 판을 누르면 **그 수까지 굴린 살아 있는 판**에서 이어 두기
-     * 봇이 상대면 봇이 답한다. 되돌아가기는 복기 장면으로
-     */
-    function branchFrom(k: number): boolean {
-      const g = gameById(gameId);
-      if (!g || !tape || !review) return false;
-      const m = matchAt(session.recipe.def ?? withBotLevel(g, session.recipe.level, session.recipe.personas), tape, k) as Match<unknown, unknown>;
-      if (m.view().finished) return false;
-      /* 내 차례인 수에서만. 봇 차례에서 갈라지면 봇이 먼저 두어 무엇이 내 수인지 헷갈린다(실측) */
-      if (g.canAct && !g.canAct(m.view().state as never, mySeat)) return false;
-      tlPlay(false);
-      review.branch = true;
-      replaying = false;
-      match = m;
-      resetMatchSignals();
-      t0 = performance.now() - m.clock();
-      cancelAnimationFrame(raf);
-      loop();
-      paintTimeline();
-      return true;
-    }
-
-    /** 곁가지에서 복기 장면으로 */
-    function backToReview(): void {
-      if (!review) return;
-      cancelAnimationFrame(raf);
-      match = null;
-      replaying = true;
-      review.branch = false;
-      hideResult();
-      seek(review.at);
-    }
-
-    /** 복기를 접는다. 결과 종이로 돌아간다 */
-    function endReview(showOver = true): void {
-      if (!review) return;
-      tlPlay(false);
-      const last = review.frames[review.total];
-      session.resultMeta = { moves: review.total, ms: last.at };
-      review = null;
-      replaying = false;
-      cancelAnimationFrame(raf);
-      match = null;
-      $<HTMLElement>('#acTimeline').hidden = true;
-      if (showOver) {
-        session.ended = false;
-        paint(last.v, last.at);
-      }
-    }
-
-    /* 반응. 메뉴의 한 줄이 판을 열고, 여섯 중 하나를 누르면 내 카드에 말풍선. 온라인이면 상대에게도 */
-    for (const [sel, key] of [['#acCoords', 'karmolab.arcade.coords'], ['#acNums', 'karmolab.arcade.numbers']] as const) {
-      $<HTMLButtonElement>(sel).onclick = () => {
-        let v = false;
-        try {
-          v = localStorage.getItem(key) === 'on';
-          localStorage.setItem(key, v ? 'off' : 'on');
-        } catch {
-          /* 못 적어도 이 판에서는 바뀐다 */
-        }
-        if (gameId) paintScene(gameId);
-      };
-    }
-    /* 손놀림. 누르기와 끌기를 사람이 고름. 셋을 돌림(자동, 누르기, 끌기) */
-    function paintHand(): void {
-      const b = container.querySelector<HTMLButtonElement>('#acHand');
-      if (!b) return;
-      const m = handMode();
-      const now = handNow();
-      b.textContent = t('arcade.hand.' + m) + (m === 'auto' ? ' (' + t('arcade.hand.' + now) + ')' : '');
-      b.title = t('arcade.btn.hand');
-    }
-    $<HTMLButtonElement>('#acHand').onclick = () => {
-      nextHandMode();
-      paintHand();
-      blip('tap');
-    };
-    paintHand();
-
-    $<HTMLButtonElement>('#acMdd').onclick = () => {
-      try {
-        localStorage.setItem('karmolab.arcade.mdd', mdd.on() ? 'off' : 'on');
-      } catch {
-        /* 못 적어도 이 판에서는 바뀐다 */
-      }
-      mdd.paint();
-      if (gameId) paintScene(gameId);
-      say(t(mdd.on() ? 'arcade.mdd.on' : 'arcade.mdd.off'), 'ok');
-    };
-    const emotesEl = $<HTMLElement>('#acEmotes');
-    $<HTMLButtonElement>('#acEmote').onclick = () => { emotesEl.hidden = !emotesEl.hidden; };
-    emotesEl.addEventListener('click', (ev) => {
-      const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-emote]');
-      if (!b) return;
-      const text = EMOTES[Number(b.dataset.emote)] ?? '';
-      emotesEl.hidden = true;
-      mdd.sayAs(mySeat, text);
-      if (!online.connection) return;
-      if (online.connection.host) online.connection.say({ kind: 'emote', seat: mySeat, text });
-      else online.connection.act({ meta: 'emote:' + text });
-    });
-    $<HTMLButtonElement>('#acLessonQuit').onclick = () => {
-      tutor.stop();
-      $<HTMLElement>('#acLesson').hidden = true;
-      quit();
-    };
-    $<HTMLButtonElement>('#acHint').onclick = askHint;
-    $<HTMLButtonElement>('#acTlFirst').onclick = () => { tlPlay(false); seek(0); };
-    $<HTMLButtonElement>('#acTlPrev').onclick = () => { tlPlay(false); if (review) seek(review.at - 1); };
-    $<HTMLButtonElement>('#acTlNext').onclick = () => { tlPlay(false); if (review) seek(review.at + 1); };
-    $<HTMLButtonElement>('#acTlLast').onclick = () => { tlPlay(false); if (review) seek(review.total); };
-    $<HTMLButtonElement>('#acTlPlay').onclick = () => tlPlay(!review?.playing);
-    $<HTMLButtonElement>('#acTlSpeed').onclick = () => {
-      if (!review) return;
-      review.cycleSpeed();
-      if (review.playing) tlPlay(true);
-      else paintTimeline();
-    };
-    $<HTMLInputElement>('#acTlBar').oninput = (ev) => { tlPlay(false); seek(Number((ev.target as HTMLInputElement).value)); };
-    $<HTMLButtonElement>('#acTlBack').onclick = backToReview;
-    $<HTMLButtonElement>('#acTlExit').onclick = () => endReview(true);
-    /* 휠과 화살표. 오목 가자는 휠, lichess 는 화살표 */
-    play.addEventListener('wheel', (ev) => {
-      if (!review || review.branch) return;
-      ev.preventDefault();
-      tlPlay(false);
-      seek(review.at + (ev.deltaY > 0 ? 1 : -1));
-    }, { passive: false });
-    const onReviewKeydown = (ev: KeyboardEvent): void => {
-      if (!review || review.branch) return;
-      const tag = (ev.target as HTMLElement).tagName;
-      if (tag === 'INPUT' && (ev.target as HTMLInputElement).type !== 'range') return;
-      if (ev.key === 'ArrowLeft') { tlPlay(false); seek(review.at - 1); }
-      else if (ev.key === 'ArrowRight') { tlPlay(false); seek(review.at + 1); }
-      else if (ev.key === 'Home') { tlPlay(false); seek(0); }
-      else if (ev.key === 'End') { tlPlay(false); seek(review.total); }
-      else if (ev.key === ' ') { tlPlay(!review.playing); }
-      else return;
-      ev.preventDefault();
-    };
-    document.addEventListener('keydown', onReviewKeydown, dying);
-
-    /** 다른 게임. 방을 든 채 로비로. 손님에게는 고르는 중이라고 알린다. */
-    swapBtn.onclick = (): void => {
-      if (!online.connection?.host) return;
-      online.connection.say({ kind: 'picking' });
-      dropPlay();
-      replayBtn.style.display = 'none';
-      hideResult();
-      paintRoom();
-      paintGames();
-      show('lobby');
-    };
-
-    /**
-     * 판 내려놓기. 나가기와 다른 게임이 같이 씀
-     *
-     * 전에는 나가기가 `match` 만 비우고 복기 타이머, 배우기 장, 편지, 팀 편성, 컷인, 말풍선은
-     * 그대로. 복기 중에 나가면 그 타이머가 로비에서도 돌며 자리 카드를 덮어씀, 팀전 뒤 개인전에
-     * 편 색이 샐 자리 (2026-09-02 감사). 세대(`epoch`)를 올려 늦게 오는 타이머도 손 뗌
-     */
-    function dropPlay(): void {
-      nextEpoch();
-      endReview(false);
-      cancelAnimationFrame(raf);
-      match = null;
-      shadow = null;
-      render = null;
-      replaying = false;
-      tape = null;
-      tutor.stop();
-      $<HTMLElement>('#acLesson').hidden = true;
-      plan = null;
-      letter = null;
-      $<HTMLElement>('#acLetter').style.display = 'none';
-      watching = false;
-      hintAt = null;
-      offerOpen = null;
-      $<HTMLElement>('#acOffer').style.display = 'none';
-      session.resultMeta = null;
-      session.ended = false;
-      session.soundedRound = -1;
-      gameId = '';
-      mySeat = 0;
-      $<HTMLElement>('#acTimeline').hidden = true;
-      mdd.clearBubbles();
-      mdd.stop();
-      againBtn.style.display = 'none';
-      swapBtn.style.display = 'none';
-    }
-
-    const quit = (): void => {
-      dropIntro?.();
-      dropIntro = null;
-      /* 줄에 서 있었으면 제외. 안 빠지면 15초간 유령과 짝 */
-      rankedRun.reset();
-      hideGoneBar();
-      $<HTMLElement>('#acWaitQuit').textContent = t('arcade.btn.quit');
-      /* 방을 닫으면 목록에서도 내린다. 안 내리면 10분 동안 눌렀는데 아무도 없네가 된다. */
-      online.reset();
-      dropPlay();
-      hideResult();
-      paintRoom();
-      paintGames();
-      show('lobby');
-    };
-    $<HTMLButtonElement>('#acQuit').onclick = quit;
-
-    /* 무대 크기, 메뉴, 전체화면, 소리 버튼 (`chrome.ts`) */
-    const chrome = mountChrome({ container, play, dying });
-
-    /* 표현 갈아 끼우기. 판은 커널이 들고 있으므로 그리는 법만 바꿔 다시 붙이면 그대로 이어진다. */
-    $<HTMLButtonElement>('#acUndo').onclick = undo;
-    /* 우클릭도 무르기(레퍼런스와 같은 손). 무를 수 없는 판이면 브라우저 메뉴 그대로 */
-    viewEl.addEventListener('contextmenu', (ev) => {
-      if (!canUndo()) return;
-      ev.preventDefault();
-      undo();
-    });
-
-    $<HTMLButtonElement>('#acDeck').onclick = (): void => {
-      const all = DECK_SKINS;
-      const at = all.findIndex((k) => k.id === deckSkin().id);
-      setDeckSkin(all[(at + 1) % all.length].id);
-      /* 판은 커널이 들고 있다. 화면만 새로 세우면 같은 판이 다른 무늬로 */
-      if (gameId) mountView(gameId);
-    };
-    $<HTMLButtonElement>('#acScene').onclick = (): void => {
-      setScene(nextScene(sceneOf(gameId), gameId));
-      /* 판은 커널이 들고 있다. 화면만 새로 세우면 같은 판이 다른 방에 놓인다 */
-      if (gameId) mountView(gameId);
-    };
-
-    $<HTMLButtonElement>('#acDim').onclick = (): void => {
-      const next = dim() === '3d' ? '2d' : '3d';
-      try {
-        localStorage.setItem('karmolab.arcade.dim', next);
-      } catch {
-        /* 못 적어도 이 판에서는 바뀐다 */
-      }
-      if (gameId) mountView(gameId);
-    };
-
-    /* 봇 세기 고르기. 판을 시작할 때 규칙 겉에 씌운다. */
-    const paintLevel = (): void => {
-      const now = levelNow();
-      container.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((b) => {
-        b.setAttribute('aria-pressed', b.dataset.level === now ? 'true' : 'false');
-        b.className = b.dataset.level === now ? 'ac-on' : '';
       });
     };
-    container.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((b) => {
+    on('data-solo', 'solo', startSolo);
+    on('data-host', 'host', openRoom);
+    on('data-letter', 'letter', startLetter);
+    on('data-team', 'team', startTeam);
+    on('data-find', 'find', (id) => openRoom(id, true));
+    on('data-tutor', 'tutor', startTutor);
+    on('data-rank', 'rank', startRanked);
+  }
+
+  /* ── 판 ──────────────────────────────────────────────────────── */
+  let match: Match<unknown, unknown> | null = null;
+  /** 판을 만든 규칙 정의 그대로(봇 세기, 고스트까지). 복기와 곁가지는 이걸로 다시 굴려야 같은 판(2026-08-30 실측: 고스트를 빼고 굴려 딴 판이 됐다) */
+  const session: Session = {
+    recipe: { seed: 0, seats: [], personas: {}, level: 'normal', def: null },
+    lastBest: null,
+    seenMoves: 0,
+    hurriedAt: -1,
+    ended: false,
+    soundedRound: -1,
+    resultMeta: null
+  };
+  const resetMatchSignals = (): void => {
+    session.seenMoves = match?.moves ?? 0;
+    session.hurriedAt = -1;
+    session.ended = false;
+    session.soundedRound = -1;
+    session.resultMeta = null;
+  };
+  let tape: Tape<unknown> | null = null;
+  /** 편을 갈랐으면 자리→편 표. 개인전이면 null. */
+  let plan: Plan | null = null;
+  /** 지금 화면에 도는 것이 **다시 보기**인가. 그렇다면 손이 안 먹는다. */
+  let replaying = false;
+  /**
+   * 복기. 판을 씨앗으로 다시 굴려 **수마다 장면**을 잡아 두고 타임라인으로 넘김
+   * `branch` 는 Try Play. 그 수까지 굴린 살아 있는 판에서 다른 수를 이어 두는 것
+   */
+  let review: ReviewRun<unknown> | null = null;
+  let render: Render<unknown> | null = null;
+  const online = new OnlineRun();
+  /* 저택 사람의 얼굴, 말풍선, 컷인. 판의 그림은 물어서 씀 (`mdd.ts`) */
+  const mdd = mountMdd({ container, view: () => match?.view() ?? shadow?.v ?? null, mySeat: () => mySeat });
+  /** 힌트. 규칙이 고른 수와 언제까지 보일지. 복기에서는 그 장면 동안 */
+  let hintAt: { action: unknown; until: number } | null = null;
+  function canHint(): boolean {
+    const g = gameById(gameId);
+    return !!g?.hint && !online.connection && !letter && !watching && tutor.at === null && (review !== null || (!!match && !match.view().finished));
+  }
+  function paintHint(): void {
+    const b = container.querySelector<HTMLButtonElement>('#acHint');
+    if (b) b.style.display = canHint() ? '' : 'none';
+  }
+  function askHint(): void {
+    const g = gameById(gameId);
+    if (!g?.hint || !canHint()) return;
+    const v = review && !review.branch ? review.frames[review.at].v : match?.view();
+    if (!v) return;
+    const turn = (v.state as { turn?: number } | null)?.turn;
+    const seat = review && !review.branch && typeof turn === 'number' ? turn : mySeat;
+    const action = g.hint(v.state as never, seat);
+    if (action === null || action === undefined) return;
+    hintAt = { action, until: performance.now() + (review && !review.branch ? 60000 : 3500) };
+    if (review && !review.branch) seek(review.at);
+  }
+  let raf = 0;
+  let t0 = 0;
+  let gameId = '';
+  let mySeat = 0;
+  /** 봇 세기. 고른 것은 이 브라우저에만 남는다. */
+  const LEVEL_KEY = 'karmolab.arcade.level';
+  const levelNow = (): BotLevel => {
+    try {
+      const v = localStorage.getItem(LEVEL_KEY);
+      if (v === 'mild' || v === 'spicy' || v === 'normal') return v;
+    } catch {
+      /* 못 읽으면 보통 */
+    }
+    return 'normal';
+  };
+
+  /** 봇 세기 고르는 줄. 고른 값은 모든 게임이 같이 씀. 판을 시작할 때 규칙 겉에 씌움 */
+  function levelRow(): string {
+    const now = levelNow();
+    return (
+      '<div class="ac-setup"><div class="ac-setrow"><b>' + esc(t('arcade.level.aria')) + '</b><div class="ac-setpick">' +
+      ['mild', 'normal', 'spicy']
+        .map((v) => '<button data-level="' + v + '" aria-pressed="' + String(v === now) + '">' + esc(t('arcade.level.' + v)) + '</button>')
+        .join('') +
+      '</div></div></div>'
+    );
+  }
+  function wireLevel(): void {
+    const all = container.querySelectorAll<HTMLButtonElement>('#acDetail button[data-level]');
+    all.forEach((b) => {
       b.onclick = () => {
         try {
           localStorage.setItem(LEVEL_KEY, String(b.dataset.level));
         } catch {
-          /* 못 적어도 이 판에는 적용된다 */
+          /* 못 적으면 다음 판도 지금 세기 */
         }
-        paintLevel();
+        all.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         blip('tap');
       };
     });
-    paintLevel();
+  }
 
-    $<HTMLButtonElement>('#acWaitQuit').onclick = quit;
+  /** 자리를 못 받아 **구경만** 하는 중인가 (TASK-KL-264 D2). */
+  let watching = false;
+  /** 손님 쪽엔 커널이 없다. 주인이 보낸 판을 들고 그린다. */
+  let shadow: { v: MatchView<unknown>; now: number; at: number } | null = null;
 
-    againBtn.onclick = (): void => {
-      if (!gameId) return;
-      if (online.connection?.host) startTogether();
-      else startSolo(gameId);
-    };
+  /**
+   * 끝난 판의 결과를 **판 위에 덮어** 보여 준다 (TASK-KL-264 C2).
+   *
+   * 전에는 판 아래 한 줄이 전부였다. 이슬이 이겼다. 몇 점이었는지, 내가 몇 등인지는
+   * 자리 줄을 눈으로 훑어야 알았고, 게임마다 제 나름의 결과를 그리기도 했다. 이걸 껍데기
+   * 한 곳으로 모은다: **51개가 한꺼번에 같은 결과 화면을 얻는다.**
+   *
+   * 등수는 `rank.ts` 가 센다. 대회 점수와 같은 셈이라 화면과 점수표가 안 갈린다.
+   */
+  function showResult(v: MatchView<unknown>, draw: boolean, top: number, note: string): void {
+    /* 편을 갈랐으면 **편 점수로** 줄을 세운다. 개인 등수를 보여 주면 편이 아니라 개인전이다. */
+    if (plan) {
+      const ts = teamScores(plan, v.seats.map((x) => x.score));
+      const best = Math.max(...ts);
+      const myTeam = plan[mySeat] ?? -1;
+      $<HTMLElement>('#acOverHead').textContent = ts[0] === ts[1]
+        ? '🤝 ' + t('arcade.team.draw')
+        : (ts[myTeam] === best ? '🏆 ' : '🏁 ') + t('arcade.team.win', { who: TEAM_NAMES[ts.indexOf(best)] ?? '' });
+      $<HTMLElement>('#acOverList').innerHTML = ts
+        .map((sc, ti) =>
+          '<li class="ac-overrow' + (ti === myTeam ? ' ac-me' : '') + '">' +
+          '<span class="ac-overrank">' + esc(TEAM_NAMES[ti] ?? '') + '</span>' +
+          '<span class="ac-overname">' +
+          v.seats.filter((_, i) => plan?.[i] === ti).map((x) => esc(x.name)).join(', ') +
+          '</span><span class="ac-overscore">' + sc + '</span></li>')
+        .join('');
+      $<HTMLElement>('#acOverNote').textContent = note;
+      $<HTMLElement>('#acOver').style.display = '';
+      placeEndButtons(true);
+      return;
+    }
+    const order = ranks(v.seats.map((x) => x.score));
+    /* 구경꾼에게는 내가 이겼다가 없다. 자리가 -1 이라 점수가 0 인데, 아무도 점수를
+       못 낸 판(0:0)에서는 그 0 이 1등과 같아져 구경꾼이 이긴 것으로 뜬다. */
+    const mine = watching ? NaN : (v.seats[mySeat]?.score ?? 0);
+    $<HTMLElement>('#acOverHead').textContent = draw
+      ? '🤝 ' + t('arcade.result.draw')
+      : mine === top
+        ? '🏆 ' + t('arcade.over.mine')
+        : '🏁 ' + t('arcade.result.win', { who: v.seats.filter((x) => x.score === top).map((x) => x.name).join(', ') });
+    $<HTMLElement>('#acOverList').innerHTML = v.seats
+      .map((sq, i) => ({ sq, i, r: order[i] }))
+      .sort((a, b) => a.r - b.r || a.i - b.i)
+      .map(
+        ({ sq, i, r }) =>
+          '<li class="ac-overrow' + (i === mySeat ? ' ac-me' : '') + '">' +
+          '<span class="ac-overrank">' + (r + 1) + '</span>' +
+          '<span class="ac-overname">' + esc(sq.name) + (sq.bot && !castByName(sq.name) ? ' 🤖' : '') + '</span>' +
+          '<span class="ac-overscore">' + sq.score + '</span></li>'
+      )
+      .join('');
+    /* 어제 N. 기록이 있고 혼자 논 판일 때만. 남과 논 판의 점수는 내 기록과 견줄 것이 아니다. */
+    const mineNow = v.seats[mySeat]?.score ?? 0;
+    const record = session.lastBest !== null && !online.connection && !watching
+      ? (mineNow > session.lastBest
+          ? t('arcade.best.new', { n: String(mineNow), was: String(session.lastBest) })
+          : t('arcade.best.was', { n: String(session.lastBest) }))
+      : '';
+    /* 몇 수에 얼마나 걸렸나. 주인과 혼자 판은 커널에서, 손님은 주인이 보낸 것에서 */
+    const meta = match ? { moves: match.moves, ms: match.clock() } : session.resultMeta;
+    const count = meta && meta.moves > 0 ? t('arcade.result.moves', { n: String(meta.moves), t: clockText(meta.ms) }) : '';
+    $<HTMLElement>('#acOverNote').textContent = [note, count, record].filter(Boolean).join(', ');
+    $<HTMLElement>('#acOver').style.display = '';
+    placeEndButtons(true);
+    paintOverBody(v, top);
+  }
 
-    Toolbox.onDispose?.(() => {
-      nextEpoch();
-      cancelAnimationFrame(raf);
-      online.reset();
-      /* 문서와 창의 리스너, 무대 관찰자, 복기와 등급전 타이머까지. 남기면 핫리로드마다 쌓인다 */
-      gone.abort();
-      chrome.dispose();
-      review?.stop();
-      rankedRun.reset();
-      mdd.stop();
+  /** 결과 종이 옆의 전신. 이긴 사람(비기면 상대). MDD 가 꺼져 있으면 없음 */
+  function paintOverBody(v: MatchView<unknown>, top: number): void {
+    const el = $<HTMLElement>('#acOverBody');
+    const room = !!play.querySelector('.ac-t3room');
+    if (!room || !mdd.on()) {
+      el.hidden = true;
+      return;
+    }
+    const win = v.seats.find((sq, i) => i !== mySeat && sq.score === top) ?? v.seats.find((_, i) => i !== mySeat);
+    const c = win ? castByName(win.name) : null;
+    if (!c) {
+      el.hidden = true;
+      return;
+    }
+    el.innerHTML = faceSvg(c, win && win.score === top ? 'glad' : 'sad');
+    el.hidden = false;
+  }
+
+  /** 1:03 꼴. 한 시간 넘는 판은 없다고 본다 */
+  function clockText(ms: number): string {
+    const s = Math.max(0, Math.round(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  /** 다음 판, 나가기 전에 걷는다. 안 걷으면 다음 판이 지난 결과 뒤에서 돈다. */
+  function hideResult(): void {
+    $<HTMLElement>('#acOver').style.display = 'none';
+    $<HTMLElement>('#acOverBody').hidden = true;
+    placeEndButtons(false);
+  }
+
+  /** 끝난 판의 버튼 셋(한 판 더, 색 바꿔, 다시 보기). 방에서는 결과 종이 아래로, 아니면 원래 줄로 */
+  function placeEndButtons(inOver: boolean): void {
+    const acts = $<HTMLElement>('#acOverActs');
+    const room = inOver && !!play.querySelector('.ac-t3room');
+    const btns = ['#acAgain', '#acSwapColor', '#acReplay'].map((q) => $<HTMLButtonElement>(q));
+    if (room) acts.append(...btns);
+    else $<HTMLElement>('#acControls').append(...btns);
+  }
+
+  /** 얼굴 한 장. 내 자리는 조수, 봇 자리는 그 사람. 표정은 차례와 결과에서 */
+  function paint(v: MatchView<unknown>, now: number): void {
+    /* 지금 이 창이 **들고 있는 판**을 밖에서 볼 수 있게 둔다 (TASK-KL-264).
+       감추기가 새는지는 화면으로 못 잡는다. 화면은 남의 배를 애초에 안 그리므로,
+       새어도 그림은 똑같다(일부러 새게 해 보고 검사가 안 빨개지는 것을 확인했다).
+       새는 자리는 보낸 값이라 받은 값을 직접 읽어야 한다. 이 창이 이미 가진 것이므로
+       내보낸다고 더 알려지는 것은 없다. */
+    /* 이 판이 **언제 저절로 끝나나**(`endsAt`)도 같이 내놓는다. 놀이마다 제한이 25초에서 300초까지 다르다.
+       밖에서 기다리는 검사가 그걸 모르면 제 맘대로 잡은 참을성으로 안 끝났다고 적는다(2026-08-17 실측:
+       참을성 60초인데 지뢰찾기 제한이 180초라, 그 놀이가 뽑히면 무조건 빨강이었다). */
+    (window as unknown as { __arcade?: unknown }).__arcade = { game: gameId, mySeat, state: v.state, finished: v.finished, endsAt: (v.state as { endsAt?: number } | undefined)?.endsAt ?? null, realtime: cardById(gameId)?.realtime === true, hint: (v as { hint?: unknown }).hint ?? null, tap: (a: unknown) => sendAct(a), refresh: () => render?.(v, mySeat, now) };
+    paintSeats(v, now);
+    render?.(v, mySeat, now);
+    if (match && match.moves !== session.seenMoves && tutor.at === null) {
+      hintAt = null;
+      const turn = (v.state as { turn?: number } | null)?.turn;
+      /* 봇이 둔 뒤 한마디. 아래 좋은 수와 겹치면 그쪽이 이긴다(덮어쓰기라 마지막이 남는다) */
+      if (match.moves > session.seenMoves && turn === mySeat && !v.finished) mdd.castSay(1 - mySeat, 'move', 0.3);
+      /* 방금 둔 수가 넷이면 컷인. 사람이 만들면 리치, 내가 만들면 사람의 위기 */
+      if (match.moves > session.seenMoves && !v.finished && v.seats.length === 2 && typeof turn === 'number') {
+        const mover = 1 - turn;
+        const cue = gameById(gameId)?.cue?.(v.state, mover) ?? null;
+        if (cue === 'four') mdd.cutIn(mover === mySeat ? 1 - mySeat : mover, mover === mySeat ? 'danger' : 'four');
+        /* 내가 좋은 수를 두면 상대가 한마디. 컷인까지는 아니고 말풍선. 봇의 둔 뒤 한마디보다 이것이 먼저 */
+        else if (cue === 'open3' && mover === mySeat) mdd.castSay(1 - mySeat, 'good', 1);
+      }
+      session.seenMoves = match.moves;
+    }
+    /* 내 시계가 10초 아래면 상대가 재촉한다. 한 차례에 한 번 */
+    if (match && !v.finished && tutor.at === null) {
+      const st = v.state as { limit?: number; turnEndsAt?: number; turn?: number } | null;
+      if (st?.limit && st.turn === mySeat && st.turnEndsAt && st.turnEndsAt - now <= 10000) {
+        if (session.hurriedAt !== match.moves) {
+          session.hurriedAt = match.moves;
+          mdd.castSay(1 - mySeat, 'hurry', 0.8);
+        }
+      }
+    }
+    /* 복기 장면. 결과와 알림과 기록은 안 건드린다. 곁가지(살아 있는 판)는 보통 판처럼 간다 */
+    if (review && !review.branch) {
+      paintTimeline();
+      return;
+    }
+    /* 화면이 판을 다시 그리면 **짚은 자리 표시가 같이 지워진다** (2026-08-16 실측).
+       매 프레임 `innerHTML` 을 새로 쓰는 놀이에서는 화살표를 눌러도 테두리가 0.4초 안에
+       사라져, 키로는 못 논다고 느낀다(체커, 미니장기, 여우와사냥개, 대통령, 도미노 다섯이 그랬다).
+       표시는 그림의 일부라 그림을 다시 그리면 다시 얹어야 한다. 여기가 그 자리다. */
+    markKeyCursor();
+    paintUndo();
+    paintRitual(v);
+
+    /* 배우기 정답은 판의 승리가 아니라 다음 장으로 넘기는 손짓 */
+    if (v.finished && tutor.at !== null) {
+      hideResult();
+      return;
+    }
+    if (v.finished) {
+      const top = Math.max(...v.seats.map((s) => s.score));
+      const win = v.seats.filter((s) => s.score === top);
+      againBtn.style.display = online.connection && !online.connection.host ? 'none' : '';
+      /* 방을 든 주인에게는 다른 게임이 하나 더 뜬다. 방을 닫지 않고 갈아탄다. */
+      swapBtn.style.display = online.connection?.host ? '' : 'none';
+      /* 끝난 판의 말은 **한 번만** 적는다. 매 프레임 다시 적으면 대회 점수판을 적어 놔도
+         다음 프레임에 이겼다/졌다로 덮인다(실측. 점수판이 안 보였다). */
+      if (!session.ended) {
+        session.ended = true;
+        if (online.connection?.host && match) online.connection.say({ kind: 'result', moves: match.moves, ms: match.clock() });
+        v.seats.forEach((sq, i) => { if (i !== mySeat) mdd.cutIn(i, sq.score === top ? 'win' : 'lose'); });
+        /* 혼자 앉은 판(솔리테어, 월드컵)은 비길 상대가 없다. 자리 하나면 비김이 아니라 끝낸 것 */
+        const draw = v.seats.length > 1 && win.length === v.seats.length;
+        const mine = watching ? NaN : (v.seats[mySeat]?.score ?? 0);
+        say(
+          draw ? t('arcade.result.draw') : t('arcade.result.win', { who: win.map((s) => s.name).join(', ') }),
+          'ok'
+        );
+        /* 구경꾼에게는 이기고 지는 소리가 없다. 남의 승부다. */
+        blip(watching ? 'good' : draw ? 'good' : mine === top ? 'win' : 'lose');
+        buzz(watching ? 'tap' : draw ? 'tap' : mine === top ? 'win' : 'lose');
+        const note = '';
+        /* 끝난 순간의 기록을 챙긴다. 다음 판을 시작하면 커널이 새로 만들어져 사라진다. */
+        /* 곁가지(Try Play)의 끝은 원래 판의 기록을 덮어쓰지 않는다 */
+        if (match && !replaying && !review) {
+          const g0 = gameById(gameId);
+          if (g0) tape = record(g0, match as never, session.recipe.seats, session.recipe.seed) as Tape<unknown>;
+        }
+        /* 여태 가장 잘한 판이면 남긴다. 다음 판에 이 사람이 옆자리에 앉는다 (`ghost.ts`).
+           혼자 둔 판만 남긴다: 여럿이 둔 판의 내 수는 남의 수에 기대어 나온 것이라
+           혼자 하는 판에 옮겨 놓으면 어제의 나가 아니라 딴사람이 된다. */
+        if (tape && !online.connection && !replaying && !review && mySeat >= 0) {
+          const mine = tape.moves.filter((mv) => mv.seat === mySeat).map((mv) => ({ at: mv.at, action: mv.action }));
+          if (mine.length) noteBest(gameId, v.seats[mySeat]?.score ?? 0, mine);
+        }
+        /* 다시 보기는 **내 커널이 있을 때만**. 손님은 판을 받아 그리기만 해서 되살릴 것이 없다. */
+        replayBtn.style.display = tape && tape.moves.length >= 0 && !replaying && !review ? '' : 'none';
+        showResult(v, draw, top, note);
+        /**
+         * 등급전이면 점수에 반영. 양쪽이 각자 보내고 서버가 둘을 맞춰 봄
+         *
+         * **패보를 먼저 올림.** 서버는 그 패보로 판을 다시 굴려 승자를 제 손으로 셈
+         * (`arcade-verify.ts`). 둘을 나란히 보내면 보고가 먼저 닿는 판이 생기고,
+         * 그때는 셀 것이 없어 그냥 통과한다. 그러면 재검증이 있으나 마나가 됨
+         */
+        if (rankedRun.paired && !replaying && !review) {
+          void (async () => {
+            await keepTape();
+            await tellRanked(v, draw);
+          })();
+        }
+      }
+    } else if (v.note) {
+      /* ★ **한 줄 알림이 판을 죽이면 안 된다** (2026-08-17, 진짜로 죽였다).
+         i18n 은 없는 열쇠를 **던진다**. 열쇠 이름이 화면에 뜨는 것보다 낫다는 판단이고 옳다.
+         그런데 그 던짐이 그리기 고리 한가운데서 나면 판이 거기서 멎는다: 지뢰를 밟는 순간
+         `arcade.mine.boom` 이 없어서 대회 한 판이 통째로 안 끝났다(빠진 열쇠 17개를 찾아 채웠다).
+         알림은 **그 순간의 곁말**이라 없어도 놀이는 굴러가야 한다. 못 옮기면 조용히 건너뛴다 . 
+         대신 창 기록에 한 번 남긴다(감사 `audit:i18n-keys` 가 push 전에 잡으므로 여기는 마지막 그물이다). */
+      try {
+        say(t(v.note.key, v.note.params));
+      } catch (err) {
+        console.warn('[arcade] 알림 글을 못 옮겼다. 판은 그대로 간다:', v.note.key, err);
+      }
+    } else {
+      if (v.round !== session.soundedRound) {
+        session.soundedRound = v.round;
+        blip('start');
+      }
+      say(t('arcade.status.round', { n: String(v.round + 1), of: String(v.rounds) }));
+    }
+  }
+
+  /**
+   * 자리 카드. **바뀐 자리만** 고쳐 씀
+   *
+   * 전에는 매 프레임 `innerHTML` 통째 교체. CSS 전환(.2s, .3s)과 얼굴 애니메이션이 매번
+   * 처음부터라 아무것도 안 움직임, 말풍선은 그래서 상태로 들고 얹는 우회 (2026-09-02 감사).
+   * 자리마다 그린 글자를 `data-k` 에 남기고 같으면 손대지 않음.
+   * 화면이 얹는 `ac-turn` 은 그대로 (매 프레임 화면이 다시 판정)
+   */
+  function paintSeats(v: MatchView<unknown>, now: number): void {
+    const items: { cls: string; bot: boolean; html: string }[] = [];
+    if (watching) items.push({ cls: 'ac-seat ac-watch', bot: false, html: '👀 ' + esc(t('arcade.watch.now')) });
+    v.seats.forEach((s, i) =>
+      items.push({
+        cls: 'ac-seat' + (i === mySeat ? ' ac-me' : '') + (plan ? ' ac-team' + plan[i] : ''),
+        /* 봇 자리에는 표를 단다. 이름이 사람 이름(캐릭터)이라 글자로는 못 가른다 */
+        bot: !!s.bot,
+        html:
+          (plan ? esc(TEAM_NAMES[plan[i]] ?? '') + ' ' : '') +
+          mdd.faceOf(v, i) +
+          '<span class="ac-seatname">' + esc(s.name) + (s.bot && !castByName(s.name) ? ' 🤖' : '') + '</span> <b>' + s.score + '</b>' +
+          mdd.bubbleOf(i)
+      })
+    );
+    while (seatsEl.children.length > items.length) seatsEl.lastElementChild?.remove();
+    /* 상대 자리 수. 공용 상이 위 줄을 고르게 나눌 때 씀 */
+    seatsEl.style.setProperty('--ac-rows', String(items.filter((it) => !it.cls.includes('ac-me') && !it.cls.includes('ac-watch')).length));
+    let row = 0;
+    items.forEach((it, i) => {
+      let el = seatsEl.children[i] as HTMLElement | undefined;
+      if (!el) {
+        el = document.createElement('span');
+        seatsEl.append(el);
+      }
+      /* 상대 자리의 줄 번호. 방 표현이 위에서부터 한 장씩 내려 놓는다 */
+      const mine = it.cls.includes('ac-me') || it.cls.includes('ac-watch');
+      el.style.setProperty('--ac-row', String(mine ? 0 : row));
+      if (!mine) row += 1;
+      const key = it.cls + '|' + (it.bot ? 1 : 0) + '|' + it.html;
+      if (el.dataset.k === key) return;
+      el.dataset.k = key;
+      const turn = el.classList.contains('ac-turn');
+      el.className = it.cls + (turn ? ' ac-turn' : '');
+      if (it.bot) el.dataset.bot = '1';
+      else delete el.dataset.bot;
+      el.innerHTML = it.html;
     });
   }
-})();
+
+  function loop(): void {
+    raf = requestAnimationFrame(loop);
+    if (match) {
+      const now = performance.now() - t0;
+      match.step(now);
+      const v0 = match.view();
+      if (hintAt && performance.now() > hintAt.until) hintAt = null;
+      const v = hintAt ? { ...v0, hint: hintAt.action } : v0;
+      paint(v, now);
+      /* 다시 보기는 이 창 안의 일이다. 남에게 흘리면 손님 화면이 지난 판으로 되돌아간다. */
+      if (replaying) return;
+      /* 주인은 판을 통째로 흘려보낸다. 손님이 커널을 안 돌려야 판정이 하나로 남는다. */
+      sendBoard(v, now);
+    } else if (shadow) {
+      /* 손님 시계는 주인이 보낸 시각에서 이어 간다. 소식이 30ms 마다 와도 막대는 부드럽다. */
+      paint(shadow.v, shadow.now + (performance.now() - shadow.at));
+    }
+  }
+
+  /**
+   * 판을 손님들에게 보낸다.
+   *
+   * 감출 것이 있는 게임이면 **자리마다 다른 판**을 만들어 각자에게 따로 보낸다 . 
+   * 통째로 뿌리면 화면이 안 그려도 값은 이미 건너간 뒤다(개발자 도구로 다 보인다).
+   */
+  function sendBoard(v: MatchView<unknown>, now: number): void {
+    if (!online.connection?.host) return;
+    const g = gameById(gameId);
+    const base = { game: gameId, now, seatOf: online.seatOf, rankRoster: rankedRun.roster?.sync() ?? [] };
+    if (!g?.redact) {
+      online.connection.sync({ ...base, v: v as unknown as Json });
+      return;
+    }
+    for (const [peerId, seat] of Object.entries(online.seatOf)) {
+      const safe = { ...v, state: g.redact(v.state, seat) };
+      online.connection.sync({ ...base, v: safe as unknown as Json }, peerId);
+    }
+    /* 자리를 못 받은 사람 = 구경꾼. **빼먹으면 빈 화면 앞에 앉아 있게 된다**. 위 고리는
+       자리 있는 사람에게만 보내기 때문이다. 구경꾼 몫은 자리마다 겹쳐 지운 판이다. */
+    const watchers = online.peers.filter((p) => online.seatOf[p.id] === undefined);
+    if (!watchers.length) return;
+    const shown = { ...v, state: forWatcher(g, v.state, v.seats.length) };
+    for (const w of watchers) online.connection.sync({ ...base, v: shown as unknown as Json }, w.id);
+  }
+
+  /* ── 키로 논다 (TASK-KL-314 다음, arcade-next ★1) ───────────────
+   *
+   * **규약을 51개에 나눠 주지 않는다.** 화면들은 이미 `<button>` 으로 판을 그린다. 오목의 칸,
+   * 반응 측정의 고르기, 카드 한 장. 그러면 껍데기가 할 일은 하나뿐이다:
+   * **그 단추들 위를 화살표로 옮기고 엔터로 누른다.** 게임 화면은 이 사실을 몰라도 된다.
+   *
+   * 열리는 것 셋: 마우스 없는 데스크톱, 화면낭독기, **검사가 좌표 대신 키로 두는 것**
+   * (지금은 좌표를 눌러야 해서 놀이마다 다르게 짠다).
+   *
+   * 판이 격자면 2차원으로 움직인다. 칸 수를 CSS 에서 읽는다(`grid-template-columns`).
+   * 격자가 아니면 한 줄로 본다. 그림판(canvas)만 쓰는 놀이 10개는 손이 그대로 마우스다 . 
+   * 거기까지 키로 하려면 게임마다 뜻이 달라 규약이 깨진다.
+   */
+  let keyAt = -1;
+
+  /** 지금 화면에서 누를 수 있는 단추들. 화면이 다시 그려지면 이 목록도 새로 만든다. */
+  const keyable = (): HTMLElement[] =>
+    [...viewEl.querySelectorAll<HTMLElement>('button:not([disabled]),[role="button"]:not([aria-disabled="true"])')]
+      .filter((e) => e.offsetParent !== null);
+
+  const paintKey = (list: HTMLElement[]): void => {
+    list.forEach((e, i) => e.classList.toggle('ac-key', i === keyAt));
+  };
+
+  /** 그림을 다시 그린 뒤 짚은 자리를 도로 얹는다. 아직 아무 데도 안 짚었으면 아무것도 안 한다. */
+  const markKeyCursor = (): void => {
+    if (keyAt < 0) return;
+    const list = keyable();
+    if (!list.length) return;
+    // 단추 수가 줄었으면(카드를 냈다) 끝으로 당긴다. 안 그러면 짚은 자리가 사라진다.
+    keyAt = Math.min(keyAt, list.length - 1);
+    paintKey(list);
+  };
+
+  /** 격자면 한 줄에 몇 칸인가. 아니면 0. */
+  const cols = (el: HTMLElement): number => {
+    const box = el.parentElement;
+    if (!box) return 0;
+    const t = getComputedStyle(box).gridTemplateColumns;
+    return t && t !== 'none' ? t.split(' ').filter(Boolean).length : 0;
+  };
+
+  /** 상 위 카드처럼 자리로 놓인 단추. 그 방향에서 가장 가까운 것, 없으면 제자리 */
+  const nearest = (list: HTMLElement[], from: number, down: boolean): number => {
+    /* 화면 자리가 아니라 상 위 자리. 화면은 원근 때문에 먼 줄이 가운데로 모여 옆 열로 샘 */
+    const c = (e: HTMLElement): { x: number; y: number } =>
+      e.dataset.z === undefined ? { x: Infinity, y: Infinity } : { x: Number(e.dataset.x), y: Number(e.dataset.z) };
+    const at = c(list[from]);
+    let best = from;
+    let far = Infinity;
+    list.forEach((e, i) => {
+      const p = c(e);
+      const dy = down ? p.y - at.y : at.y - p.y;
+      if (!(dy > 0.01) || !Number.isFinite(dy)) return;
+      const d = dy + Math.abs(p.x - at.x) * 3;
+      if (d < far) { far = d; best = i; }
+    });
+    return best;
+  };
+
+  $<HTMLElement>('#acStage').addEventListener('keydown', (ev: KeyboardEvent) => {
+    /* 막대, 글칸, 펼침 줄은 자판을 스스로 씀. 가로채면 조준 막대가 안 움직이고, 세밀 조정을 펼치려던 Enter 가 발사가 됨 */
+    if ((ev.target as HTMLElement).closest('input,select,textarea,summary')) return;
+    const list = keyable();
+    if (!list.length) return;
+    /* Tab 으로 온 단추면 거기서부터. 안 그러면 Enter 가 딴 단추를 누름 */
+    const own = list.indexOf(ev.target as HTMLElement);
+    if (own >= 0 && (ev.target as HTMLElement).matches(':focus-visible')) keyAt = own;
+    const key = ev.key;
+    if (key === 'Enter' || key === ' ') {
+      if (keyAt < 0) keyAt = 0;
+      list[Math.min(keyAt, list.length - 1)]?.click();
+      ev.preventDefault();
+      return;
+    }
+    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
+    let move = step[key];
+    if (move === undefined && (key === 'ArrowDown' || key === 'ArrowUp')) {
+      const here = list[Math.max(0, keyAt)] ?? list[0];
+      if (keyAt >= 0 && here.parentElement?.classList.contains('ac-stagekeys')) {
+        const i = list.indexOf(here);
+        move = nearest(list, i, key === 'ArrowDown') - i;
+      }
+      const n = cols(here);
+      move ??= (key === 'ArrowDown' ? 1 : -1) * (n || 1);
+    }
+    if (move === undefined) return;
+    /* 처음 누르는 화살표는 고르기 시작이다. 그때 0번으로 들어간다. */
+    keyAt = keyAt < 0 ? 0 : Math.min(list.length - 1, Math.max(0, keyAt + move));
+    paintKey(list);
+    if (own >= 0) list[keyAt]?.focus();
+    list[keyAt]?.scrollIntoView({ block: 'nearest' });
+    ev.preventDefault();
+  });
+
+  /**
+   * 그리는 법을 고른다. **규칙은 그대로, 표현만 바뀐다** (`views.ts` 의 좁은 구멍).
+   *
+   * 입체 화면이 있는 판에서 3D 를 골랐고 그 조각이 이미 와 있으면 그것으로, 아니면 2D 로.
+   * 아직 안 왔다는 조용히 2D 다. 표현 하나 못 받았다고 판이 안 서면 안 된다.
+   */
+  function viewFor(id: string): ReturnType<typeof viewById> {
+    if (dim() === '3d' && cardById(id)?.d3) {
+      const v3 = view3dById(id);
+      if (v3) return v3;
+    }
+    return viewById(id);
+  }
+
+  function mountView(id: string): void {
+    const gv = viewFor(id);
+    /* 입체로 보기로 했는데 조각이 아직이면 **평면을 먼저 세우지 않는다**. 잠깐 보이는 2D 가 거슬린다(사용자 지적).
+       빈 무대(어두운 방)로 두고 조각이 오면 붙인다. 인트로 3초 동안 미리 받으므로 대개 안 기다린다 */
+    const wait3d = dim() === '3d' && !!cardById(id)?.d3 && !view3dById(id);
+    viewEl.innerHTML = '';
+    render = gv && !wait3d ? (gv.mount(viewEl, (a: unknown) => sendAct(a)) as Render<unknown>) : null;
+    /* 껍데기를 걷을지는 표현이 정한다(`views.ts` 의 `bare`). 판 하나가 다 말하는 놀이가 있다 */
+    play.classList.toggle('ac-bare', gv?.bare === true || wait3d);
+    /* 방인가는 소리와 바탕만 가름. 화면 채움은 평면이든 입체든 늘 켬
+       (2026-09-01 사용자 확정: 모든 놀이가 콘텐츠 칸을 다 씀) */
+    const roomNow = dim() === '3d' && !!cardById(id)?.d3;
+    /* 2D 공용 상. 표현이 켜면 자리 카드가 상 둘레로 (C1, 사용자 결정 B) */
+    play.classList.toggle('ac-table', gv?.table === true && !roomNow && !wait3d);
+    fill(true);
+    setBlipVoice(roomNow ? 'room' : 'default');
+    /* 조각이 아직 안 왔으면 받아서 **그때 다시 붙인다** (TASK-KL-242 쪼개기).
+       그 사이 `render` 는 null 이고 `paint` 는 그걸 이미 견딘다. 판은 커널이 들고 있어서
+       화면이 늦게 와도 놓치는 수가 없다. 그 사이 딴 게임으로 넘어갔으면 안 붙인다. */
+    if (!gv) void ensureGame(id).then(() => { if (gameId === id && !render) mountView(id); });
+    /* 3D 로 보기로 했는데 그 표현이 아직 없으면 받아 두고 **그때 갈아 끼운다**.
+       지금은 2D 가 이미 서 있으므로 사람은 끊김을 안 본다. */
+    else if (dim() === '3d' && cardById(id)?.d3 && !view3dById(id)) {
+      /* 다시 그리라고 부르지 않는다. 시계가 매 tick 그린다(`paint`). 붙이기만 하면 다음 칸에 찬다. */
+      void ensureView3d(id).then((ok) => {
+        if (ok && gameId === id && dim() === '3d') mountView(id);
+      });
+    }
+    paintDim(id);
+    paintScene(id);
+  }
+
+  /** 지금 표현. 사람이 고른 것이 브라우저에 남는다. */
+  /**
+   * 지금 표현. **입체가 정본이고 평면은 물러설 자리다** (사용자 확정).
+   *
+   * 그래서 안 고른 사람은 입체로 본다. 평면으로 내려오는 길은 셋뿐이다: 사람이 골랐거나,
+   * 그 판에 입체 화면이 없거나, WebGL 을 못 얻었거나. 앞의 둘은 여기서, 마지막은
+   * `three-board.ts` 가 `ok:false` 를 내면 부르는 쪽이 조용히 내려옴
+   */
+  function dim(): '2d' | '3d' {
+    try {
+      return localStorage.getItem('karmolab.arcade.dim') === '2d' ? '2d' : '3d';
+    } catch {
+      return '3d';
+    }
+  }
+
+  /** 이 판에 입체 화면이 있을 때만 단추가 선다. 없는 판에 죽은 단추를 두지 않는다. */
+  /* ── 끝의 의식 (레퍼런스: 색 바꿔 재대국, 무승부 제안, 수와 시간) ─────────── */
+  /** 지금 뜬 제안. 상대 답을 기다리는 동안 두 번 안 보낸다 */
+  let offerOpen: 'draw' | 'again' | null = null;
+  /** 둘이 두는 판인가(사람 둘). 무승부와 기권은 여기서만 뜻이 있다 */
+  function twoHumans(): boolean {
+    const v = match?.view() ?? shadow?.v;
+    return !!v && v.seats.length === 2 && v.seats.every((s) => !s.bot) && !!online.connection && mySeat >= 0;
+  }
+
+  function paintRitual(v: MatchView<unknown>): void {
+    const live = !v.finished && !replaying && !letter;
+    $<HTMLButtonElement>('#acDraw').style.display = live && twoHumans() ? '' : 'none';
+    $<HTMLButtonElement>('#acResign').style.display = live && twoHumans() ? '' : 'none';
+    /* 색 바꿔 한 판 더: 끝난 판, 두 자리 판, 혼자거나 주인. 대회와 편지는 아님 */
+    const canSwap = v.finished && v.seats.length === 2 && !letter && !replaying && (!online.connection || online.connection.host);
+    $<HTMLButtonElement>('#acSwapColor').style.display = canSwap ? '' : 'none';
+  }
+
+  /** 제안 상자를 띄운다. 수락과 거절은 아래 단추가 답한다 */
+  function showOffer(what: 'draw' | 'again', from: string): void {
+    offerOpen = what;
+    $<HTMLElement>('#acOfferSay').textContent = t(what === 'draw' ? 'arcade.offer.draw' : 'arcade.offer.again', { who: from });
+    $<HTMLElement>('#acOffer').style.display = '';
+    blip('start');
+  }
+  function hideOffer(): void {
+    offerOpen = null;
+    $<HTMLElement>('#acOffer').style.display = 'none';
+  }
+
+  /** 주인이 받는 판 밖의 손. 손님이 보낸 것도, 주인 자신의 것도 여기로 */
+  function onMeta(seat: number, meta: string): void {
+    if (!match) return;
+    const v = match.view();
+    const who = v.seats[seat]?.name ?? '';
+    const other = 1 - seat;
+    switch (meta) {
+      case 'draw':
+        /* 상대에게 묻는다. 상대가 주인이면 상자를, 손님이면 소식을 */
+        if (other === 0) showOffer('draw', who);
+        else online.connection?.say({ kind: 'offer', what: 'draw', from: who });
+        break;
+      case 'accept-draw':
+        hideOffer();
+        match.end(v.seats.map(() => 0), { key: 'arcade.result.agreed' });
+        break;
+      case 'decline-draw':
+      case 'decline-again':
+        hideOffer();
+        if (seat === 0) online.connection?.say({ kind: 'declined' });
+        else say(t('arcade.offer.declined'), 'warn');
+        break;
+      case 'resign':
+        match.end(v.seats.map((_, i) => (i === seat ? 0 : 1)), { key: 'arcade.result.resign', params: { who } });
+        break;
+      case 'again':
+        if (other === 0) showOffer('again', who);
+        else online.connection?.say({ kind: 'offer', what: 'again', from: who });
+        break;
+      case 'accept-again':
+        hideOffer();
+        startTogether(undefined, true);
+        break;
+      default:
+        if (meta.startsWith('emote:')) {
+          const text = meta.slice(6);
+          mdd.sayAs(seat, text);
+          online.connection?.say({ kind: 'emote', seat, text });
+        }
+        break;
+    }
+  }
+
+  /** 내 손. 주인이면 바로 처리, 손님이면 주인에게 보낸다 */
+  function meta(what: string): void {
+    if (!online.connection) return;
+    if (online.connection.host) onMeta(mySeat, what);
+    else online.connection.act({ meta: what });
+  }
+
+  $<HTMLButtonElement>('#acDraw').onclick = (): void => {
+    if (offerOpen) return;
+    offerOpen = 'draw';
+    say(t('arcade.offer.sent'), 'ok');
+    meta('draw');
+  };
+  $<HTMLButtonElement>('#acResign').onclick = (): void => meta('resign');
+  $<HTMLButtonElement>('#acSwapColor').onclick = (): void => {
+    if (!gameId) return;
+    if (!online.connection) {
+      startSolo(gameId, true);
+      return;
+    }
+    if (offerOpen) return;
+    offerOpen = 'again';
+    say(t('arcade.offer.sent'), 'ok');
+    meta('again');
+  };
+  $<HTMLButtonElement>('#acOfferYes').onclick = (): void => {
+    const what = offerOpen;
+    hideOffer();
+    if (what === 'draw') meta('accept-draw');
+    else if (what === 'again') meta('accept-again');
+  };
+  $<HTMLButtonElement>('#acOfferNo').onclick = (): void => {
+    const what = offerOpen;
+    hideOffer();
+    if (what === 'draw') meta('decline-draw');
+    else if (what === 'again') meta('decline-again');
+  };
+
+  /** 무를 수 있는 판인가. 혼자, 봇 상대, 다시보기 아님, 편지 아님, 판 놀이 */
+  function canUndo(): boolean {
+    /* 판류와 혼자 하는 놀이. 솔리테어는 레퍼런스(solitr.com)도 Undo 를 머리 줄에 둠
+       남과 붙는 판에서는 상대 수까지 되감기므로 안 엶 */
+    const card = cardById(gameId);
+    const solo = card?.seats?.[1] === 1;
+    return !!match && !online.connection && !letter && !replaying && tutor.at === null && (card?.kind === 'board' || solo) && match.tape.length > 0 && !match.view().finished;
+  }
+  function paintUndo(): void {
+    const btn = container.querySelector<HTMLButtonElement>('#acUndo');
+    if (btn) btn.style.display = canUndo() ? '' : 'none';
+    paintHint();
+  }
+  function undo(): void {
+    if (!canUndo() || !match) return;
+    match.rewind(1);
+    blip('tap');
+    paintUndo();
+    mdd.castSay(1 - mySeat, 'undo');
+  }
+
+  function paintScene(id: string): void {
+    /* 카드 무늬 고르기 (감사 D4). 값과 저장은 deck.ts 에 다 있었고 고르는 자리만 없었다. 카드 갈래에서만 */
+    const deckBtn = container.querySelector<HTMLButtonElement>('#acDeck');
+    if (deckBtn) {
+      const cardGame = cardById(id)?.kind === 'card';
+      deckBtn.style.display = cardGame ? '' : 'none';
+      if (cardGame) deckBtn.textContent = t('arcade.btn.deck') + '. ' + t(deckSkin().nameKey);
+    }
+    const btn = container.querySelector<HTMLButtonElement>('#acScene');
+    if (!btn) return;
+    const on = dim() === '3d' && !!cardById(id)?.d3;
+    btn.style.display = on ? '' : 'none';
+    const em = container.querySelector<HTMLButtonElement>('#acEmote');
+    if (em) em.style.display = on && mdd.on() ? '' : 'none';
+    if (!on) $<HTMLElement>('#acEmotes').hidden = true;
+    mdd.paint();
+    for (const [sel, key] of [['#acCoords', 'karmolab.arcade.coords'], ['#acNums', 'karmolab.arcade.numbers']] as const) {
+      const b = container.querySelector<HTMLButtonElement>(sel);
+      if (!b) continue;
+      /* 좌표와 수 번호는 평면에도 있다(2026-08-31). 판놀이면 표현과 무관하게 */
+      b.style.display = cardById(id)?.kind === 'board' ? '' : 'none';
+      let v = false;
+      try {
+        v = localStorage.getItem(key) === 'on';
+      } catch {
+        /* 못 읽으면 꺼짐 */
+      }
+      b.setAttribute('aria-pressed', v ? 'true' : 'false');
+    }
+    btn.textContent = t(specOf(sceneOf(id)).label);
+  }
+
+  function paintDim(id: string): void {
+    const btn = container.querySelector<HTMLButtonElement>('#acDim');
+    if (!btn) return;
+    const has = !!cardById(id)?.d3;
+    btn.style.display = has ? '' : 'none';
+    const on3d = dim() === '3d';
+    btn.textContent = on3d ? '3D' : '2D';
+    btn.setAttribute('aria-pressed', String(on3d));
+  }
+
+  function sendAct(a: unknown): void {
+    /* 구경꾼의 손은 여기서 멈춘다. 주인도 자리 없는 사람의 수는 흘리지만, **화면이 반응하면
+       사람은 자기가 두고 있다고 믿는다**. 막는 자리는 손이 나가기 전이어야 한다. */
+    if (watching) return;
+    /* 배우는 중이면 정답 자리만 먹는다 */
+    if (tutor.at !== null) {
+      const cell = (a as { cell?: number } | null)?.cell;
+      if (typeof cell === 'number') tutorPlay(cell);
+      return;
+    }
+    /* 복기 중 판을 누르면 Try Play. 그 수까지 굴린 살아 있는 판에서 이어 둔다 */
+    if (review && !review.branch) {
+      if (!branchFrom(review.at)) return;
+    } else if (replaying) return;
+    /* 편지 판이면 **내 차례에 한 수만** 둔다. 두고 나면 링크가 새로 나온다. */
+    if (letter) {
+      if (turnOf(letter) !== mySeat || match?.view().finished) return;
+      const before = JSON.stringify(match?.view().state);
+      match?.dispatch(mySeat, a);
+      if (JSON.stringify(match?.view().state) === before) return; /* 못 두는 수는 안 적는다 */
+      letter = { ...letter, moves: [...letter.moves, a] };
+      blip('tap');
+      buzz('tap');
+      paintLetter();
+      return;
+    }
+    /* 놀이마다 소리를 붙이지 않는다. **손이 지나가는 자리가 여기 하나**라, 여기서 울리면
+       51개가 한꺼번에 소리를 얻는다(게임 파일은 소리를 몰라도 된다). */
+    blip('tap');
+    if (match) match.dispatch(mySeat, a);
+    else online.connection?.act({ a: a as Json });
+  }
+
+  function beginMatch(id: string, seats: SeatSpec[], seed: number, want?: number, mine = 0, run = nextEpoch()): void {
+    const g = gameById(id);
+    /* 조각이 아직이면 **받아서 다시 들어온다** (TASK-KL-242 쪼개기). 부르는 자리가 예닐곱인데
+       저마다 기다리게 하면 언젠가 한 곳을 빠뜨린다. 문을 하나로 두고 여기서만 기다린다. */
+    if (!g) {
+      void ensureGame(id).then(() => {
+        if (run === epoch && gameById(id)) beginMatch(id, seats, seed, want, mine, run);
+      });
+      return;
+    }
+    gameId = id;
+    mySeat = mine;
+    offerOpen = null;
+    $<HTMLElement>('#acOffer').style.display = 'none';
+    watching = false;
+    /* 빈 자리를 **이름 있는 사람**으로 채운다 (TASK-KL-264). 커널이 채우면 봇 1이 되는데,
+       그건 자리를 채운 것이지 같이 논 것이 아니다. 손버릇도 여기서 정해 판 내내 지킨다. */
+    /* 인원은 **판이 아니라 오락실이** 정한다 (`seating.ts`). 최솟값으로 채우면 1명부터인
+       판 17개가 혼자 열었을 때 봇 없이 혼자 돈다. 경주에 상대가 없었다(F1 실측). */
+    /* 편을 가른 판은 인원을 편이 정한다(넷). 그 밖에는 오락실이 정한다(`seating.ts`). */
+    const need = Math.max(0, (want ?? partySize(g)) - seats.length);
+    const crew = pickBots(need);
+    /* 판놀이는 저택 사람이 앉는다(MDD). 단계가 사람을 고른다(임시 대응, `cast.ts`) */
+    /* 단계(`ai`)가 있는 놀이 전부(오목, 야추). 봇이 여럿이면 남은 사람도 차례로 앉는다(야추는 넷까지). MDD 스위치를 따른다 */
+    if (mdd.on() && crew.length && (cardById(id)?.kind === 'board' || SETUPS[id]?.some((c) => c.key === 'ai'))) {
+      const first = castOfLevel(Number(optsFor(id).ai) || 3);
+      const rest = Object.values(CAST).filter((c) => c.slug !== first.slug);
+      crew[0] = { ...crew[0], name: first.name };
+      for (let i = 1; i < crew.length && i - 1 < rest.length; i += 1) crew[i] = { ...crew[i], name: rest[i - 1].name };
+    }
+    const personas: Record<number, BotPersona> = {};
+    crew.forEach((b, i) => {
+      personas[seats.length + i] = b;
+    });
+    const withCrew: SeatSpec[] = [...seats, ...crew.map((b) => ({ name: b.name, bot: true }))];
+
+    /* **어제의 나**를 마지막 자리에 앉힌다 (TASK-KL-264 A3). 고스트는 봇의 한 종류라
+       여기 한 줄이면 끝난다. 자리도 점수도 결과 화면도 이미 있는 것을 쓴다.
+       혼자 놀 때만. 여럿이 있는 방에 내 지난 판을 끼워 넣으면 자리가 하나 줄어든다. */
+    /* 판놀이(오목처럼 둘이 번갈아 두는 것)에는 안 앉힌다. 고스트는 남의 판 수를 시각대로 흉내 낼 뿐이라
+       판놀이에서는 엉뚱한 자리를 찌르다 수가 떨어지면 가만히 있고, 판이 안 끝난다(2026-08-30 실측) */
+    const past = !online.connection && cardById(id)?.kind !== 'board' ? bestOf(id) : null;
+    /* 끝나면 `noteBest` 가 덮으므로 **시작할 때** 챙겨 둔다. 결과에 어제 N을 적으려면 필요하다. */
+    session.lastBest = bestOf(id)?.score ?? null;
+    const level = levelNow();
+    let def = withBotLevel(g, level, personas);
+    if (past && withCrew.length > seats.length) {
+      const gseat = withCrew.length - 1;
+      withCrew[gseat] = { name: GHOST_NAME, bot: true };
+      def = withGhost(def, gseat, past as never) as typeof def;
+    }
+    noteRecent(id);
+    match = new Match(def, seed, withCrew, matchOpts(id)) as Match<unknown, unknown>;
+    resetMatchSignals();
+    /* 되살릴 재료. 씨앗과 자리. 이 둘과 누른 것이면 판이 다시 만들어진다(`replay.ts`). */
+    session.recipe = { seed, seats: withCrew, personas, level, def: def as GameDef<unknown, unknown> };
+    mdd.clearBubbles();
+    withCrew.forEach((sq, i) => { if (sq.bot && castByName(sq.name)) window.setTimeout(() => { if (match) mdd.sayAs(i, lineOf(castByName(sq.name) as NonNullable<ReturnType<typeof castByName>>, 'hello', withCrew[mine]?.name ?? '')); }, 900); });
+    tape = null;
+    endReview(false);
+    replaying = false;
+    shadow = null;
+    mountView(id);
+    againBtn.style.display = 'none';
+    show('play');
+    t0 = performance.now();
+    cancelAnimationFrame(raf);
+    loop();
+    /* 판이 서면 무대에 초점을 준다. 키를 누를 곳이 어디인지 화면이 말해 줘야 한다.
+       `preventScroll` 없이 부르면 폰에서 화면이 무대로 튄다. */
+    keyAt = -1;
+    $<HTMLElement>('#acStage').focus({ preventScroll: true });
+    Toolbox.trackUse?.(id);
+    /* 안 해 본 것 먼저가 성립하려면 해 본 것을 적어야 한다 (`plays.ts`). */
+    notePlay(id);
+  }
+
+  /**
+   * 판 시작 3초 (TASK-KL-264).
+   *
+   * **51개가 한꺼번에 얻는다**. 껍데기에서 하니 게임 파일은 이걸 모른다. 규칙 한 줄은
+   * 로비에 이미 적혀 있는 그 문장을 그대로 쓴다(두 벌 적으면 갈라진다).
+   *
+   * 왜 3초인가: 처음 여는 놀이는 규칙을 읽을 틈이 있어야 하고, 두 번째부터는 그 3초가
+   * 이제 시작한다는 신호가 된다. 커널은 이 시간 동안 아예 안 돈다. 덮개를 씌운 채로
+   * 시계를 돌리면 반응 측정 같은 놀이는 시작하자마자 지고 있다.
+   */
+  /** 세는 중에 나가면 물린다. 안 그러면 로비로 돌아간 뒤에 판이 저 혼자 시작한다(실측). */
+  let dropIntro: (() => void) | null = null;
+
+  function withIntro(id: string, go: () => void): void {
+    /* **세는 동안 받는다** (TASK-KL-242 쪼개기). 셋, 둘, 하나 3초가 그대로 조각 받는 시간이
+       되어, 사람 눈에는 기다림이 하나도 안 는다. 못 받아도 `beginMatch` 가 한 번 더 기다린다. */
+    void ensureGame(id);
+    const introEl = $<HTMLElement>('#acIntro');
+    const numEl = $<HTMLElement>('#acIntroNum');
+    $<HTMLElement>('#acIntroIcon').textContent = iconOf(id);
+    $<HTMLElement>('#acIntroName').textContent = t('arcade.game.' + id + '.name');
+    $<HTMLElement>('#acIntroDesc').textContent = t('arcade.game.' + id + '.desc');
+    /* 입체 방으로 들어가는 판이면 인트로도 그 방의 종이 한 장. 보라 숫자와 이모지는 그 방에 없다(사용자 지적) */
+    const roomBound = dim() === '3d' && !!cardById(id)?.d3;
+    introEl.classList.toggle('ac-intro-room', roomBound);
+    /* 방으로 가는 판이면 소리도 방 것(나무, 풍경). 인트로 셋, 둘, 하나부터 */
+    setBlipVoice(roomBound ? 'room' : 'default');
+    /* 판은 평면이든 입체든 콘텐츠 칸을 다 씀(2026-09-01 사용자 확정). 방 표현만 폈더니
+       나머지 마흔여섯 판이 가운데 좁은 상자에 갇혀 있었음 */
+    fill(true);
+    /* 입체 조각도 셋둘하나 동안 미리 받는다. 안 받으면 판이 서고 나서 기다린다 */
+    if (roomBound) void ensureView3d(id);
+    introEl.style.display = '';
+    /* 지난 판의 결과와 한 판 더를 치운다. 안 치우면 다음 판을 세는 동안 지난 판이
+       아직 안 끝난 것처럼 보인다(대회에서 다음 판이 안 넘어가는 것처럼 보였다). */
+    againBtn.style.display = 'none';
+    swapBtn.style.display = 'none';
+    replayBtn.style.display = 'none';
+    hideResult();
+    say('');
+    $<HTMLElement>('#acIntroSkip').textContent = t('arcade.intro.skip');
+    let left = 3;
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      stopTick();
+      introEl.style.display = 'none';
+      introEl.onclick = null;
+      go();
+    };
+    /* 두 번째부터는 규칙을 이미 안다. 누르면 바로 시작한다. */
+    introEl.onclick = finish;
+    dropIntro = (): void => {
+      done = true;
+      stopTick();
+      introEl.style.display = 'none';
+      introEl.onclick = null;
+    };
+    numEl.textContent = String(left);
+    blip('start');
+    // 시작 카운트다운도 보이는 동안만. 안 보는 사이에 판이 시작돼 있으면 지고 들어간다.
+    const stopTick = intervalWhileVisible(() => {
+      left -= 1;
+      if (left > 0) {
+        numEl.textContent = String(left);
+        blip('tap');
+        return;
+      }
+      finish();
+    }, 900);
+    Toolbox.onDispose?.(stopTick);
+  }
+
+  /* ── 편지로 두기 (TASK-KL-264 D5) ─────────────────────────────
+   *
+   * 방을 안 연다. 판 전체가 링크 안에 있고, **한 수 두면 새 링크가 나온다.**
+   * 그래서 이 자리에는 그물망도 봇도 없다. 사람 둘이 번갈아 둘 뿐이다.
+   */
+  let letter: Letter | null = null;
+  /**
+   * 배우기 시작. 봇이 안 두는 판을 세우고 첫 장을 깖
+   * 씨앗은 아무거나. 장면은 `dispatch` 로 심으므로 난수가 판을 안 바꿈
+   */
+  function startTutor(id: string, run = nextEpoch()): void {
+    const g = gameById(id);
+    if (!g) {
+      void ensureGame(id).then(() => { if (run === epoch && gameById(id)) startTutor(id, run); });
+      return;
+    }
+    online.leave();
+    plan = null;
+    letter = null;
+    watching = false;
+    endReview(false);
+    tutor.start();
+    gameId = id;
+    mySeat = 0;
+    show('play');
+    mountView(id);
+    layTutor();
+  }
+
+  /** 그 장의 장면을 깐다. 커널을 새로 세우고 돌을 심는다 */
+  function layTutor(): void {
+    const g = gameById(gameId);
+    if (!g || tutor.at === null) return;
+    const lesson = tutor.lesson;
+    if (!lesson) {
+      /* 다 배웠으면 곧바로 한 판. 로비로 돌려보내면 처음부터 다시 고른다 */
+      $<HTMLElement>('#acLesson').hidden = true;
+      const id = gameId;
+      cancelAnimationFrame(raf);
+      match = null;
+      say(t('arcade.tutor.done'), 'ok');
+      tutor.finish(() => startSolo(id));
+      return;
+    }
+    /* 봇이 없는 판. 배우는 동안은 상대가 두지 않는다 */
+    const def = { ...g, bot: () => null } as typeof g;
+    /* 가르치는 자리. MDD 를 끄면 캐릭터 이름 대신 중립 이름 */
+    const seats: SeatSpec[] = [{ name: myName(), bot: false }, { name: t(mdd.on() ? 'arcade.tutor.teacher' : 'arcade.tutor.teacher.plain'), bot: true }];
+    cancelAnimationFrame(raf);
+    match = new Match(def, 1, seats, { size: TUTOR_SIZE, renju: true, limit: 0, ai: 1 }) as Match<unknown, unknown>;
+    resetMatchSignals();
+    session.recipe = { seed: 1, seats, personas: {}, level: 'normal', def: def as GameDef<unknown, unknown> };
+    mdd.clearBubbles();
+    hintAt = null;
+    /* 돌 심기. 차례를 번갈아 맞추려고 빈 곳을 채우는 대신 **그 색 차례일 때만** 둔다 */
+    const want = lesson.board.slice();
+    for (let guard = 0; guard < 200 && want.length; guard += 1) {
+      const turn = (match.view().state as { turn?: number }).turn ?? 0;
+      const k = want.findIndex((b) => b.who === turn + 1);
+      const pick = k >= 0 ? k : 0;
+      const b = want.splice(pick, 1)[0];
+      match.dispatch(b.who - 1, { cell: cellOf(b.x, b.y) });
+    }
+    /* 내 차례(흑)가 아니면 한 수 더 심어 맞춘다. 장면 표가 흑 차례로 끝나게 짜 두는 것이 먼저 */
+    /* 장면 심기는 사람이 둔 것이 아니다. 알림과 컷인을 안 깨운다 */
+    session.seenMoves = match.moves;
+    mdd.clearBubbles();
+    $<HTMLElement>('#acCutin').hidden = true;
+    const box = $<HTMLElement>('#acLesson');
+    box.hidden = false;
+    $<HTMLElement>('#acLessonNo').textContent = `${tutor.at + 1} / ${LESSONS.length}`;
+    $<HTMLElement>('#acLessonSay').textContent = t(lesson.say);
+    $<HTMLElement>('#acLessonQuit').textContent = t('arcade.btn.quit');
+    t0 = performance.now() - match.clock();
+    loop();
+    paintHint();
+  }
+
+  /** 배우는 중의 한 수. 맞으면 다음 장, 틀리면 물린다 */
+  function tutorPlay(cell: number): void {
+    if (tutor.at === null || !match) return;
+    const lesson = tutor.lesson;
+    if (!lesson) return;
+    if (isAnswer(lesson, cell)) {
+      match.dispatch(mySeat, { cell });
+      blip('good');
+      tutor.advance(layTutor);
+      return;
+    }
+    $<HTMLElement>('#acLessonSay').textContent = t(lesson.miss);
+    blip('bad');
+  }
+
+  function paintLetter(): void {
+    const box = $<HTMLElement>('#acLetter');
+    if (!letter) { box.style.display = 'none'; return; }
+    box.style.display = '';
+    const mine = turnOf(letter) === mySeat;
+    const done = match?.view().finished;
+    const packed = fold(letter);
+    $<HTMLInputElement>('#acLetterUrl').value = packed ? letterLink(homePath(), packed) : '';
+    $<HTMLElement>('#acLetterSay').textContent = done
+      ? t('arcade.letter.over')
+      : !packed
+        ? t('arcade.letter.toobig')
+        : mine
+          ? t('arcade.letter.your')
+          : t('arcade.letter.sent');
+  }
+
+  /** 링크로 들어왔다. 적힌 수를 다 두고, 다음 차례면 내가 둘 수 있게 연다. */
+  function openLetter(post: Letter, run = nextEpoch()): void {
+    const g = gameById(post.game);
+    if (!g) {
+      void ensureGame(post.game).then(() => {
+        if (run === epoch && gameById(post.game)) openLetter(post, run);
+      });
+      return;
+    }
+    online.leave();
+    letter = post;
+    gameId = post.game;
+    /* **내 자리는 다음에 둘 자리다.** 링크를 받은 사람이 지금 둘 사람이므로. */
+    mySeat = turnOf(post);
+    watching = false;
+    replaying = false;
+    match = deal(g, post) as Match<unknown, unknown>;
+    resetMatchSignals();
+    session.lastBest = null;
+    shadow = null;
+    mountView(post.game);
+    show('play');
+    t0 = performance.now() - match.clock();
+    cancelAnimationFrame(raf);
+    loop();
+    paintLetter();
+  }
+
+  /** 편지 판을 새로 시작한다. 아직 아무도 안 둔 판. */
+  function startLetter(id: string): void {
+    /* 조각은 아직 없어도 된다. 새 편지 판은 이름과 씨앗만 있으면 접힌다.
+       받아 오는 것은 `openLetter` 한 곳에서만 기다린다(문을 둘로 만들지 않는다). */
+    if (!cardById(id)) return;
+    /* 편지 판은 제한시간을 안 싣는다. 며칠 뒤 여는 판에 수당 30초는 뜻이 없다 */
+    openLetter({ game: id, seed: seedFrom(id + String(Date.now())), who: [myName(), t('arcade.letter.friend')], moves: [], opts: { ...optsFor(id), limit: 0 } });
+  }
+
+  /**
+   * 편 갈라. 넷이 앉아 둘씩 나눈다 (TASK-KL-264 E1).
+   *
+   * 커널에는 아무 말도 안 한다. 자리는 그대로 각자 점수를 내고 **합치는 것만 여기서** 한다 . 
+   * 그래서 게임 파일은 편이 있다는 것을 모르고, 같은 규칙이 우리가 잘하기로 달리 놀린다.
+   */
+  function startTeam(id: string): void {
+    const card = cardById(id);
+    if (!card) return;
+    online.leave();
+    letter = null;
+    const n = Math.min(4, card.seats[1]);
+    plan = split(n);
+    const run = nextEpoch();
+    show('play');
+    withIntro(id, () =>
+      beginMatch(id, [{ name: myName(), bot: false }], seedFrom(id + String(Date.now())), n, 0, run));
+  }
+
+  /** 혼자. 그물망 없이 커널만. 빈 자리는 봇이 앉는다. */
+  function startSolo(id: string, swap = false): void {
+    online.leave();
+    plan = null;
+    show('play');
+    /* 색을 바꾸면 봇이 먼저 앉는다(0 번 = 흑). 나는 1 번 */
+    const seats: SeatSpec[] = swap
+      ? [{ name: pickBots(1)[0]?.name ?? '봇', bot: true }, { name: myName(), bot: false }]
+      : [{ name: myName(), bot: false }];
+    const run = nextEpoch();
+    withIntro(id, () => beginMatch(id, seats, seedFrom(id + String(Date.now())), undefined, swap ? 1 : 0, run));
+  }
+
+  /* ── 여럿 ────────────────────────────────────────────────────── */
+  function paintWait(code: string, host: boolean): void {
+    $<HTMLElement>('#acCode').textContent = code;
+    $<HTMLElement>('#acWaitSeats').innerHTML = [
+      '<span class="ac-seat ac-me">' + esc(myName()) + '</span>',
+      ...online.peers.map((p) => '<span class="ac-seat">' + esc(p.name) + '</span>')
+    ].join('');
+    /* 자리가 몇이고 지금 몇이 넘치는지를 **기다리는 동안** 말해 준다. 시작하고 나서
+       나는 왜 못 두지를 겪게 하면 그건 관전이 아니라 고장으로 느껴진다. */
+    const cap = rankedRun.roster?.seats ?? cardById(gameId)?.seats[1] ?? 0;
+    const over = Math.max(0, online.peers.length + 1 - cap);
+    $<HTMLElement>('#acWaitStatus').textContent =
+      rankedRun.linkTimedOut ? t('arcade.rank.nolink') :
+      (host ? t('arcade.wait.host', { n: String(online.peers.length + 1) }) : t('arcade.wait.guest')) +
+      (over > 0 ? ', ' + t('arcade.watch.over', { n: String(over) }) : '');
+    /* 등급전 방은 시작 버튼도 링크도 없음. 상대는 서버가 정함, 오면 바로 판 */
+    startBtn.style.display = host && !rankedRun.autoStart ? '' : 'none';
+    $<HTMLElement>('.ac-share').style.display = host && !rankedRun.autoStart ? '' : 'none';
+  }
+
+  /**
+   * 지난 판 몇 개. 끝의 링크를 놓쳐도 여기서 다시 엶
+   * - 로그인 안 했거나 판이 없으면 아예 안 그림
+   * - 시각은 상대 시간으로. 어제 몇 시였나보다 얼마 전인가가 먼저 읽힘
+   */
+  async function paintPast(id: string): Promise<void> {
+    const box = container.querySelector<HTMLElement>('#acPast');
+    if (!box) return;
+    const past = await myTapes(id, 3);
+    if (!past.length || container.querySelector('#acPast') !== box) return;
+    box.hidden = false;
+    box.innerHTML =
+      '<b>' + esc(t('arcade.past.title')) + '</b>' +
+      past
+        .map(
+          (x) =>
+            '<button type="button" data-tape="' + esc(x.id) + '">' +
+            esc(t('arcade.past.row', { who: x.who.join(', '), ago: agoText(x.at) })) +
+            '</button>'
+        )
+        .join('');
+    container.querySelectorAll<HTMLButtonElement>('#acPast button[data-tape]').forEach((b) => {
+      b.onclick = (): void => void openTape(String(b.dataset.tape));
+    });
+  }
+
+  /** 얼마 전인가. 분, 시간, 날 셋이면 충분 */
+  function agoText(at: number): string {
+    const secs = Math.max(0, Math.round((Date.now() - at) / 1000));
+    if (secs < 3600) return t('arcade.past.min', { n: String(Math.max(1, Math.round(secs / 60))) });
+    if (secs < 86400) return t('arcade.past.hour', { n: String(Math.round(secs / 3600)) });
+    return t('arcade.past.day', { n: String(Math.round(secs / 86400)) });
+  }
+
+  /**
+   * 내 단위와 점수 한 줄. 상세 화면을 연 뒤 물어서 채움
+   * - 못 물어보면 아무 것도 안 그림. 등급전은 있으면 좋은 것이지 없으면 안 되는 것이 아님
+   * - 한 판도 안 둔 사람에게는 첫 판 문구. 1500 이라는 숫자만 보여 주면 뜻이 없음
+   */
+  async function paintGrade(id: string): Promise<void> {
+    const box = container.querySelector<HTMLElement>('#acGrade');
+    if (!box) return;
+    const [rec, count] = await Promise.all([myRating(id), queueCount(id)]);
+    /* 그 사이에 사람이 다른 물건을 집었으면 남의 자리에 적지 않음 */
+    if (!rec || container.querySelector('#acGrade') !== box) return;
+    /* 줄에 선 사람이 있으면 그 수부터. 아무도 없는 문을 누르게 두면 안 됨 */
+    const waiting = count ? count.beginner + count.upper : 0;
+    const line = waiting > 0 ? ' ' + t('arcade.rank.queued', { n: String(waiting) }) : '';
+    /* 로그인 안 했으면 점수 대신 로그인 문. 누르면 그 자리에서 로그인 */
+    if (!rec.signedIn) {
+      box.innerHTML =
+        esc(t('arcade.rank.signin.why')) + ' <button type="button" id="acSignIn">' + esc(t('arcade.rank.signin.go')) + '</button>' +
+        (line ? '<b class="ac-queued">' + esc(line.trim()) + '</b>' : '');
+      const btn = container.querySelector<HTMLButtonElement>('#acSignIn');
+      if (btn) btn.onclick = host.signIn;
+      return;
+    }
+    if (rec.games === 0) {
+      box.textContent = t('arcade.rank.first') + line;
+      return;
+    }
+    const g = gradeOf(rec.rating);
+    const name = t('arcade.rank.tier.' + g.tier) + (g.level ? ' ' + g.level : '');
+    /**
+     * 아직 자리를 찾는 중 (2026-09-01, 레퍼런스 대조)
+     *
+     * - 판이 적으면 점수가 크게 흔들림. 우리 K값이 20판 미만 40, 그 뒤 32
+     * - 체스판들도 같은 자리에 임시(provisional)를 붙인다. lichess 는 대개 15에서 20판,
+     *   그동안 점수가 큰 걸음으로 움직여 제자리를 빨리 찾게 함
+     * - 안 적으면 다섯 판 둔 사람이 그 단위를 제 실력으로 읽음. 그건 거짓말
+     */
+    const settling = rec.settleGames !== null && rec.games < rec.settleGames;
+    box.innerHTML =
+      '<b>' + esc(name) + '</b> ' +
+      esc(t('arcade.rank.record', { n: String(rec.rating), games: String(rec.games), wins: String(rec.wins) })) +
+      (settling
+        ? ', ' + esc(t('arcade.rank.settling', { n: String(rec.games), of: String(rec.settleGames) }))
+        : g.toNext !== null
+          ? ', ' + esc(t('arcade.rank.tonext', { n: String(g.toNext) }))
+          : '') +
+      (line ? '<b class="ac-queued">' + esc(line.trim()) + '</b>' : '');
+  }
+
+  /**
+   * 끝난 등급전 판을 서버에 두고 복기 링크를 보여 줌
+   * - 양쪽이 각자 보냄. 서버가 한 판에 하나만 적고 같은 id 를 돌려줌
+   * - 못 올리면 링크 자리를 아예 안 그림. 링크는 있으면 좋은 것
+   */
+  async function keepTape(): Promise<void> {
+    const m = rankedRun.paired;
+    const box = container.querySelector<HTMLElement>('#acOverTape');
+    if (!m || !box) return;
+    /* 손님에게는 되살릴 것이 없음. 주인이 올린 뒤 코드로 링크만 물음 */
+    const id = tape ? await saveTape(m.code, tape) : await findTape(m.code);
+    if (!id || rankedRun.paired !== m) return;
+    box.hidden = false;
+    box.innerHTML = '<button type="button" id="acTapeCopy">' + esc(t('arcade.tape.copy')) + '</button>';
+    const btn = container.querySelector<HTMLButtonElement>('#acTapeCopy');
+    if (btn) btn.onclick = (): void => {
+      void Toolbox.copyText?.(tapeLink(id), { message: t('arcade.copy.done') });
+    };
+  }
+
+  /**
+   * 링크에 실린 패보를 편다. 판을 되살려 복기 화면으로
+   * - 자리와 옵션까지 서버가 들고 있어 그때 그 판이 그대로 펴짐
+   * - 없는 패보면 조용히 로비. 남의 주소를 잘못 눌렀을 뿐
+   */
+  async function openTape(id: string): Promise<boolean> {
+    const raw = (await loadTape(id)) as Tape<unknown> | null;
+    if (!raw || !raw.game) return false;
+    /* 규칙 파일을 먼저 받아야 함. 안 받으면  가 아직 없음을 돌려줌(실측: 빈 화면) */
+    await ensureGame(raw.game);
+    if (!gameById(raw.game)) return false;
+    gameId = raw.game;
+    mountView(raw.game);
+    session.recipe = { seed: raw.seed, seats: raw.seats, personas: {}, level: 'normal', def: null };
+    tape = raw;
+    mySeat = -1;
+    watching = true;
+    show('play');
+    startReview();
+    return true;
+  }
+
+  /* 등급전 한 수 제한과 임시 경계는 **서버 규칙이 내려 줌** (감사 B6). 전에는 60 과 20 을 여기 적어
+     서버 K 경계와 어긋날 자리였음. 짝이 나면 그 답의 값(`moveLimitSec`), 점수를 물으면 그 답의 값(`settleGames`).
+     초과하면 커널이 상대 승으로 끝냄(`gomoku.ts` 의 `tick`). 친선전과 혼자 판은 사람이 고름 */
+  const rankedRun = new RankedRun();
+
+  /** 이 판에 쓸 옵션. 등급전이면 시간 제한을 덮어씀 */
+  function matchOpts(id: string): ReturnType<typeof optsFor> {
+    const base = optsFor(id);
+    return (rankedRun.paired || rankedRun.autoStart) && rankedRun.limit ? { ...base, limit: rankedRun.limit } : base;
+  }
+
+  /**
+   * 짝이 났는데 못 붙는 경우 (2026-09-01, 레퍼런스 대조)
+   *
+   * 판은 브라우저끼리(nostr 중계로 짝짓고 WebRTC 로) 돈다. 그런데 **누구나 붙는 것이 아니다**:
+   * 제작사들 실측으로 10에서 30%가 직접 연결에 실패해 릴레이(TURN)로 넘어간다. 대칭 NAT 뒤가
+   * 11%, ICE 실패의 85%가 NAT 와 방화벽 탓. 우리는 TURN 이 없으니 그만큼은 못 붙음.
+   * 서버가 짝을 지어 줬는데 못 붙으면 사람은 빈 판 앞에서 영영 기다림. 그 자리에 말을 줌
+   */
+  function stopLinkWatch(): void {
+    rankedRun.stopLinkWatch();
+  }
+
+  /** 매칭부터 실제 판 시작까지 감시. 다인전의 일부 연결도 대기 상태 */
+  function watchLink(): void {
+    stopLinkWatch();
+    rankedRun.watchLink(() => {
+      if (!rankedRun.paired || match) return;
+      const word = t('arcade.rank.nolink');
+      /* 아직 판이 안 떴으면 대기 화면에 적는다. 판 위의 띠는 그때 안 보인다 */
+      const waiting = $<HTMLElement>('#acWait').style.display !== 'none';
+      if (waiting) {
+        $<HTMLElement>('#acWaitStatus').textContent = word;
+      } else {
+        const bar = container.querySelector<HTMLElement>('#acGoneBar');
+        if (bar) {
+          bar.textContent = word;
+          bar.hidden = false;
+        }
+      }
+      say(word, 'warn');
+    });
+  }
+
+  /**
+   * 등급전 결과를 서버에 보고
+   * - 점수 높은 자리 순서로 적고 동점자는 한 자리에 묶음
+   * - 양쪽이 각자 보냄. 한쪽 말만으로는 점수가 안 움직임
+   * - 못 보내도 판은 이미 끝났음. 조용히 넘어감
+   */
+  async function tellRanked(v: MatchView<unknown>, draw: boolean): Promise<void> {
+    const m = rankedRun.paired;
+    const outcome = rankedRun.roster?.outcomeFor(v.seats.map((seat) => seat.score));
+    if (!m || mySeat < 0 || !outcome) return;
+    /* 먼저 보고한 쪽은 그 자리에서 답을 못 받음. 상대가 아직 안 보냈기 때문
+       - 같은 보고를 다시 던져 확인. 서버는 같은 판을 두 번 안 적고 결과만 돌려줌
+       - 세 번(약 12초)까지. 그 안에 상대가 안 보내면 점수는 그대로 대기 */
+    for (let tries = 0; tries < 4; tries++) {
+      if (tries > 0) await new Promise((r) => setTimeout(r, 4000));
+      if (rankedRun.paired !== m) return;
+      const said = await reportResult(m, outcome);
+      if (!said) return;
+      if (said.disagreed) {
+        say(t('arcade.rank.disagreed'), 'warn');
+        return;
+      }
+      /* 서버가 패보로 다시 세어 보고 어긋난 판. 점수가 안 움직였다는 것을 사람이 알아야 함 */
+      if (said.forged) {
+        say(t('arcade.rank.forged'), 'warn');
+        return;
+      }
+      if (said.applied) {
+        const d = said.delta ?? 0;
+        /* 왜 이 점수인가를 같이 적는다. 폭이 깎였는데 말이 없으면 셈이 틀린 것으로 읽힘 */
+        const why =
+          (said.damped ? ' ' + t('arcade.rank.damped') : '') +
+          (said.verified ? ' ' + t('arcade.rank.verified') : '');
+        say(
+          t('arcade.rank.applied', { d: (d > 0 ? '+' : '') + String(d), n: String(said.rating ?? 0) }) + why,
+          d >= 0 ? 'ok' : 'warn'
+        );
+        return;
+      }
+      if (tries === 0) say(t('arcade.rank.waiting.other'));
+    }
+    /* 여기까지 왔으면 상대 보고가 끝내 안 옴. 조용히 두면 점수가 붙은 줄 앎 */
+    if (rankedRun.paired === m) say(t('arcade.rank.nopoint'), 'warn');
+  }
+
+  /** 등급전 줄. 서 있는 동안만 */
+
+  function maybeAutoStart(): void {
+    if (!rankedRun.autoStart || match || !rankedRun.roster || online.peers.length < rankedRun.roster.seats - 1 || !rankedRun.roster.ready) return;
+    rankedRun.autoStart = false;
+    stopLinkWatch();
+    startTogether();
+  }
+
+  function openRoom(id: string, publicly = false, fixed?: string): void {
+    /* 이미 방을 들고 있으면 새로 파지 않는다. 그게 방 유지의 전부다. */
+    if (online.connection?.host) {
+      startTogether(id);
+      return;
+    }
+    const code = fixed ?? makeCode();
+    /* 같이 찾기로 연 방만 목록에 올린다. 같이는 그대로 링크 아는 사람만이다. */
+    online.closeListing();
+    /* 값이 아니라 **부를 것**을 준다. 사람이 들어오고 판이 시작된 것이 그대로 올라가게 */
+    online.listing = publicly
+      ? holdRoom(() => ({
+          code,
+          game: id,
+          host: myName(),
+          /* 나까지 세어야 사람 수다. peers 는 나 말고 */
+          seats: online.peers.length + 1,
+          playing: !!match
+        }))
+      : null;
+    gameId = id;
+    online.peers = [];
+    show('wait');
+    $<HTMLInputElement>('#acUrl').value = inviteLink(homePath(), code);
+    paintWait(code, true);
+    /* P2P 조각은 여기서 처음 받는다. 받는 사이 나갔으면(세대가 바뀜) 방을 안 연다 */
+    const e = epoch;
+    void ensureNet().then((connect) => {
+    if (e !== epoch || online.connection) return;
+    online.connection = connect(code, true, myName(), {
+      onPeers: (list) => {
+        const was = online.peers.length;
+        online.peers = list;
+        paintWait(code, true);
+        paintRoom();
+        if (was > 0 && !list.length) rivalGone();
+        /* 사람이 드나든 그 순간에 알린다. 주기를 기다리면 초대 카드가 한동안 거짓말을 함 */
+        if (was !== list.length) online.listing?.poke();
+        /* 등급전: 서버가 붙여 준 상대 도착 시 즉시 시작. 둘째 사람 대기 없음 */
+        maybeAutoStart();
+      },
+      onAct: (peerId, data) => {
+        const meta = (data as { meta?: string }).meta;
+        if (rankedRun.roster?.acceptPeerMeta(peerId, meta)) { maybeAutoStart(); return; }
+        const seat = online.seatOf[peerId];
+        if (seat === undefined) return;
+        if (meta) {
+          onMeta(seat, meta);
+          return;
+        }
+        match?.dispatch(seat, (data as { a?: unknown }).a);
+      },
+      onSync: () => {
+        /* 주인은 남의 판을 안 받는다 */
+      },
+      onSay: () => {
+        /* 주인은 제 소식을 안 받는다 */
+      }
+    });
+    }, () => say(t('arcade.room.nonet'), 'warn'));
+  }
+
+  /* ── 등급전 ────────────────────────────────────────────────────
+   *
+   * - 줄서기 -> 서버(KarmoLab 봇)가 같은 점수 방의 둘을 붙여 방 코드 하나
+   * - 먼저 선 쪽이 주인. 그 코드로 방을 열고 상대 도착 시 시작 버튼 없이 바로 판
+   * - 서버가 죽으면 여기만 멈춤. 같이, 같이 찾기는 그대로 */
+  const roomLabel = (room: RankRoom): string => t('arcade.rank.room.' + room);
+
+  /**
+   * 등급전 상대가 창을 닫음
+   * - 사실만 알림. 이겼다 졌다는 안 정함. 한쪽 말로 점수를 안 매기는 규칙과 같은 자리
+   * - 점수는 양쪽 보고가 맞아야 움직임. 상대가 안 돌아오면 그 판은 점수 없이 끝
+   * - 방치(자기 차례에 안 두는 것) 처리는 아직 사용자 결정 대기. 여기서 안 정함
+   */
+  function rivalGone(): void {
+    if (!rankedRun.paired) return;
+    const bar = container.querySelector<HTMLElement>('#acGoneBar');
+    if (!bar) return;
+    bar.textContent = t('arcade.rank.gone');
+    bar.hidden = false;
+  }
+
+  /** 알림 띠 접기. 새 판을 열 때 */
+  function hideGoneBar(): void {
+    const bar = container.querySelector<HTMLElement>('#acGoneBar');
+    if (bar) bar.hidden = true;
+  }
+
+  /** 기다리는 동안 한 줄. 방, 같은 방 인원, 기다린 시간 */
+  function paintRankWait(): void {
+    const secs = Math.max(0, Math.round((Date.now() - rankedRun.since) / 1000));
+    $<HTMLElement>('#acCode').textContent = roomLabel(rankedRun.room);
+    $<HTMLElement>('#acWaitStatus').textContent =
+      t('arcade.rank.waiting', { n: String(rankedRun.others) }) +
+      ', ' + t('arcade.rank.waited', { t: clockText(secs * 1000) }) +
+      (rankedRun.limit ? ', ' + t('arcade.rank.limit', { n: String(rankedRun.limit) }) : '');
+  }
+
+  function startRanked(id: string): void {
+    if (online.connection) quit();
+    hideGoneBar();
+    gameId = id;
+    online.peers = [];
+    show('wait');
+    rankedRun.reset();
+    rankedRun.startWaiting(paintRankWait);
+    $<HTMLElement>('#acWaitSeats').innerHTML = '<span class="ac-seat ac-me">' + esc(myName()) + '</span>';
+    paintRankWait();
+    /* 나가기가 로비로 가는 문이 아니라 줄에서 빠지는 문임을 글자로 */
+    $<HTMLElement>('#acWaitQuit').textContent = t('arcade.rank.leave');
+    startBtn.style.display = 'none';
+    $<HTMLElement>('.ac-share').style.display = 'none';
+    rankedRun.queue = enterQueue(id, myName(), {
+      onWaiting: (room, others, limitSec) => {
+        rankedRun.limit = limitSec;
+        rankedRun.room = room;
+        rankedRun.others = others;
+        paintRankWait();
+      },
+      onMatched: (m) => {
+        rankedRun.queue = null;
+        rankedRun.stopWaiting();
+        rankedRun.paired = { code: m.code, you: m.you, ids: m.ids, seat: m.seat };
+        rankedRun.limit = m.moveLimitSec;
+        rankedRun.roster = new RankedRoster(rankedRun.paired, m.host);
+        watchLink();
+        if (m.host) {
+          /* 등급전 방은 링크 안 나눔. 셋째가 들어오면 판이 아니라 구경 */
+          rankedRun.autoStart = true;
+          openRoom(id, false, m.code);
+        } else {
+          /* 손님 화면 올리기는 지금 놀이와 다를 때만 열림. 미리 채운 이름 비우기
+             (실측: 안 비우면 손님 창에 판이 영영 안 뜸) */
+          gameId = '';
+          joinRoomAs(m.code);
+        }
+        $<HTMLElement>('#acWaitStatus').textContent = t('arcade.rank.matched', { name: m.opponent });
+      },
+      onDown: () => {
+        rankedRun.queue = null;
+        say(t('arcade.rank.down'), 'warn');
+        quit();
+      },
+      onNeedSignIn: () => {
+        rankedRun.queue = null;
+        quit();
+        say(t('arcade.rank.signin.why'), 'warn');
+        host.signIn();
+      }
+    });
+  }
+
+  function joinRoomAs(code: string): void {
+    online.peers = [];
+    show('wait');
+    paintWait(code, false);
+    const e = epoch;
+    void ensureNet().then((connect) => {
+    if (e !== epoch || online.connection) return;
+    online.connection = connect(code, false, myName(), {
+      onPeers: (list) => {
+        const was = online.peers.length;
+        online.peers = list;
+        paintWait(code, false);
+        /* act 는 연결 전 메시지를 보관하지 않는다. 처음 joinRoomAs 에서 보낸 등급전 자리표가
+           유실될 수 있으므로 peer 발견 뒤 다시 보내 주인이 명단을 확정하게 한다. */
+        if (rankedRun.roster && list.length) online.connection?.act({ meta: rankedRun.roster.joinMeta() });
+        if (was > 0 && !list.length) rivalGone();
+      },
+      onAct: () => {
+        /* 손님은 남의 손을 안 받는다 */
+      },
+      onSay: (data) => {
+        /* 판 밖의 소식. 지금은 하나뿐. 주인이 다음 판을 고르는 중이다.
+           `sync` 로는 못 알린다: 그 순간 보낼 판이 아예 없다. */
+        const kind = (data as { kind?: string })?.kind;
+        if (kind === 'offer') {
+          const d = data as { what?: string; from?: string };
+          showOffer(d.what === 'again' ? 'again' : 'draw', d.from ?? '');
+          return;
+        }
+        if (kind === 'declined') {
+          say(t('arcade.offer.declined'), 'warn');
+          return;
+        }
+        if (kind === 'emote') {
+          const d = data as { seat?: number; text?: string };
+          if (typeof d.seat === 'number' && d.seat !== mySeat) mdd.sayAs(d.seat, String(d.text ?? ''));
+          return;
+        }
+        if (kind === 'result') {
+          const d = data as { moves?: number; ms?: number };
+          session.resultMeta = { moves: d.moves ?? 0, ms: d.ms ?? 0 };
+          return;
+        }
+        if (kind !== 'picking') return;
+        $<HTMLElement>('#acOverHead').textContent = '⏳ ' + t('arcade.room.picking');
+        $<HTMLElement>('#acOverList').innerHTML = '';
+        $<HTMLElement>('#acOverNote').textContent = '';
+        $<HTMLElement>('#acOver').style.display = '';
+      },
+      onSync: (data) => {
+        const p = data as unknown as { game: string; now: number; seatOf: Record<string, number>; rankRoster?: string[]; v: MatchView<unknown> };
+        if (!p?.v) return;
+        stopLinkWatch();
+        if (gameId !== p.game) {
+          gameId = p.game;
+          mountView(p.game);
+          show('play');
+          cancelAnimationFrame(raf);
+          match = null;
+          loop();
+        }
+        online.seatOf = p.seatOf || {};
+        rankedRun.roster?.applySync(p.rankRoster);
+        /* **자리가 없으면 -1.** 0 으로 두면 구경꾼이 제가 1번 자리인 줄 알고 수를 두려 든다
+           (주인이 흘리므로 판은 안 깨지지만, 화면은 내 차례라고 말한다). */
+        mySeat = online.seatOf[online.connection?.selfId ?? ''] ?? -1;
+        watching = mySeat < 0;
+        shadow = { v: p.v, now: p.now, at: performance.now() };
+      }
+    });
+    if (rankedRun.roster) online.connection.act({ meta: rankedRun.roster.joinMeta() });
+    }, () => say(t('arcade.room.nonet'), 'warn'));
+  }
+
+  /** 주인이 판을 연다. 자리를 정하는 것은 주인 하나뿐이다. */
+  /**
+   * 방에 있는 사람들과 시작한다. **판이 끝나도 방은 안 닫는다** (TASK-KL-264 D3).
+   *
+   * 전에는 한 판 더가 **같은 게임**만 다시 열었다. 다른 것을 하려면 방을 닫고, 링크를
+   * 다시 보내고, 다시 모여야 했다. 모으는 비용이 노는 비용보다 커서 실제로는 한 판 하고 끝났다.
+   * 그래서 주인은 로비로 **방을 든 채** 돌아가 아무 게임이나 고를 수 있다. 손님 쪽은 이미
+   * 받은 판의 게임이 바뀌면 갈아 끼운다로 되어 있어서 따라오는 데 새 코드가 필요 없었다.
+   */
+  function startTogether(id?: string, swap = false): void {
+    if (id) gameId = id;
+    const card = cardById(gameId);
+    if (!card) return;
+    /* 자리를 정하는 것은 주인 하나다. 0 번은 주인, 그다음은 들어온 차례대로.
+       색을 바꾸면 손님들이 앞에, 주인이 맨 뒤(둘이면 손님이 흑) */
+    const take = (rankedRun.roster ? rankedRun.roster.orderPeers(online.peers) : online.peers).slice(0, card.seats[1] - 1);
+    online.seatOf = {};
+    take.forEach((p, i) => {
+      online.seatOf[p.id] = swap ? i : i + 1;
+    });
+    const me: SeatSpec = { name: myName(), bot: false };
+    const others = take.map((p) => ({ name: p.name, bot: false }));
+    const seats: SeatSpec[] = swap ? [...others, me] : [me, ...others];
+    show('play');
+    withIntro(gameId, () => {
+      /* 등급전 명단이 있으면 그 수가 정본. 일반 파티 기본값(셋)으로 봇을 더 앉히면
+         서버 명단과 판의 인원이 달라져 결과 합의가 불가능해짐 */
+      beginMatch(gameId, seats, seedFrom(gameId + String(Date.now())), rankedRun.roster?.seats, swap ? others.length : 0);
+      /* 판이 시작된 것을 그 자리에서 알린다. 들어오는 사람이 구경이라는 것을 미리 알게 */
+      online.listing?.poke();
+    });
+  }
+
+  /* 단추는 마우스 사건을 넘긴다. 그게 게임 이름 자리에 들어가면 안 된다. */
+  startBtn.onclick = (): void => startTogether();
+
+  /**
+   * 주소에 실려 온 것을 연다. 방 (`?r=`), 복기 (`?g=`), 편지 (`?m=`), 게임 장이나 `?play=` 순서
+   * 아무것도 없으면 거짓
+   */
+  function enter(): boolean {
+    const joined = boardCode();
+    if (joined) {
+      joinRoomAs(joined);
+      return true;
+    }
+    const taped = tapeFromUrl();
+    if (taped) {
+      void openTape(taped).then((ok) => { if (!ok) show('lobby'); });
+      return true;
+    }
+    const posted = letterFromUrl();
+    if (posted) {
+      openLetter(posted);
+      return true;
+    }
+    const game = document.documentElement.dataset.game || new URLSearchParams(location.search).get('play') || '';
+    if (!cardById(game)) return false;
+    /* 내 표를 들고 온 사람 (KarmoToys 의 내 표, 표 우물). 그 게임이 다음에 고를 표로 */
+    const pack = absorbFromUrl();
+    if (pack) putPick(pack.id);
+    const mode = new URLSearchParams(location.search).get('mode');
+    if (mode && SETUPS[game]?.some((c) => c.key === 'mode')) chooseOpt(game, 'mode', Number(mode));
+    openDetail(game);
+    return true;
+  }
+
+  $<HTMLButtonElement>('#acLetterCopy').onclick = (): void => {
+    void Toolbox.copyText?.($<HTMLInputElement>('#acLetterUrl').value, { message: t('arcade.copy.done') });
+  };
+
+  $<HTMLButtonElement>('#acCopy').onclick = (): void => {
+    void Toolbox.copyText?.($<HTMLInputElement>('#acUrl').value, { message: t('arcade.copy.done') });
+  };
+
+  /**
+   * 첫 화면의 방 유지 중 띠. 방을 든 채 로비에 서 있다는 것을 **화면이 말해야 한다** . 
+   * 안 그러면 게임을 고르는 순간 방이 닫혔는지 이어지는지 아무도 모른다.
+   */
+  function paintRoom(): void {
+    host.room(online.connection?.host ? online.peers.length + 1 : 0);
+  }
+
+  /**
+   * 다시 보기. 방금 그 판을 처음부터 다시 굴린다 (TASK-KL-264).
+   *
+   * 판을 저장해 두고 되감는 것이 **아니다.** 씨앗과 누가 언제 무엇을 눌렀나로 커널을
+   * 다시 굴린다. 그래서 51개가 한꺼번에 얻는다. 게임 파일은 이걸 모른다.
+   */
+  replayBtn.onclick = (): void => startReview();
+
+  /**
+   * 복기 시작. 판을 씨앗으로 처음부터 굴리며 **수가 먹힐 때마다 장면**을 잡음
+   * 장면 0 은 빈 판. 한 판이 서른 수면 서른한 장. 상태는 규칙이 매번 새 객체를 내므로 그대로, 자리 점수만 복사
+   */
+  function startReview(): void {
+    const g = gameById(gameId);
+    if (!g || !tape) return;
+    /* 판을 만든 정의(고스트 등)로 굴린다. 맨 정의로 굴리면 딴 판이 된다 (2026-08-30 사고) */
+    const { frames, order } = scenes(session.recipe.def ?? withBotLevel(g, session.recipe.level, session.recipe.personas), tape);
+    cancelAnimationFrame(raf);
+    match = null;
+    replaying = true;
+    review = new ReviewRun(frames, order);
+    session.ended = false;
+    hideResult();
+    againBtn.style.display = 'none';
+    swapBtn.style.display = 'none';
+    replayBtn.style.display = 'none';
+    $<HTMLElement>('#acTimeline').hidden = false;
+    /* 화면을 새로 세운다. 끝 장면에서 다가선 카메라가 남아 있으면 복기 판 위가 잘린다(실측) */
+    mountView(gameId);
+    say(t('arcade.replay.now'), 'ok');
+    seek(0);
+  }
+
+  /** 그 수의 장면으로. 자리 카드의 시계도 그때 값 */
+  function seek(k: number): void {
+    if (!review || review.branch) return;
+    const before = review.at;
+    const f = review.seek(k);
+    if (review.at !== before) hintAt = null;
+    const v: MatchView<unknown> = { ...f.v, review: { order: review.order, at: review.at, total: review.total }, hint: hintAt?.action };
+    paint(v, f.at);
+  }
+
+  function paintTimeline(): void {
+    const tlEl = $<HTMLElement>('#acTimeline');
+    if (!review) {
+      tlEl.hidden = true;
+      return;
+    }
+    tlEl.hidden = false;
+    tlEl.classList.toggle('ac-branch', review.branch);
+    const n = review.total;
+    const bar = $<HTMLInputElement>('#acTlBar');
+    if (bar.max !== String(n)) bar.max = String(n);
+    if (bar.value !== String(review.at)) bar.value = String(review.at);
+    $<HTMLElement>('#acTlNum').textContent = `${review.at} / ${n}`;
+    $<HTMLElement>('#acTlPlay').classList.toggle('ac-on', review.playing);
+    $<HTMLElement>('#acTlSpeed').textContent = `${review.speed}x`;
+    $<HTMLElement>('#acTlBack').hidden = !review.branch;
+    const br = $<HTMLElement>('#acTlBranch');
+    br.hidden = !review.branch;
+    if (review.branch) br.textContent = t('arcade.tl.branch', { n: String(review.at) });
+  }
+
+  function tlPlay(on: boolean): void {
+    if (!review) return;
+    review.setPlaying(on, () => {
+      if (!review || review.branch) return;
+      if (review.at >= review.total) {
+        tlPlay(false);
+        return;
+      }
+      seek(review.at + 1);
+    }, intervalWhileVisible);
+    paintTimeline();
+  }
+
+  /**
+   * Try Play. 복기 중 판을 누르면 **그 수까지 굴린 살아 있는 판**에서 이어 두기
+   * 봇이 상대면 봇이 답한다. 되돌아가기는 복기 장면으로
+   */
+  function branchFrom(k: number): boolean {
+    const g = gameById(gameId);
+    if (!g || !tape || !review) return false;
+    const m = matchAt(session.recipe.def ?? withBotLevel(g, session.recipe.level, session.recipe.personas), tape, k) as Match<unknown, unknown>;
+    if (m.view().finished) return false;
+    /* 내 차례인 수에서만. 봇 차례에서 갈라지면 봇이 먼저 두어 무엇이 내 수인지 헷갈린다(실측) */
+    if (g.canAct && !g.canAct(m.view().state as never, mySeat)) return false;
+    tlPlay(false);
+    review.branch = true;
+    replaying = false;
+    match = m;
+    resetMatchSignals();
+    t0 = performance.now() - m.clock();
+    cancelAnimationFrame(raf);
+    loop();
+    paintTimeline();
+    return true;
+  }
+
+  /** 곁가지에서 복기 장면으로 */
+  function backToReview(): void {
+    if (!review) return;
+    cancelAnimationFrame(raf);
+    match = null;
+    replaying = true;
+    review.branch = false;
+    hideResult();
+    seek(review.at);
+  }
+
+  /** 복기를 접는다. 결과 종이로 돌아간다 */
+  function endReview(showOver = true): void {
+    if (!review) return;
+    tlPlay(false);
+    const last = review.frames[review.total];
+    session.resultMeta = { moves: review.total, ms: last.at };
+    review = null;
+    replaying = false;
+    cancelAnimationFrame(raf);
+    match = null;
+    $<HTMLElement>('#acTimeline').hidden = true;
+    if (showOver) {
+      session.ended = false;
+      paint(last.v, last.at);
+    }
+  }
+
+  /* 반응. 메뉴의 한 줄이 판을 열고, 여섯 중 하나를 누르면 내 카드에 말풍선. 온라인이면 상대에게도 */
+  for (const [sel, key] of [['#acCoords', 'karmolab.arcade.coords'], ['#acNums', 'karmolab.arcade.numbers']] as const) {
+    $<HTMLButtonElement>(sel).onclick = () => {
+      let v = false;
+      try {
+        v = localStorage.getItem(key) === 'on';
+        localStorage.setItem(key, v ? 'off' : 'on');
+      } catch {
+        /* 못 적어도 이 판에서는 바뀐다 */
+      }
+      if (gameId) paintScene(gameId);
+    };
+  }
+  /* 손놀림. 누르기와 끌기를 사람이 고름. 셋을 돌림(자동, 누르기, 끌기) */
+  function paintHand(): void {
+    const b = container.querySelector<HTMLButtonElement>('#acHand');
+    if (!b) return;
+    const m = handMode();
+    const now = handNow();
+    b.textContent = t('arcade.hand.' + m) + (m === 'auto' ? ' (' + t('arcade.hand.' + now) + ')' : '');
+    b.title = t('arcade.btn.hand');
+  }
+  $<HTMLButtonElement>('#acHand').onclick = () => {
+    nextHandMode();
+    paintHand();
+    blip('tap');
+  };
+  paintHand();
+
+  $<HTMLButtonElement>('#acMdd').onclick = () => {
+    try {
+      localStorage.setItem('karmolab.arcade.mdd', mdd.on() ? 'off' : 'on');
+    } catch {
+      /* 못 적어도 이 판에서는 바뀐다 */
+    }
+    mdd.paint();
+    if (gameId) paintScene(gameId);
+    say(t(mdd.on() ? 'arcade.mdd.on' : 'arcade.mdd.off'), 'ok');
+  };
+  const emotesEl = $<HTMLElement>('#acEmotes');
+  $<HTMLButtonElement>('#acEmote').onclick = () => { emotesEl.hidden = !emotesEl.hidden; };
+  emotesEl.addEventListener('click', (ev) => {
+    const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-emote]');
+    if (!b) return;
+    const text = EMOTES[Number(b.dataset.emote)] ?? '';
+    emotesEl.hidden = true;
+    mdd.sayAs(mySeat, text);
+    if (!online.connection) return;
+    if (online.connection.host) online.connection.say({ kind: 'emote', seat: mySeat, text });
+    else online.connection.act({ meta: 'emote:' + text });
+  });
+  $<HTMLButtonElement>('#acLessonQuit').onclick = () => {
+    tutor.stop();
+    $<HTMLElement>('#acLesson').hidden = true;
+    quit();
+  };
+  $<HTMLButtonElement>('#acHint').onclick = askHint;
+  $<HTMLButtonElement>('#acTlFirst').onclick = () => { tlPlay(false); seek(0); };
+  $<HTMLButtonElement>('#acTlPrev').onclick = () => { tlPlay(false); if (review) seek(review.at - 1); };
+  $<HTMLButtonElement>('#acTlNext').onclick = () => { tlPlay(false); if (review) seek(review.at + 1); };
+  $<HTMLButtonElement>('#acTlLast').onclick = () => { tlPlay(false); if (review) seek(review.total); };
+  $<HTMLButtonElement>('#acTlPlay').onclick = () => tlPlay(!review?.playing);
+  $<HTMLButtonElement>('#acTlSpeed').onclick = () => {
+    if (!review) return;
+    review.cycleSpeed();
+    if (review.playing) tlPlay(true);
+    else paintTimeline();
+  };
+  $<HTMLInputElement>('#acTlBar').oninput = (ev) => { tlPlay(false); seek(Number((ev.target as HTMLInputElement).value)); };
+  $<HTMLButtonElement>('#acTlBack').onclick = backToReview;
+  $<HTMLButtonElement>('#acTlExit').onclick = () => endReview(true);
+  /* 휠과 화살표. 오목 가자는 휠, lichess 는 화살표 */
+  play.addEventListener('wheel', (ev) => {
+    if (!review || review.branch) return;
+    ev.preventDefault();
+    tlPlay(false);
+    seek(review.at + (ev.deltaY > 0 ? 1 : -1));
+  }, { passive: false });
+  const onReviewKeydown = (ev: KeyboardEvent): void => {
+    if (!review || review.branch) return;
+    const tag = (ev.target as HTMLElement).tagName;
+    if (tag === 'INPUT' && (ev.target as HTMLInputElement).type !== 'range') return;
+    if (ev.key === 'ArrowLeft') { tlPlay(false); seek(review.at - 1); }
+    else if (ev.key === 'ArrowRight') { tlPlay(false); seek(review.at + 1); }
+    else if (ev.key === 'Home') { tlPlay(false); seek(0); }
+    else if (ev.key === 'End') { tlPlay(false); seek(review.total); }
+    else if (ev.key === ' ') { tlPlay(!review.playing); }
+    else return;
+    ev.preventDefault();
+  };
+  document.addEventListener('keydown', onReviewKeydown, dying);
+
+  /** 다른 게임. 방을 든 채 로비로. 손님에게는 고르는 중이라고 알린다. */
+  swapBtn.onclick = (): void => {
+    if (!online.connection?.host) return;
+    online.connection.say({ kind: 'picking' });
+    dropPlay();
+    replayBtn.style.display = 'none';
+    hideResult();
+    paintRoom();
+    show('lobby');
+  };
+
+  /**
+   * 판 내려놓기. 나가기와 다른 게임이 같이 씀
+   *
+   * 전에는 나가기가 `match` 만 비우고 복기 타이머, 배우기 장, 편지, 팀 편성, 컷인, 말풍선은
+   * 그대로. 복기 중에 나가면 그 타이머가 로비에서도 돌며 자리 카드를 덮어씀, 팀전 뒤 개인전에
+   * 편 색이 샐 자리 (2026-09-02 감사). 세대(`epoch`)를 올려 늦게 오는 타이머도 손 뗌
+   */
+  function dropPlay(): void {
+    nextEpoch();
+    endReview(false);
+    cancelAnimationFrame(raf);
+    match = null;
+    shadow = null;
+    render = null;
+    replaying = false;
+    tape = null;
+    tutor.stop();
+    $<HTMLElement>('#acLesson').hidden = true;
+    plan = null;
+    letter = null;
+    $<HTMLElement>('#acLetter').style.display = 'none';
+    watching = false;
+    hintAt = null;
+    offerOpen = null;
+    $<HTMLElement>('#acOffer').style.display = 'none';
+    session.resultMeta = null;
+    session.ended = false;
+    session.soundedRound = -1;
+    gameId = '';
+    mySeat = 0;
+    $<HTMLElement>('#acTimeline').hidden = true;
+    mdd.clearBubbles();
+    mdd.stop();
+    againBtn.style.display = 'none';
+    swapBtn.style.display = 'none';
+  }
+
+  const quit = (): void => {
+    dropIntro?.();
+    dropIntro = null;
+    /* 줄에 서 있었으면 제외. 안 빠지면 15초간 유령과 짝 */
+    rankedRun.reset();
+    hideGoneBar();
+    $<HTMLElement>('#acWaitQuit').textContent = t('arcade.btn.quit');
+    /* 방을 닫으면 목록에서도 내린다. 안 내리면 10분 동안 눌렀는데 아무도 없네가 된다. */
+    online.reset();
+    dropPlay();
+    hideResult();
+    paintRoom();
+    show('lobby');
+  };
+  $<HTMLButtonElement>('#acQuit').onclick = quit;
+
+  /* 무대 크기, 메뉴, 전체화면, 소리 버튼 (`chrome.ts`) */
+  const chrome = mountChrome({ container, play, dying });
+
+  /* 표현 갈아 끼우기. 판은 커널이 들고 있으므로 그리는 법만 바꿔 다시 붙이면 그대로 이어진다. */
+  $<HTMLButtonElement>('#acUndo').onclick = undo;
+  /* 우클릭도 무르기(레퍼런스와 같은 손). 무를 수 없는 판이면 브라우저 메뉴 그대로 */
+  viewEl.addEventListener('contextmenu', (ev) => {
+    if (!canUndo()) return;
+    ev.preventDefault();
+    undo();
+  });
+
+  $<HTMLButtonElement>('#acDeck').onclick = (): void => {
+    const all = DECK_SKINS;
+    const at = all.findIndex((k) => k.id === deckSkin().id);
+    setDeckSkin(all[(at + 1) % all.length].id);
+    /* 판은 커널이 들고 있다. 화면만 새로 세우면 같은 판이 다른 무늬로 */
+    if (gameId) mountView(gameId);
+  };
+  $<HTMLButtonElement>('#acScene').onclick = (): void => {
+    setScene(nextScene(sceneOf(gameId), gameId));
+    /* 판은 커널이 들고 있다. 화면만 새로 세우면 같은 판이 다른 방에 놓인다 */
+    if (gameId) mountView(gameId);
+  };
+
+  $<HTMLButtonElement>('#acDim').onclick = (): void => {
+    const next = dim() === '3d' ? '2d' : '3d';
+    try {
+      localStorage.setItem('karmolab.arcade.dim', next);
+    } catch {
+      /* 못 적어도 이 판에서는 바뀐다 */
+    }
+    if (gameId) mountView(gameId);
+  };
+
+  $<HTMLButtonElement>('#acWaitQuit').onclick = quit;
+
+  againBtn.onclick = (): void => {
+    if (!gameId) return;
+    if (online.connection?.host) startTogether();
+    else startSolo(gameId);
+  };
+
+  return {
+    open: openDetail,
+    join: joinRoomAs,
+    enter,
+    closeRoom: () => {
+      online.reset();
+      paintRoom();
+    }
+  };
+}

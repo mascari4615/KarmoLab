@@ -17,8 +17,7 @@ import type { Client } from 'discord.js';
 import { sendLocalEvent } from './local-webhook';
 import { loadGames } from './slash/arcade';
 
-const SITE = 'https://blog.mascari4615.com';
-const LOBBY = `${SITE}/apps/karmolab/#arcade`;
+const LOBBY = 'https://arcade.mascari4615.com/';
 
 /** 서자마자 부르지 않는다. 이 안에 붙는 판이 흔하다 */
 export const WARMUP_MS = 45_000;

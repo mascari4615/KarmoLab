@@ -1,13 +1,30 @@
 name: Deploy arcade (arcade.mascari4615.com)
 
-# 오락실 (apps/arcade) 의 Worker karmo-arcade 배포. 정적 파일과 방 (Durable Object) 한 묶음
-# main 에서 apps/arcade 가 바뀌면 자동. 시험을 통과해야 나감. DNS 는 wrangler.toml 의 custom_domain 이 만듦
+# 오락실의 Worker karmo-arcade 배포. 정적 파일과 파티게임의 방 (Durable Object) 한 묶음
+# 첫 화면과 파티게임은 apps/arcade, 보드, 카드, 기록 게임은 apps/karmolab/src/widgets/arcade (memo change.karmotoys)
+# main 에서 바뀌면 자동. 시험을 통과해야 나감. DNS 는 wrangler.toml 의 custom_domain 이 만듦
+#
+# 나갈 때마다 하던 파티게임은 끊김 (wrangler.toml 의 code_update_strategy). 그래서 오락실이 실제로 쓰는 자리에만 걸음
 
 on:
   push:
     branches: [main]
     paths:
       - 'apps/arcade/**'
+      - 'apps/karmolab/src/arcade-*'
+      - 'apps/karmolab/src/widgets/arcade/**'
+      - 'apps/karmolab/src/widgets/pack-pick.ts'
+      - 'apps/karmolab/src/widgets/pack-store.ts'
+      - 'apps/karmolab/src/lib/room.ts'
+      - 'apps/karmolab/src/lib/room-code.ts'
+      - 'apps/karmolab/src/lib/shared-packs.ts'
+      - 'apps/karmolab/src/lib/moved.ts'
+      - 'apps/karmolab/src/core/daily*'
+      - 'apps/karmolab/data/daily/**'
+      - 'apps/karmolab/i18n/*/arcade.json'
+      - 'apps/karmolab/scripts/build-arcade-site.mjs'
+      - 'apps/karmolab/scripts/lib/arcade-css.mjs'
+      - 'packages/arcade/**'
       - '.github/workflows/deploy-arcade.yml'
   workflow_dispatch:
 
@@ -21,17 +38,32 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: ./.github/actions/setup-karmolab
         with:
-          node-version: 22
-      - name: Test
+          node-version: '22'
+          chromium: 'true'
+      - name: Test party game
         working-directory: apps/arcade
         run: npm test
+      # 초성 낱말, 타자 문장이 바뀌었으면 오늘 문제는 앞 뭉치로 (scripts/lib/daily-pool.mjs). 주소는 아래에서 올리는 그 사이트
+      - name: Build
+        working-directory: apps/karmolab
+        env:
+          LIVE_POOLS: https://arcade.mascari4615.com/apps/karmolab/src/core
+        run: npm run gen:type-pool && npm run gen:word-pool && npm run gen:arcade-catalog && npm run build:arcade
+      # 게임 58개의 규칙, 첫 화면에서 고르고 시작하고 나오기. 나머지 화면 검사는 주 1회 (karmolab-arcade-checks.yml)
+      - name: Test board games
+        working-directory: apps/karmolab
+        run: npm run test:arcade && npm run test:arcade:verify && npm run test:arcade:lobby && npm run test:arcade:ui
+      # 매일 맞히기 표가 바뀌었으면 오늘 정답은 앞 표로, 새 표는 다음 날 문제부터. 앞 표는 지금 나가 있는 사이트에서 읽음
+      - name: Keep today's daily tables until midnight KST
+        working-directory: apps/karmolab
+        run: node scripts/daily/hold-today.mjs ../arcade/dist/apps/karmolab/data/daily https://arcade.mascari4615.com/apps/karmolab/data/daily
       - name: Deploy Worker
         working-directory: apps/arcade
         env:

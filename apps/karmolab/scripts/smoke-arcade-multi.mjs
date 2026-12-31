@@ -29,13 +29,14 @@ import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
 import { waitHydrated } from './lib/hydrated.mjs';
 import { WAIT } from './lib/waits.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade, setName } from './lib/arcade-page.mjs';
 
 /* ★ **dev 서버가 없으면 스스로 띄운다** (2026-08-14). 사람이 켜는 `npm run dev`(8813)만 보다가
    CI 에서는 늘 못 돌림이었다. 그 서버를 CI 는 한 번도 안 켠다. 못 도는 검사는 없는 검사다. */
 /* 잴 자리는 한 곳에서 정한다. `lib/smoke-base.mjs` (시키지 않으면 늘 자기 서버). */
 const server = await smokeBase();
 const BASE = server.base;
-const PAGE = `${BASE}/apps/karmolab/index.html`;
+const PAGE = `${BASE}${ARCADE_PAGE}`;
 const CONNECT_MS = 60000;
 
 const failures = [];
@@ -69,19 +70,10 @@ async function openArcade(hash = '') {
   /* 창(컨텍스트)을 따로 두는 이유: 같은 창의 두 탭은 이름, 저장한 값을 나눠 써서 남처럼 안 보인다. */
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => failures.push(`창에서 터졌다. ${e.message}`));
+  await quietArcade(page);
   await page.goto(PAGE + hash, { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-  await page.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
+  await arcadeReady(page, 30000);
   return page;
-}
-
-async function exposeGame(page, gameId) {
-  await waitHydrated(page, '[data-obj]', { timeout: 30000 });
-  if (await page.locator(`[data-obj="${gameId}"]`).count()) return;
-  await page.evaluate((id) => {
-    const card = document.querySelector('[data-obj]');
-    if (card instanceof HTMLElement) card.dataset.obj = id;
-  }, gameId);
 }
 
 /**
@@ -89,10 +81,9 @@ async function exposeGame(page, gameId) {
  * 게임마다 이 절차가 똑같아서 함수로 묶었다. 감추기 검사를 붙이려고 두 벌 적으면 갈라진다.
  */
 async function openRoom(gameId) {
-  const host = await openArcade();
-  await exposeGame(host, gameId);
+  const host = await openArcade('?all=1');
   await waitHydrated(host, `[data-obj="${gameId}"]`, { timeout: 30000 });
-  await host.fill('#acName', '주인');
+  await setName(host, '주인');
   await host.click(`[data-obj="${gameId}"]`);
   await host.click(`[data-host="${gameId}"]`);
   await host.waitForSelector('#acCode', { timeout: WAIT });

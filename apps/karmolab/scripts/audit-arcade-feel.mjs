@@ -14,6 +14,7 @@ import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { smokeBase } from './lib/smoke-base.mjs';
 import { WAIT } from './lib/waits.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 const args = process.argv.slice(2);
 const strict = args.includes('--strict');
@@ -31,7 +32,7 @@ const lastSelector = (() => {
 })();
 
 const server = await smokeBase();
-const PAGE = `${server.base}/apps/karmolab/index.html${all ? '?all=1' : ''}#arcade`;
+const PAGE = `${server.base}${ARCADE_PAGE}${all ? '?all=1' : ''}`;
 const browser = await chromium.launch();
 const rows = [];
 let sheetOk = null;
@@ -42,9 +43,9 @@ const open = async () => {
   const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
   const p = await c.newPage();
   await p.addInitScript(() => { try { localStorage.setItem('karmolab.arcade.dim', '2d'); } catch {} });
+  await quietArcade(p);
   await p.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await p.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-  await p.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
+  await arcadeReady(p, 30000);
   await p.waitForSelector('[data-obj]', { timeout: 20000 });
   return { c, p };
 };

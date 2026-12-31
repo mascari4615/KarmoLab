@@ -130,8 +130,8 @@ function fingerprint(id) {
     .createHash('sha1')
     /* `v` 는 **그림이 달라지는 변경**마다 올린다. 문구가 그대로여도 화풍을 바꾸면 옛 그림이
        그대로 나간다. v3 = 화풍 둘로 갈림 (TASK-KL-195).
-       v4 = 이름과 주소가 KarmoToys (change.karmotoys). 오락실 카드는 제 사이트로 옮길 것이라 그대로 */
-    .update(JSON.stringify({ v: arcadeIds.includes(id) ? 3 : 4, style: styleOf(id), title: tidy(w.title), icon: w.icon, emoji: w.emoji, lead: tidy(lead) }))
+       v4 = 이름과 주소가 KarmoToys, 게임 카드는 오락실 (change.karmotoys) */
+    .update(JSON.stringify({ v: 4, style: styleOf(id), title: tidy(w.title), icon: w.icon, emoji: w.emoji, lead: tidy(lead) }))
     .digest('hex')
     .slice(0, 12);
 }
@@ -194,7 +194,7 @@ function labHtml(title, lead, icon) {
 const STAR = '<svg width="1em" height="1em" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1c1.2 6.6 4.4 9.8 11 11-6.6 1.2-9.8 4.4-11 11-1.2-6.6-4.4-9.8-11-11 6.6-1.2 9.8-4.4 11-11z"/></svg>';
 
 /** ② 오로라. 놀이, 첫 화면 카드. 첫 화면의 번짐과 별을 그대로. */
-function auroraHtml(title, lead, icon, emoji, kicker) {
+function auroraHtml(title, lead, icon, emoji, kicker, logo) {
   const mark = emoji
     ? `<div class="emoji">${esc(emoji)}</div>`
     : `<div class="icon"><svg viewBox="0 0 24 24" fill="none">${icon}</svg></div>`;
@@ -232,7 +232,7 @@ function auroraHtml(title, lead, icon, emoji, kicker) {
     <h1>${title}</h1>
     <p>${lead}</p>
   </div>
-  <footer>${LOGO}</footer>
+  <footer>${logo}</footer>
 </div>`;
 }
 
@@ -243,7 +243,7 @@ function cardHtml(id) {
   const body = esc(tidy(lead));
   const inner =
     styleOf(id) === 'aurora'
-      ? auroraHtml(title, body, w.icon, w.emoji, id === 'default' ? 'KARMOTOYS' : id === 'today' ? 'TODAY' : 'PLAY')
+      ? auroraHtml(title, body, w.icon, w.emoji, id === 'default' ? 'KARMOTOYS' : id === 'today' ? 'TODAY' : 'PLAY', arcadeIds.includes(id) ? '오락실' : LOGO)
       : labHtml(title, body, w.icon);
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"></head><body>${inner}</body></html>`;
 }

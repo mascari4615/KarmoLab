@@ -4,7 +4,6 @@
   "widgets-desc.adventure.desc": "An endless text adventure run by GM Timeto (KL-032). Stage = KarmoWorld, history accumulates into wiki entities",
   "widgets-desc.alarm.desc": "A desktop alarm that actually gets you up (Free Alarm Clock reference, TASK-KL-064). Resident scheduler, OS-level wake (sleep wake / monitor on / forced volume) and autostart",
   "widgets-desc.apitest.desc": "Paste an OpenAPI spec and the operations line up; fill in values and send them right there. It also builds mock responses.",
-  "widgets-desc.arcade.desc": "52 mini games, alone or with others. Bots take the empty seats.",
   "widgets-desc.ascii.desc": "The 0-127 ASCII characters with decimal, hex and binary values and what the control codes mean",
   "widgets-desc.asciiart.desc": "Turns a photo or drawing into ASCII art. Width, character set and inversion are adjustable",
   "widgets-desc.askpapers.desc": "Ask a question and papers answer. Not an invented summary. It pulls sentences that really are in the abstracts and shows them with links.",

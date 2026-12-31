@@ -11,6 +11,7 @@
  */
 import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 const failures = [];
 const check = (name, ok, detail = '') => {
@@ -22,7 +23,7 @@ const check = (name, ok, detail = '') => {
 };
 
 const server = await smokeBase();
-const PAGE = `${server.base}/apps/karmolab/index.html?all=1`;
+const PAGE = `${server.base}${ARCADE_PAGE}?all=1`;
 let cantRun = '';
 
 const browser = await chromium.launch();
@@ -32,6 +33,7 @@ page.on('pageerror', (e) => failures.push(`창에서 터졌다. ${e.message}`));
 
 try {
   await page.route('**/__dev', (r) => r.abort());
+  await quietArcade(page);
   const res = await page.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
   if (!res || !res.ok()) cantRun = `dev 서버가 안 뜬다 (${PAGE})`;
 } catch (e) {
@@ -39,7 +41,7 @@ try {
 }
 
 if (!cantRun) {
-  await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
+  await arcadeReady(page, 30000);
   /* 평면을 잰다. 입체가 기본이라 안 내려놓으면 `.ac-sol` 이 아예 없다(2026-09-01 실측) */
   await page.evaluate(() => {
     try {
@@ -48,7 +50,6 @@ if (!cantRun) {
       /* 못 써도 검사는 돈다 */
     }
   });
-  await page.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
   await page.waitForSelector('[data-obj="solitaire"]', { timeout: 15000 });
   await page.click('[data-obj="solitaire"]');
   await page.click('[data-solo="solitaire"]');
@@ -176,9 +177,9 @@ if (!cantRun) {
       /* 못 써도 검사는 돈다 */
     }
   });
+  await quietArcade(page);
   await page.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-  await page.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
+  await arcadeReady(page, 30000);
   await page.waitForSelector('[data-obj="solitaire"]', { timeout: 20000 });
   await page.click('[data-obj="solitaire"]');
   await page.click('[data-solo="solitaire"]');

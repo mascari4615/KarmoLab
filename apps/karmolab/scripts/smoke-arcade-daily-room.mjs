@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { smokeBase } from './lib/smoke-base.mjs';
 import { nostrTestRelay } from './lib/nostr-test-relay.mjs';
 import { WAIT } from './lib/waits.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 const MODES = ['속성', '실루엣', '전부대기', '격자판'];
 const table = (id) => JSON.parse(readFileSync(new URL(`../data/daily/${id}.json`, import.meta.url), 'utf8'));
@@ -32,8 +33,9 @@ async function open(relay, seat, url, tables) {
   for (const [id, body] of Object.entries(tables)) await context.route(`**/data/daily/${id}.json`, (r) => r.fulfill({ json: body }));
   const page = await context.newPage();
   page.on('pageerror', (e) => fails.push(`창 ${seat} 에서 터짐. ${e.message}`));
+  await quietArcade(page);
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
+  await arcadeReady(page, 30000);
   return page;
 }
 
@@ -81,9 +83,8 @@ async function play(label, topicId, mode, { tables = {}, hostClock, guestClock }
   const relay = nostrTestRelay();
   const pages = [];
   try {
-    const host = await open(relay, 0, `${server.base}/apps/karmolab/index.html?all=1`, tables);
+    const host = await open(relay, 0, `${server.base}${ARCADE_PAGE}?all=1`, tables);
     pages.push(host);
-    await host.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
     await host.waitForSelector('[data-obj="daily"]', { timeout: 30000 });
     await host.click('[data-obj="daily"]');
     await host.click('[data-host="daily"]');

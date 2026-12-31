@@ -14,7 +14,7 @@
  *
  * 사용: BASE=https://blog.mascari4615.com node scripts/audit-live-essentials.mjs
  */
-/* 재는 것이 전부 lab 장 (도구, 오락실, 광장). 2026-09-24 부터 lab 호스트 (change.site-split) */
+/* 재는 것이 전부 toys 장 (도구, 광장. 오락실만 제 주소). 2026-09-24 부터 lab 호스트 (change.site-split) */
 const BASE = process.env.BASE || 'https://toys.mascari4615.com';
 
 if (!BASE.startsWith('https://')) {
@@ -29,7 +29,7 @@ const problems = [];
 const notes = [];
 
 async function get(pathname) {
-  const res = await fetch(BASE + pathname);
+  const res = await fetch(new URL(pathname, BASE));
   return { status: res.status, text: await res.text() };
 }
 

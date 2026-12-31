@@ -49,3 +49,11 @@ export function blogUrl(): string {
 export function aboutUrl(): string {
     return `https://about.${DOMAIN}/`;
 }
+
+/** 오락실. `arcadeUrl('gomoku')` 는 그 게임의 장. 로컬 (저장소를 그대로 내주는 서버) 은 원본 자리 */
+export function arcadeUrl(game = '', query = '', hash = ''): string {
+    const q = new URLSearchParams(query);
+    if (!onSplitHost() && game) q.set('play', game);
+    const base = onSplitHost() ? `https://arcade.${DOMAIN}/${game ? game + '/' : ''}` : '/apps/arcade/src/index.html';
+    return base + (q.size ? `?${q}` : '') + (hash ? `#${hash}` : '');
+}

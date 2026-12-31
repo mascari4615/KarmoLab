@@ -4,7 +4,6 @@
   "widgets-desc.adventure.desc": "GM ティメトの無限テキストアドベンチャー(KL-032)。舞台は KarmoWorld、履歴は Wiki に積み上がります",
   "widgets-desc.alarm.desc": "本気で起こすデスクトップアラーム(TASK-KL-064)。常駐スケジューラ + OS 強制起床(スリープ解除・モニタ点灯・音量固定)と自動起動",
   "widgets-desc.apitest.desc": "OpenAPI仕様を貼り付けると操作一覧が並び、値を入れてその場で送信できます。モック応答も作れます。",
-  "widgets-desc.arcade.desc": "一人でも大勢でも遊べるミニゲーム52種。空いた席にはボットが座る",
   "widgets-desc.ascii.desc": "0〜127 の ASCII 文字の 10進・16進・2進の値と制御文字の意味を一つの表で",
   "widgets-desc.asciiart.desc": "写真や絵を文字で描いたアスキーアートにします。幅・文字セット・反転を調整",
   "widgets-desc.askpapers.desc": "問いを投げると論文が答えます。作られた要約ではなく、抄録に実際にある文をそのまま抜き出してリンクと共に表示します。",

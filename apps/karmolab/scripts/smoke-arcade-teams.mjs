@@ -7,13 +7,14 @@
 import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
 import { untilTrue } from './lib/settle.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 /* ★ **dev 서버가 없으면 스스로 띄운다** (2026-08-14). 사람이 켜는 `npm run dev`(8813)만 보다가
    CI 에서는 늘 못 돌림이었다. 그 서버를 CI 는 한 번도 안 켠다. 못 도는 검사는 없는 검사다. */
 /* 잴 자리는 한 곳에서 정한다. `lib/smoke-base.mjs` (시키지 않으면 늘 자기 서버). */
 const server = await smokeBase();
 const BASE = server.base;
-const PAGE = `${BASE}/apps/karmolab/index.html?all=1`;
+const PAGE = `${BASE}${ARCADE_PAGE}?all=1`;
 const fails = [];
 const check = (name, cond, detail = '') => {
   console.log(`  [${cond ? 'O' : 'X'}] ${name}${cond || !detail ? '' : '. ' + detail}`);
@@ -32,6 +33,7 @@ const p = await ctx.newPage();
 p.setDefaultTimeout(60000);
 try {
   await p.route('**/__dev', (r) => r.abort());
+  await quietArcade(p);
   const res = await p.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 45000 });
   if (!res || !res.ok()) cantRun = `dev 서버가 안 뜬다 (${PAGE})`;
 } catch (e) {
@@ -39,8 +41,7 @@ try {
 }
 
 if (!cantRun) {
-  await p.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 60000 });
-  await p.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
+  await arcadeReady(p, 60000);
   /* 진열장에는 단추가 없다. 물건을 집어야 편 갈라가 선다. 넷 이상 앉는 놀이로 확인한다. */
   /* 이름을 하나 박지 않는다. 그 판을 감추는 날 검사가 빨개진다(반응 측정으로 박아 뒀다가
      실제로 그랬다. 2026-08-29). 로비에 선 것들을 차례로 집어 편 갈라가 있는 첫 판을 쓴다. */

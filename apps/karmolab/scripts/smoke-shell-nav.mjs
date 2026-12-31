@@ -90,12 +90,12 @@ try {
   const mark = await page.$$eval('[data-goto]', (els) => els.map((e) => e.dataset.goto));
   if (mark.length === 0) problems.push('data-goto 자리가 하나도 없다. 위임이 받을 것이 없다');
 
-  /* 첫 화면 큰 단추(favorites, arcade, docs)는 **자바스크립트가 그린 뒤** 생긴다 . 
+  /* 첫 화면 큰 단추(favorites, docs)는 **자바스크립트가 그린 뒤** 생긴다 . 
      붙박이 표시와 같은 위임으로 먹는지 따로 본다(2026-08-17 에 그 넷을 옮겼다). */
   /* 제 주소가 있는 도구는 눌렀을 때 **그 주소로 실제 이동**한다 (change.tool-page-navigation).
      그건 새 문서라 같은 evaluate 안에서 못 읽는다. 주소가 바뀌었나로 재고 뿌리로 돌아온다 */
   const toolPages = await page.evaluate(() => window.KARMOLAB_TOOL_PAGES || []);
-  for (const place of ['community', 'plaza', 'arcade', 'favorites']) {
+  for (const place of ['community', 'plaza', 'favorites']) {
     if (!mark.includes(place)) continue;
     if (toolPages.includes(place)) {
       await page.evaluate(() => Toolbox.switchPage('home'));
@@ -128,6 +128,13 @@ try {
       + ' [' + [...e.attributes].filter((a) => /^on[a-z]+$/.test(a.name)).map((a) => a.name).join(',') + ']'));
   const remaining = remainingList.length;
   if (process.env.SHELL_INLINE_LIST) console.log('[shell-nav] 남은 자리:', JSON.stringify(remainingList));
+
+  /* 다른 주소로 나간 도구의 옛 링크. `#` 뒤는 서버로 안 가 셸이 넘겨야 함 (toolbox MOVED_OUT) */
+  await page.route('https://arcade.mascari4615.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'ok' }));
+  await page.goto('about:blank');
+  await page.goto(`${BASE}/apps/karmolab/?r=CRL99#arcade`, { waitUntil: 'commit' });
+  const gone = await page.waitForURL('https://arcade.mascari4615.com/?r=CRL99', { timeout: 15000 }).then(() => true).catch(() => false);
+  if (!gone) problems.push(`옛 오락실 링크가 새 주소로 안 넘어간다. 주소 ${page.url()}`);
   console.log(`[shell-nav] 표시 ${mark.length}개, 남은 인라인 손잡이 ${remaining}개 (한계 ${inlineLimit})`);
   /* ★ **손잡이만 세면 반만 본 것이다** (2026-08-17). `script-src` 를 걸려면 인라인 손잡이(on...)
      뿐 아니라 **인라인 <script> 도 0** 이어야 한다. 지문으로 허락하는 길은 막혀 있다(지문을

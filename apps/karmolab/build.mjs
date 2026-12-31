@@ -204,7 +204,7 @@ for (const rel of entryPoints) {
     format: 'iife',
     platform: 'browser',
     target: ['es2020'],
-    /* 위젯 옆의 .css 는 글자로 묶임. 위젯이 <style> 로 넣음 (오락실 arcade.css). 위젯이 지연 로드라 같이 실려야 하고 셸의 캐시 목록도 안 건드림 */
+    /* 위젯 옆의 .css 는 글자로 묶임. 위젯이 <style> 로 넣음. 위젯이 지연 로드라 같이 실려야 하고 셸의 캐시 목록도 안 건드림 */
     loader: { '.css': 'text' },
     logLevel: 'info'
   });
@@ -313,105 +313,6 @@ for (const rel of entryPoints) {
     });
   }
   if (coreFiles.length) console.log(`[build] 알맹이 ${coreFiles.length}개 → core/*.js (묶어 쓰기가 그때 받는다)`);
-}
-
-/*
- * ★ **오락실 게임은 한 판 한 파일** (TASK-KL-242 쪼개기).
- *
- * 로비만 열어도 게임 51개가 통째로 딸려 왔다. `arcade.js` gzip 94.5KB, 위젯 천장 64KB 의 1.5배.
- * 알맹이(`core/*.js`) 와 같은 수법을 쓴다: 게임 하나가 파일 하나가 되고, 로비는 명패만 들고
- * 있다가 **누른 게임 하나만** 그때 받아 붙인다(`Toolbox.ensureScript`).
- *
- * 표는 `catalog.ts` 에서 구워 온다(`scripts/gen-arcade-catalog.mjs`). 이름을 여기 또 적으면
- * 갈라진다.
- */
-{
-  const tablePath = join(root, 'src/widgets/arcade/chunks.generated.json');
-  const table = existsSync(tablePath) ? JSON.parse(readFileSync(tablePath, 'utf8')) : [];
-  for (const g of table) {
-    await esbuild.build({
-      stdin: {
-        contents:
-          `import { ${g.defVar} } from './src/widgets/arcade/games/${g.chunk}';
-` +
-          `import { ${g.viewVar} } from './src/widgets/arcade/games/${g.view}';
-` +
-          `const w = window;
-` +
-          `w.__ARCADE_GAMES = w.__ARCADE_GAMES || {};
-` +
-          `w.__ARCADE_GAMES[${JSON.stringify(g.id)}] = { def: ${g.defVar}, view: ${g.viewVar} };
-`,
-        resolveDir: root,
-        loader: 'ts'
-      },
-      outfile: join(root, `arcade/games/${g.chunk}.js`),
-      ...FULL_MINIFY,
-      bundle: true,
-      format: 'iife',
-      platform: 'browser',
-      target: ['es2020'],
-      logLevel: 'silent'
-    });
-  }
-  if (table.length) console.log(`[build] 오락실 게임 ${table.length}판 → arcade/games/*.js (누를 때 하나만 받는다)`);
-
-  /* P2P(trystero) 는 방을 열 때만. 로비 묶음에서 55KB 를 덜어낸다 (`arcade/net-loader.ts`) */
-  await esbuild.build({
-    stdin: {
-      contents:
-        `import { connect } from './src/widgets/arcade/net';
-` +
-        `const w = window;
-` +
-        `w.__ARCADE_NET = { connect };
-`,
-      resolveDir: root,
-      loader: 'ts'
-    },
-    outfile: join(root, 'arcade/net.js'),
-    ...FULL_MINIFY,
-    bundle: true,
-    format: 'iife',
-    platform: 'browser',
-    target: ['es2020'],
-    logLevel: 'silent'
-  });
-  console.log('[build] 오락실 P2P → arcade/net.js (방을 열 때 받는다)');
-
-  /*
-   * ★ **입체 화면은 따로 굽는다**. 같은 규칙, 다른 표현.
-   *
-   * 규칙(`def`)은 이미 위 조각에 들어 있다. 여기서 굽는 것은 **그리는 법 하나**뿐이라,
-   * 2D 로 노는 사람은 이 파일을 영영 안 받는다(3D 로 바꿀 때만 받아 온다).
-   * 명부는 `chunks.generated.json` 의 `d3`. 그 값은 `<chunk>-view3d.ts` 실재 여부다.
-   */
-  const table3d = table.filter((g) => g.d3);
-  for (const g of table3d) {
-    await esbuild.build({
-      stdin: {
-        contents:
-          `import { view3d } from './src/widgets/arcade/games/${g.chunk}-view3d';\n` +
-          `const w = window;\n` +
-          `w.__ARCADE_VIEWS3D = w.__ARCADE_VIEWS3D || {};\n` +
-          `w.__ARCADE_VIEWS3D[${JSON.stringify(g.id)}] = view3d;\n`,
-        resolveDir: root,
-        loader: 'ts'
-      },
-      outfile: join(root, `arcade/games3d/${g.chunk}.js`),
-      ...FULL_MINIFY,
-      bundle: true,
-      /* ★ 입체 조각만 **ESM** 이다. 받아 둔 three 를 주소로 부르기 위해서다(`three-vendor.d.ts`).
-         three 를 조각 안에 눌러 담지 않는다: 600KB 를 판마다 다시 받게 되고, 다른 3D 화면
-         (`room/`, `tools/atlas-3d/`)이 쓰는 같은 파일과 캐시도 못 나눈다. */
-      external: ['/packages/3d/vendor/three.module.min.js'],
-      format: 'esm',
-      platform: 'browser',
-      target: ['es2020'],
-      logLevel: 'silent'
-    });
-  }
-  if (table3d.length) console.log(`[build] 입체 화면 ${table3d.length}판 → arcade/games3d/*.js (3D 로 볼 때만 받는다)`);
 }
 
 const worldEntryPoints = [

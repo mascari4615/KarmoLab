@@ -79,14 +79,16 @@ function takeFrom(origin: string, to: MovedSite, first: boolean): Promise<boolea
   });
 }
 
-/** 새 주소에서 처음 한 번. 옛 주소가 답하지 않으면 표시를 안 남기고 다음 방문에 다시 */
-export async function importMoved(to: MovedSite, from: string[]): Promise<void> {
-  if (location.origin !== `https://${to}.mascari4615.com`) return;
-  try { if (localStorage.getItem(FLAG)) return; } catch { return; }
+/** 새 주소에서 처음 한 번. 옛 주소가 답하지 않으면 표시를 안 남기고 다음 방문에 다시. 옮긴 것이 있으면 참 */
+export async function importMoved(to: MovedSite, from: string[]): Promise<boolean> {
+  if (location.origin !== `https://${to}.mascari4615.com`) return false;
+  try { if (localStorage.getItem(FLAG)) return false; } catch { return false; }
   let any = false;
   try {
     for (const [i, origin] of from.entries()) any = await takeFrom(origin, to, i === 0) || any;
     localStorage.setItem(FLAG, '1');
-  } catch { return; }
-  if (any) location.reload();
+  } catch { return any; }
+  /* 오락실은 쓸 때마다 저장분을 읽어 새로 안 열어도 됨. 그사이 시작한 판이 끊기지 않게 */
+  if (any && to === 'toys') location.reload();
+  return any;
 }

@@ -9,13 +9,14 @@
  */
 import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 /* ★ **dev 서버가 없으면 스스로 띄운다** (2026-08-14). 사람이 켜는 `npm run dev`(8813)만 보다가
    CI 에서는 늘 못 돌림이었다. 그 서버를 CI 는 한 번도 안 켠다. 못 도는 검사는 없는 검사다. */
 /* 잴 자리는 한 곳에서 정한다. `lib/smoke-base.mjs` (시키지 않으면 늘 자기 서버). */
 const server = await smokeBase();
 const BASE = server.base;
-const PAGE = `${BASE}/apps/karmolab/index.html`;
+const PAGE = `${BASE}${ARCADE_PAGE}`;
 const fails = [];
 const check = (name, cond, detail = '') => {
   console.log(`  [${cond ? 'O' : 'X'}] ${name}${cond || !detail ? '' : '. ' + detail}`);
@@ -34,7 +35,7 @@ await ctx.addInitScript(() => { try { localStorage.setItem('karmolab.arcade.dim'
    내 자리에서는 7초다. 오락실 화면 검사가 앞서 같은 병을 겪고 60초로 늘렸다(2026-08-13).
    못 기다려서 나는 거짓 빨강이 기다림보다 비싸다. */
 ctx.setDefaultTimeout(60000);
-/* ★ **계측** (2026-08-14). 편지 링크 창에서 `Toolbox` 가 60초 안에 안 뜬다 . 
+/* ★ **계측** (2026-08-14). 편지 링크 창에서 셸이 60초 안에 안 뜬다 . 
    CI 에서만 그렇고 내 자리에서는 7초다. 도구 장이 저장소에 없어서 404라는 가설을
    세우고 그 장을 숨긴 채 돌려 봤는데 **그대로 통과했다**. 가설이 틀렸다.
    그래서 추측을 그만두고, 그 창이 무엇을 못 받고 무엇을 던지는지 적어 둔다. */
@@ -46,16 +47,17 @@ const open = async (url) => {
   p.on('pageerror', (e) => sent.push(String(e.message).slice(0, 120)));
   p.on('console', (m) => { if (m.type() === 'error') sent.push(`console: ${m.text().slice(0, 120)}`); });
   await p.route('**/__dev', (r) => r.abort());
+  await quietArcade(p);
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
   try {
-    await p.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 60000 });
+    await arcadeReady(p, 60000);
   } catch (e) {
     console.error(`[DEBUG-7e21] 셸이 안 떴다: ${url.slice(0, 120)}`);
     console.error(`[DEBUG-7e21] 400 이상 응답 ${badResponses.length}개:`);
     badResponses.slice(0, 12).forEach((l) => console.error(` , ${l}`));
     console.error(`[DEBUG-7e21] 던진 것 ${sent.length}개:`);
     sent.slice(0, 12).forEach((l) => console.error(` , ${l}`));
-    console.error(`[DEBUG-7e21] Toolbox=${await p.evaluate(() => typeof Toolbox).catch(() => '못 물어봄')}`);
+    console.error(`[DEBUG-7e21] lobby=${await p.evaluate(() => document.body?.dataset.lobby).catch(() => '못 물어봄')}`);
     throw e;
   }
   return p;
@@ -64,7 +66,6 @@ const open = async (url) => {
 let a;
 try {
   a = await open(PAGE);
-  await a.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
   await a.waitForSelector('[data-obj="gomoku"]', { timeout: 30000 });
 } catch (e) {
   cantRun = `오락실이 안 떴다. ${e.message.slice(0, 60)}`;
