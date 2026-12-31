@@ -8,9 +8,19 @@
  */
 import { expectedPos } from './time.mjs';
 
+/**
+ * 재생기를 여는 주소. 앞이 먼저고 오류가 나면 번갈아 바꿈
+ * 실제 주소를 로그인한 크롬으로 열면 www.youtube.com 은 14개 중 9개가 틀고 2초 뒤 매번 끊김
+ * (오류 150, videoData.errorCode 'heartbeat.stop'). 유튜브 쿠키를 안 쓰는 nocookie 는 안 끊김 (실측 2026-12-31)
+ * localhost 에서는 둘 다 안 끊기니 이 문제는 실제 주소에서만 확인됨
+ */
+export const PLAYER_HOSTS = ['https://www.youtube-nocookie.com', 'https://www.youtube.com'];
+
+const OPEN_SEC = 2; // 출발한 뒤에 열면 여는 데 걸리는 만큼 앞에서 시작. 자정 직전에 들어와도 늦지 않게
 const PRELOAD_SEC = 90; // 출발 이만큼 전에 플레이어를 만듦
 const WARMUP_FROM = 60; // 출발 60~15초 전에 소리 없이 잠깐 틀어 광고와 첫 버퍼링을 미리 치름
 const WARMUP_UNTIL = 15;
+const WARMUP_SEC = 4; // 이만큼 돌아 봐야 예열이 끝남. 유튜브가 2~3초 틀다 끊는 일이 자정 전에 드러나게
 const DRIFT_LIMIT = 0.3;
 const SEEK_GAP_MS = 2500;
 const GLIDE_LIMIT = 1.5; // 이 안이면 속도로 따라잡음
@@ -80,6 +90,8 @@ export class ScenePlayer {
     this.fatal = false;
     this.createdAt = 0;
     this.retries = 0;
+    /** 지금 쓰는 주소 (PLAYER_HOSTS). 오류든 답이 없든 다시 열 때마다 바꿈 */
+    this.hostAt = 0;
     this.retryAt = 0;
     this.drift = null;
     /** far, waiting, playing, buffering, ended, error */
@@ -94,6 +106,14 @@ export class ScenePlayer {
     return expectedPos(this.env.target(), this.env.now(), this.scene);
   }
 
+  /** 지금 열면 틀기 시작할 자리. 앞당겨도 그 순간은 건너뛰지 않음 */
+  openPos() {
+    const pos = this.pos();
+    if (pos <= this.from() + 1) return pos;
+    const left = this.scene.hit - pos;
+    return pos + (left > 0 ? Math.min(OPEN_SEC, Math.max(0, left - 1)) : OPEN_SEC);
+  }
+
   async create() {
     if (this.player || this.creating) return;
     this.creating = true;
@@ -102,9 +122,10 @@ export class ScenePlayer {
       if (this.destroyed) return;
       const slot = document.createElement('div');
       this.host.replaceChildren(slot);
-      const start = Math.floor(Math.max(this.from(), this.pos()));
+      const start = Math.floor(Math.max(this.from(), this.openPos()));
       this.createdAt = performance.now();
       this.player = new YT.Player(slot, {
+        host: PLAYER_HOSTS[this.hostAt % PLAYER_HOSTS.length],
         videoId: this.scene.videoId,
         width: '100%',
         height: '100%',
@@ -151,7 +172,9 @@ export class ScenePlayer {
   onPlayerError(code) {
     if (this.retries < MAX_RETRIES) {
       this.retries += 1;
-      this.retryAt = performance.now() + RETRY_GAP_MS;
+      this.hostAt += 1;
+      // 처음에는 주소만 바꿔 바로. 자정 가까이에서 빈 화면이 짧게
+      this.retryAt = performance.now() + (this.retries > 1 ? RETRY_GAP_MS : 0);
       try {
         this.player.destroy();
       } catch {
@@ -175,6 +198,7 @@ export class ScenePlayer {
   /** 유튜브가 답이 없음. 알리되 (fatal) 포기하지 않고 간격을 두고 다시 엶 */
   reopenLater() {
     this.release();
+    this.hostAt += 1;
     this.fatal = true;
     this.phase = 'error';
     this.retryAt = performance.now() + REOPEN_MS;
@@ -233,7 +257,7 @@ export class ScenePlayer {
           this.warming = true;
           p.mute();
           p.playVideo();
-        } else if (state === PLAYING && p.getCurrentTime() > from + 0.5) {
+        } else if (state === PLAYING && p.getCurrentTime() > from + WARMUP_SEC) {
           this.finishWarmup();
         }
       } else if (this.warming && left <= WARMUP_UNTIL) {

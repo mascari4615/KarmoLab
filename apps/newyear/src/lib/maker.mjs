@@ -2,7 +2,7 @@
  * 내 영상 넣는 칸. 주소를 넣으면 영상이 뜨고, 틀어 놓고 단추를 눌러 그 순간을 찍음. 초를 직접 적어도 됨
  * 찍은 뒤 0.1초씩 옮기고, 3초 앞부터 다시 들어 볼 수 있음
  */
-import { loadYouTubeApi } from './player.mjs';
+import { loadYouTubeApi, PLAYER_HOSTS } from './player.mjs';
 import { videoIdOf, secondsOf } from './room.mjs';
 
 const CHECK_SEC = 3;
@@ -92,6 +92,7 @@ export function createMaker({ $, askVideo, wrong, txt }) {
     $('make-player').replaceChildren(slot);
     $('make-video').hidden = false;
     player = new YT.Player(slot, {
+      host: PLAYER_HOSTS[0],
       videoId: id,
       width: '100%',
       height: '100%',
