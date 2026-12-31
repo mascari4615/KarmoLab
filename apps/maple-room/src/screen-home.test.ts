@@ -176,7 +176,7 @@ describe('메이플 첫 화면', () => {
   it('순위 줄은 전부, 고른 친구가 제 레벨의 마을에. 왕관은 오늘 1등의 이름 옆에만', () => {
     const html = v.mapleHome(room(9), result(9), ui());
     assert.equal((html.match(/class="k-row m-row[ "]/g) ?? []).length, 9);
-    assert.match(html, /class="map" src="\/img\/scene\/town-arcs"/);
+    assert.match(html, /class="map" src="\/img\/scene\/town-odium"/);
     assert.match(html, /m-me" title="친구0/);
     assert.deepEqual(crowned(html), ['친구8']);
     assert.match(v.mapleHome(room(9), result(9), ui({ me: 'm8' })), /m-me" title="친구8[\s\S]*\+9억/);
@@ -296,5 +296,5 @@ describe('메이플 첫 화면', () => {
 it('마을 그림은 모두 서버의 허용 목록에 있음', async () => {
   const { TOWNS, townOf } = await import('../public/js/towns.js' as string), { IMG_SCENES } = await import('./routes/img.ts');
   for (const [lv] of TOWNS) assert.ok(IMG_SCENES.includes(townOf(lv).split('/').at(-1)), String(lv));
-  assert.deepEqual([townOf(undefined), townOf(259), townOf(260), townOf(300)].map((x) => x.split('-')[1]), ['hene', 'limen', 'cern', 'arcs']);
+  assert.deepEqual([undefined, 234, 235, 245, 259, 260, 269, 270, 279, 300].map((lv) => townOf(lv).split('-')[1]), ['hene', 'morass', 'esfera', 'moonbridge', 'limen', 'cern', 'arcs', 'odium', 'dowon', 'carcion']);
 });
