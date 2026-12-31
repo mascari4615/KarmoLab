@@ -6,11 +6,11 @@
 - dash 뿌리는 셸이 고른다 (`toolbox.ts` `hostDefaultPage`, 호스트가 dash 면 대시보드). 서로 가는 링크는 `src/lib/site-hosts.ts`
 - 배포는 `.github/workflows/deploy-site-router.yml` (Secret `CLOUDFLARE_API_TOKEN`). `custom_domain = true` 라 wrangler 가 DNS 까지 만든다 (mydash-relay 와 같은 손)
 - 보안 헤더 `src/headers.mjs`: 모든 호스트 http 는 https 로 301 과 HSTS, dash 는 frame 차단과 Permissions-Policy, lab 은 바깥 스크립트 출처 CSP. 본문 CSP 는 각 장 meta 가 정본 (memo `systems/security.md` 보안 헤더 절)
-- 소개 장 정본 CSS `home/canon.css` (규칙은 memo `design/intro-pages.md`). 첫 화면, 소개 장 넷이 같이 쓰고 포트폴리오는 색 값이 같은지 시험이 봄
+- 소개 장 정본 CSS `home/canon.css` (규칙은 memo `design/intro-pages.md`). 첫 화면, 소개 장 셋이 같이 쓰고 포트폴리오는 색 값이 같은지 시험이 봄
 - `mascari4615.com` 첫 화면: `data/services.json` (이름, 한 줄, 주소) 과 `page/home.html`, 그림 `home/img/s-<id>.webp` (800x500). 고친 뒤 `npm run build`
-- 소개 장 한 장짜리 호스트: `byeoru` (디스코드 봇 벼루, `bot.` 은 봇 서버 API), `extension`, `launcher`, `maid`. 파일은 `home/at/<이름>/`, 손으로 씀. 화면 그림은 실제 앱을 찍은 것
+- 소개 장 한 장짜리 호스트: `byeoru` (디스코드 봇 벼루, `bot.` 은 봇 서버 API), `launcher`, `maid`. 파일은 `home/at/<이름>/`, 손으로 씀. 화면 그림은 실제 앱을 찍은 것
 - `maid` 장의 마법은 `packages/karmo-maid/assets` 를 `npm run build` 가 옮긴 사본. 원본을 고치면 다시 build (시험이 봄)
-- 옛 주소: `lab…/bot/`, `lab…/extension/` 은 `apps/karmolab/scripts/split-outputs.mjs`, `yon.` 은 `src/route.mjs` 의 `RENAMED_HOSTS` 가 301
+- 옛 주소: `lab…/bot/`, `lab…/extension/` (고객센터의 확장 부록으로. 스토어에 등록된 개인정보처리방침 주소) 은 `apps/karmolab/scripts/split-outputs.mjs`, `yon.` 은 `src/route.mjs` 의 `RENAMED_HOSTS` 가 301
 - `launcher…/download` 는 최신 런처 설치 파일로 넘김
 - 서비스는 모두 제 주소의 뿌리에 섬. 시험이 `data/services.json` 을 봄
 - 시험 `npm test`. 되돌리기: Worker 사용자 도메인 둘 삭제

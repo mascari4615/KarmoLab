@@ -56,11 +56,11 @@ for (const [app, host] of Object.entries(HOSTS)) {
   hostBad += strangers.length;
 }
 /* 제 주소로 옮긴 장은 배포 셋 모두 새 주소로 */
-const MOVED = { about: 'portfolio', bot: 'byeoru', extension: 'extension' };
+const MOVED = { about: 'portfolio.mascari4615.com/', bot: 'byeoru.mascari4615.com/', extension: 'help.mascari4615.com/services/extension/' };
 for (const app of ['lab', 'blog', 'dash']) {
   const rules = fs.readFileSync(path.join(OUT, app, '_redirects'), 'utf8').split('\n');
   for (const [from, to] of Object.entries(MOVED)) {
-    const ok = [`/${from}`, `/${from}/*`].every((r) => rules.includes(`${r} https://${to}.mascari4615.com/ 301`));
+    const ok = [`/${from}`, `/${from}/*`].every((r) => rules.includes(`${r} https://${to} 301`));
     console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${app} /${from}/ 넘김`);
     if (!ok) hostBad += 1;
   }

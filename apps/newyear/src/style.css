@@ -159,12 +159,17 @@ dialog label { position: relative; cursor: pointer; }
 .faces input:checked + span { background: #fff; color: #000; }
 dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px; }
 /* 무엇인지와 아이디어의 출처 */
-#about p { max-width: 62ch; margin: 0 0 22px; line-height: 1.5; }
-#about a { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: center; gap: 28px; color: #fff; text-decoration: none; }
+#about p { max-width: 62ch; margin: 0 0 14px; line-height: 1.5; }
+#about > div { margin-top: 24px; }
+#about > div + div { padding-top: 20px; border-top: 1px solid #2a2a2a; }
+#about p:last-child { margin-bottom: 0; }
+#about [lang="ko"] { word-break: keep-all; }
+#about p a { color: inherit; text-underline-offset: 3px; }
+#about .origin { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: center; gap: 28px; color: #fff; text-decoration: none; }
 #about .still { position: relative; display: block; }
 #about img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #2a2a2a; }
 #about svg { position: absolute; inset: 0; margin: auto; width: 64px; height: 64px; padding: 14px; border-radius: 50%; background: rgb(0 0 0 / 0.6); }
-#about a:hover svg { background: #000; }
+#about .origin:hover svg { background: #000; }
 #about :is(b, i) { display: block; font-style: normal; line-height: 1.4; }
 #about b { margin: 4px 0; font-weight: 500; font-size: 20px; }
 #about i { font-size: 15px; color: #a8a8a8; }
@@ -173,6 +178,11 @@ dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px
 .split { display: flex; flex-direction: column; gap: 20px; }
 .split h2 { margin: 0; font: inherit; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
 .split p { margin: 0; font-size: 15px; line-height: 1.5; color: #a8a8a8; }
+/* 유튜브 원본과 올린 채널 */
+.source { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 8px 0; font-size: 15px; line-height: 1.3; color: #fff; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #777; }
+.source:hover { text-decoration-color: currentColor; }
+.source span { min-width: 0; overflow-wrap: anywhere; }
+.source svg { flex: none; width: 16px; height: 16px; }
 .side { display: flex; flex-direction: column; gap: 12px; }
 /* 시간과 사람은 작품 설명이 아니라 이 방의 상태. 줄과 그림으로 갈라 둠 */
 .facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 12px 0; border-top: 1px solid #2a2a2a; font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; }
@@ -250,7 +260,7 @@ body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: 
   .head { padding: 8px 6px 0 6px; }
   .tabs { gap: 0; }
   .tabs svg { display: none; }
-  #about a { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #about .origin { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #make-mark, #make-check { flex: 1 0 100%; }
   #make #make-hit { flex: 1; min-width: 0; }
   .chat input { font-size: 16px; }

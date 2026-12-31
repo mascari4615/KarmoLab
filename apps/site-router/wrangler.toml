@@ -14,7 +14,6 @@ routes = [
   { pattern = "portfolio.mascari4615.com", custom_domain = true },
   { pattern = "yon.mascari4615.com", custom_domain = true },
   { pattern = "byeoru.mascari4615.com", custom_domain = true },
-  { pattern = "extension.mascari4615.com", custom_domain = true },
   { pattern = "launcher.mascari4615.com", custom_domain = true },
   { pattern = "maid.mascari4615.com", custom_domain = true },
   { pattern = "mascari4615.com", custom_domain = true },

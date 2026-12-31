@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { SCENES } from '../../newyear/src/scenes.mjs';
 
 const at = (p) => new URL(p, import.meta.url);
 const read = (p) => fs.readFileSync(at(p), 'utf8');
@@ -12,11 +13,16 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 /** 그림 대신 시계인 칸. 빈 값은 새해까지 남은 시간, now 는 지금 시각 */
 const CLOCKS = { newyear: '', 'karmo-dash': ' data-now' };
+/** Arrivederci 칸은 그 사이트가 처음 까는 장면을 흐리게. 그림을 복사하지 않고 유튜브의 것을 부름 */
+const scene = SCENES[0];
+const SCENE = `<img class="scene" src="https://i.ytimg.com/vi/${scene.videoId}/hq${scene.still || 'default'}.jpg" alt="">`;
+/** 스토어가 둘이면 고르는 단추 둘. 그림을 누르면 지금 쓰는 브라우저의 스토어로 */
+const stores = (s) => [['chrome', 'Chrome', s.url], ['edge', 'Edge', s.edge]].map(([id, name, to]) => `<a href="${esc(to)}" title="${name} 에 추가"><img src="/img/${id}.svg" alt="" width="18" height="18">${name}</a>`).join('');
 const row = (s) => {
   const pic = s.id in CLOCKS
-    ? `<div class="shot clock" aria-hidden="true"><time${CLOCKS[s.id]}></time></div>`
+    ? `<div class="shot clock" aria-hidden="true">${s.id === 'newyear' ? SCENE : ''}<time${CLOCKS[s.id]}></time></div>`
     : `<img class="shot" src="/img/s-${s.id === 'karmolab-bot' ? 'bot' : s.id}.webp" alt="" width="800" height="500">`;
-  return `<li${s.front ? '' : ' data-dev'}><a href="${esc(s.url)}">${pic}<h2>${esc(s.name)}</h2><p>${esc(s.line)}</p></a></li>`;
+  return `<li${s.front ? '' : ' data-dev'}><a href="${esc(s.url)}"${s.edge ? ` data-edge="${esc(s.edge)}"` : ''}>${pic}<h2>${esc(s.name)}</h2><p>${esc(s.line)}</p></a>${s.edge ? `<div class="stores">${stores(s)}</div>` : ''}</li>`;
 };
 
 export function render() {

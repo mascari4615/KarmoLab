@@ -646,12 +646,19 @@ function bigStill(img, scene) {
   img.src = src;
 }
 
+/** 유튜브 원본으로 가는 링크. 준비된 장면은 올린 채널 이름까지 */
+function showSource(link, scene) {
+  link.href = `https://www.youtube.com/watch?v=${scene.videoId}`;
+  link.firstElementChild.textContent = scene.channel ? txt('byOnYouTube', scene.channel) : txt('onYouTube');
+}
+
 /** 목록 옆의 지금 있는 방 */
 function showHere() {
   const { at, scene } = state.room;
   bigStill($('here-still'), scene);
   $('here-title').textContent = nameOf(scene);
   $('here-work').textContent = scene.work || '';
+  showSource($('here-source'), scene);
   $('here-when').textContent = txt('localTime', at === null ? txt('newYear') : timeText(at), zoneAt(realTarget().at));
   $('here-count').textContent = txt('here', state.people);
 }
@@ -695,6 +702,7 @@ function showPicked() {
   bigStill($('picked-still'), scene);
   $('picked-title').textContent = nameOf(scene);
   $('picked-work').textContent = scene.work || '';
+  showSource($('picked-source'), scene);
 }
 
 /** datetime-local 칸에 넣을 글 (기기 시간대) */
