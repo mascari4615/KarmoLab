@@ -36,8 +36,9 @@ function walk(dir, fn) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) { if (SKIP.has(e.name) === false) walk(p, fn); }
     else if (/\.(ts|css|html)$/.test(e.name) && /\.[0-9a-f]{8}\.css$/.test(e.name) === false
-      /* 파생은 안 센다. 정본에서 센 것을 두 번 세게 된다 (tools.min.css 는 tools.css 에서 설명만 뺀 벌, 2026-09-05) */
-      && /shell-(critical|deferred)\.css$|tools(?:-detail)?\.min\.css$/.test(e.name) === false) fn(p);
+      /* 파생은 안 센다. 정본에서 센 것을 두 번 세게 된다 (tools.min.css 는 tools.css 에서 설명만 뺀 벌, 2026-09-05).
+         karmo.css 는 packages/design 이 만든 팔레트의 정의. 값은 그쪽 시험이 봄 */
+      && /shell-(critical|deferred)\.css$|tools(?:-detail)?\.min\.css$|^karmo\.css$/.test(e.name) === false) fn(p);
   }
 }
 

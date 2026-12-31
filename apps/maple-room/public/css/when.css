@@ -1,14 +1,14 @@
 /* 게임 하나의 기간 화면. js/when-view.js 짝, 접두 w-. 제목 줄과 친구 칸은 css/us.css, 이야깃거리는 css/story.css 것을 같이 씀 */
 /* 지금 화면 위의 고르기: 오른쪽 위, 그림 위에서도 읽히게 바탕 */
-.w-now{position:relative;z-index:6;height:0;display:flex;justify-content:flex-end}
-.w-now a{height:40px;min-width:48px;padding:0 14px;display:grid;place-items:center;background:#0b0d12b3;color:#ffffffc7;font-size:15px;font-weight:650;text-decoration:none}
-.w-now a:first-child{border-radius:12px 0 0 12px}
-.w-now a:last-child{border-radius:0 12px 12px 0}
+.w-now{height:0;display:flex;justify-content:flex-end}
+.w-now a{height:42px;margin-top:calc((var(--nav) - 42px)/2);min-width:44px;padding:0 12px;display:grid;place-items:center;color:var(--fg-2);font-size:15px;font-weight:650;text-decoration:none;text-shadow:0 1px 5px #000}
 .w-now a:hover{color:#fff}
 .w-now a[aria-current]{color:#fff;box-shadow:inset 0 -3px var(--acc)}
 #home .w-sec{margin:0;padding:0;border:0;background:none;box-shadow:none}
 /* 메이플은 한 마을에 다 같이 섬 */
-.u-line.w-field{gap:0;background:50% 100%/cover}
+.u-line.w-field{gap:0;padding-inline:max(16px,(100% - 1280px)/2);background:linear-gradient(transparent 46%,rgba(13,14,17,.86)),var(--pic) 50% 100%/cover}
+.w-field li::after{display:none}
+.w-field li>div{left:0}
 .w-field li{background:none}
 .w-tops{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .w-tops li{min-width:0;padding:20px 12px 20px 20px;border-left:1px solid var(--line)}
@@ -76,7 +76,9 @@
   .w-end li>i{grid-column:1}
   .w-end li>.av{grid-column:2}
   .w-end li>div{grid-column:3}
-  .w-now{height:auto;padding:8px 0;justify-content:flex-start}
+  .w-now{height:44px;margin-bottom:-6px;justify-content:flex-start}
+  .w-now a{margin-top:4px;height:40px}
+  .w-now>:first-child{margin-left:-12px}
   .w-tops{grid-template-columns:repeat(2,minmax(0,1fr))}
   .w-tops li:nth-child(n){padding:16px 8px 16px 14px;border-left:1px solid var(--line)}
   .w-tops li:nth-child(odd){padding-left:0;border-left:0}

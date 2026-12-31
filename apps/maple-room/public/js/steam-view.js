@@ -115,7 +115,7 @@ export function steamHome(room, ui, now = Date.now()) {
     const p = x.people[m.id], on = m === me, n = score(m), games = (!all && n ? p.two : p?.top ?? []).filter(([id]) => id).slice(0, on ? 3 : 1);
     return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.art[m.id] ?? '')}" aria-pressed="${on}" style="--tc:#66c0f4">${alone ? '' : `<i>${n && !m.watch ? order.indexOf(m) + 1 : '-'}</i>`}${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b><small>${sayOf(m)}${fails(m)}</small>${m.watch ? WATCH : ''}`
       + `${on && p?.owned ? `<small>게임 ${p.owned.toLocaleString('ko-KR')}개</small>` : ''}`
-      + `${games.length ? `<span class="s-now">${games.map(([id, min]) => `<span>${cover(x.games[id])}<small>${nameOf(x, id)} ${hours(min)}</small></span>`).join('')}</span>` : ''}</span></button>`;
+      + `${games.length ? `<span class="s-now">${games.map(([id, min]) => `<span>${cover(x.games[id])}<small>${nameOf(x, id)}</small> <small class="s-min">${hours(min)}</small></span>`).join('')}</span>` : ''}</span></button>`;
   };
   // 잰 시간이 없는 사람은 순위 아래에 얼굴과 이름만
   const line = order.filter((m) => m === me || score(m)).map(row).join(''), rest = order.filter((m) => m !== me && !score(m));

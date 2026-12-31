@@ -69,7 +69,7 @@ export async function snapshot(root) {
   write(c, room, W - PAD, 72, 560, 28, 700, color('--fg'));
   write(c, [textOf(root.querySelector('.u-hd p b')), textOf(root.querySelector('.u-hd p small')?.firstChild)].filter(Boolean).join(', '), W - PAD, 108, 560, 21, 500, color('--fg-2'));
   c.textAlign = 'left';
-  const field = line.classList.contains('w-field') ? await picture('img/scene/town-hene') : null;
+  const field = line.classList.contains('w-field') ? await picture(line.dataset.pic) : null;
   if (field) { c.save(); c.beginPath(); c.rect(0, TOP, W, ph); c.clip(); cover(c, field, 0, TOP, W, ph, 0.5, 1); c.restore(); }
   let i = 0;
   for (let r = 0; r < rows; r++) {

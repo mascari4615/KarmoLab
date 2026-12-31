@@ -2,6 +2,7 @@
 // - 재료 = GET /api/rooms/:code/crew (src/crew.ts). 게임 점수는 섞지 않고 메달, 상, 소식으로만 게임을 가로지름
 // - 기간 = 최근 7일, 한 달 (주소 ?p=YYYY-MM), 한 해 (?p=YYYY, 순서가 달라 year-view.js). 순서: 친구마다 가장 많이 한 것 (누르면 그 사람의 명장면), 이야깃거리, 큰 숫자 넷, 게임별 순위, 소식 (최근 7일만, 반응과 익명 댓글), 상
 // - 게임별 순위에는 그 게임을 한 친구만. 다섯 게임을 열로 둔 친구 표는 안 함 (모두가 다섯 게임을 하지 않음)
+import { townOf } from './towns.js';
 import { deepHash, esc, roomHash, state } from './core.js';
 import { faceAvatar, poseOf } from './face.js';
 import { head, ME } from './home-view.js';
@@ -69,7 +70,7 @@ function lineup(d, by, mine) {
   const rows = list.length > 7 ? 2 : 1;
   return `<ul class="u-line${lead ? ' lead' : ''}${rows > 1 ? ' two' : ''}" style="--n:${Math.ceil(list.length / rows)}" aria-label="친구마다 가장 많이 한 게임">${list.map((x, i) => {
     const p = by.get(x.id), m = figure(p, d), [v, say] = PANEL[x.g](x), char = x.g === 'maple' && m.game === 'maple' && m.image;
-    return `<li class="g-${x.g}"><a href="${whoHash(p.members[0], d.when.month)}" data-key="us:who:${p.members[0]}" aria-label="${esc(p.name)} 명장면 보기"></a>${x.g === 'maple' ? '<img class="bg" src="img/scene/town-hene" alt="">' : x.art ? `<img class="bg${x.g === 'steam' && list.length > 3 ? ' tall' : ''}" src="${esc(x.art)}" alt="">` : `<span class="fc">${face(p, d)}</span>`}${char ? `<img class="ch" src="${esc(m.image + poseOf(m))}" alt="">` : ''}`
+    return `<li class="g-${x.g}"><a href="${whoHash(p.members[0], d.when.month)}" data-key="us:who:${p.members[0]}" aria-label="${esc(p.name)} 명장면 보기"></a>${x.g === 'maple' ? `<img class="bg" src="${townOf(state.room?.members.find((q) => q.id === m.id)?.series?.at(-1)?.lv)}" alt="">` : x.art ? `<img class="bg${x.g === 'steam' && list.length > 3 ? ' tall' : ''}" src="${esc(x.art)}" alt="">` : `<span class="fc">${face(p, d)}</span>`}${char ? `<img class="ch" src="${esc(m.image + poseOf(m))}" alt="">` : ''}`
       + `<div><b>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}</b><strong>${v}</strong><small>${say}</small>${lead && !i ? `<small>메달 ${one}개로 1등</small>` : ''}</div></li>`;
   }).join('')}</ul>${idle.length ? `<p class="h-in u-idle">기록 없음: ${idle.map((p) => esc(p.name)).join(', ')}</p>` : ''}`;
 }

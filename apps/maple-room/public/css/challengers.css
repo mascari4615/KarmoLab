@@ -27,7 +27,7 @@
 .c-tabs a:hover{color:var(--fg)}
 .c-tabs a[aria-current]{border-color:var(--acc);color:var(--acc)}
 .c-lay{display:grid;grid-template-columns:168px minmax(0,1fr);gap:36px;align-items:start;padding-top:24px;scroll-margin-top:8px}
-.c-rail{position:sticky;top:16px;display:grid;gap:2px}
+.c-rail{position:sticky;top:calc(var(--stick) + 16px);display:grid;gap:2px}
 .c-rail a{display:flex;align-items:center;min-height:var(--touch);padding:0 14px;border-radius:var(--radius-sm);color:var(--fg-2);font-size:var(--fs-md);font-weight:600;text-decoration:none}
 .c-rail a:hover{background:var(--surface);color:var(--fg)}
 .c-rail a[aria-current]{background:var(--surface-3);color:var(--fg);font-weight:750}
@@ -48,7 +48,7 @@
 .c-box{width:fit-content;min-width:min(100%,640px);max-width:100%;border:1px solid var(--line-strong);border-radius:var(--radius);overflow:clip;background:var(--surface)}
 .c-tb{width:100%;border-collapse:collapse;color:var(--fg);font-size:16px;line-height:1.5}
 .c-tb :is(th,td){padding:14px 20px;border:0;color:inherit;font-size:inherit;font-weight:400;text-align:left;vertical-align:middle;white-space:normal;word-break:keep-all;overflow-wrap:normal}
-.c-tb thead th{position:sticky;top:0;z-index:2;padding-block:12px;border-bottom:1px solid var(--line-strong);background:var(--surface-3);color:var(--fg);font-size:var(--fs-md);font-weight:700;white-space:nowrap}
+.c-tb thead th{position:sticky;top:var(--stick);z-index:2;padding-block:12px;border-bottom:1px solid var(--line-strong);background:var(--surface-3);color:var(--fg);font-size:var(--fs-md);font-weight:700;white-space:nowrap}
 .c-tb tbody tr:nth-child(even):not(.mark)>*{background:color-mix(in srgb,var(--surface-2) 62%,var(--surface))}
 .c-tb tbody tr+tr>*{border-top:1px solid var(--line)}
 .c-tb b{color:var(--fg);font-weight:700}
