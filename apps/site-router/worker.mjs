@@ -6,7 +6,7 @@
  * 캐시: 원본 응답의 cache-control 을 그대로 넘긴다. 여기서 더 잡아 두지 않는다 (배포 직후 옛 판이 남지 않게).
  * 호스트 헤더: 원본에는 origin 호스트로 간다. 응답의 절대 주소 (og:url, canonical) 는 손대지 않는다 (2단계).
  */
-import { originPath, kindOf, originFor, EDIT_MOVED, isMovedPath, PAGE_HOSTS, LAUNCHER_LATEST, launcherSetup } from './src/route.mjs';
+import { originPath, kindOf, originFor, EDIT_MOVED, arcadeMoved, emptyLab, isMovedPath, PAGE_HOSTS, LAUNCHER_LATEST, launcherSetup } from './src/route.mjs';
 import { privacyHtml } from './src/privacy.mjs';
 import { securityHeaders, httpsRedirect } from './src/headers.mjs';
 
@@ -39,6 +39,12 @@ export default {
     }
     if (isMovedPath(url.host, url.pathname)) return ownFile(request, env, url, '/at/lab' + url.pathname, sec);
     if (PAGE_HOSTS.includes(kindOf(url.host))) return appPage(request, env, url, sec);
+    if (url.host === 'lab.mascari4615.com') {
+      const { file, to } = emptyLab(url);
+      return to ? Response.redirect(to, 301) : ownFile(request, env, url, file, sec);
+    }
+    const arcade = ['toys', 'blog'].includes(kindOf(url.host)) && arcadeMoved(url);
+    if (arcade) return Response.redirect(arcade, 301);
     if (kindOf(url.host) === 'edit') return Response.redirect(EDIT_MOVED, 301);
     const fallback = String(env.ORIGIN || 'https://karmolab-lab.pages.dev').replace(/\/$/, '');
     const origin = originFor(url.host, fallback);

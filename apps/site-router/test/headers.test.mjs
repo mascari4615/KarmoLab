@@ -43,12 +43,12 @@ test('Worker 가 원본 응답에 헤더를 얹고 http 는 돌려보낸다', as
   const res = await worker.fetch(new Request('https://dash.mascari4615.com/'), {});
   assert.equal(res.headers.get('x-frame-options'), 'DENY');
   assert.match(res.headers.get('strict-transport-security'), /max-age/);
-  const lab = await worker.fetch(new Request('https://lab.mascari4615.com/'), {});
+  const lab = await worker.fetch(new Request('https://toys.mascari4615.com/'), {});
   assert.equal(lab.headers.get('x-frame-options'), null);
   assert.match(lab.headers.get('strict-transport-security'), /max-age/);
-  const plain = await worker.fetch(new Request('http://lab.mascari4615.com/t/x/?q=1'), {});
+  const plain = await worker.fetch(new Request('http://toys.mascari4615.com/t/x/?q=1'), {});
   assert.equal(plain.status, 301);
-  assert.equal(plain.headers.get('location'), 'https://lab.mascari4615.com/t/x/?q=1');
+  assert.equal(plain.headers.get('location'), 'https://toys.mascari4615.com/t/x/?q=1');
   const home = await worker.fetch(new Request('https://mascari4615.com/'), { ASSETS: { fetch: async () => new Response('') } });
   assert.match(home.headers.get('strict-transport-security'), /max-age/);
 });

@@ -1,8 +1,9 @@
 // 옛 주소 (lab, edit) 의 저장분을 새 주소에 한 번 건넴. 받는 쪽은 apps/karmolab/src/lib/moved.ts
 // 받는 곳은 아래 둘뿐. 오락실에는 오락실 것만
+const ARCADE = new Set(['toolbox_user_data', 'karmolab_packs', 'karmolab_worldcup_history', 'karmolab_higher_best', 'karmolab.sound', 'karmolab_locale']);
 const TO = {
   toys: { origin: 'https://toys.mascari4615.com', mine: () => true, dbs: true },
-  arcade: { origin: 'https://arcade.mascari4615.com', mine: (k) => /^(karmolab\.arcade|karmolab_arcade|arcade[._-])/.test(k), dbs: false },
+  arcade: { origin: 'https://arcade.mascari4615.com', mine: (k) => ARCADE.has(k) || /^(karmolab\.arcade|karmolab_arcade|arcade[._-])/.test(k), dbs: false },
 }[new URLSearchParams(location.search).get('to')];
 const SKIP = new Set(['karmolab-handoff']);
 const BATCH = 40;

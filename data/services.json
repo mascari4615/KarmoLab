@@ -3,7 +3,7 @@
   "services": [
     {"id": "wm", "name": "마녀: 귀찮아!", "line": "마녀 욘과 인형들의 생존 액션 게임", "url": "https://wm.mascari4615.com/", "folder": "apps/wm"},
     {"id": "karmolab", "name": "KarmoToys", "line": "손에 잡히는 도구들이 있는 작업실", "url": "https://toys.mascari4615.com/", "folder": "apps/karmolab"},
-    {"id": "arcade", "name": "오락실", "line": "버튼 셋으로 하는 짧은 게임 열 가지", "url": "https://arcade.mascari4615.com/", "folder": "apps/arcade"},
+    {"id": "arcade", "name": "오락실", "line": "친구와 버튼 셋으로 하는 파티게임, 그리고 오목", "url": "https://arcade.mascari4615.com/", "folder": "apps/arcade"},
     {"id": "cuesheet", "name": "큐시트", "line": "방송하면서 바로 쓰는 투표, 룰렛, 추첨", "url": "https://cuesheet.mascari4615.com/", "folder": "apps/cuesheet"},
     {"id": "karmogg", "name": "KarmoGG", "line": "친구끼리 보는 게임 기록과 순위", "url": "https://karmogg.mascari4615.com/", "folder": "apps/maple-room"},
     {"id": "karmo-ai", "name": "KarmoAI", "line": "그림을 만들고 고르는 작업실", "url": "https://ai.mascari4615.com/", "folder": ""},

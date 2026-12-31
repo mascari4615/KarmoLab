@@ -48,6 +48,15 @@ export const EDIT_MOVED = 'https://toys.mascari4615.com/';
 /** 저장분을 새 주소로 건네는 장 (`home/at/lab/moved/`). 옛 주소 둘에서만 열림 */
 export const isMovedPath = (host, pathname) => ['lab', 'edit'].includes(kindOf(host)) && /^\/moved\/(send\.js)?$/.test(pathname);
 
+/** 오락실은 제 주소로 (memo change.karmotoys). lab, toys, blog 의 옛 장과 옛 공유 카드. 방 (`?r=`) 과 복기 (`?g=`) 는 물음표째 넘어감. 아니면 null */
+export function arcadeMoved(url) {
+  const to = (path) => 'https://arcade.mascari4615.com' + path + url.search;
+  const m = /^(?:\/(en|ja))?\/t\/arcade(?:\/([a-z0-9-]+))?(?:\/(?:index\.html)?|\.md)?$/.exec(url.pathname);
+  if (m) return to((m[1] ? `/${m[1]}` : '') + (m[2] && !m[1] ? `/${m[2]}/` : '/'));
+  if (url.pathname === '/apps/karmolab/img/og/arcade.jpg') return to('/card.jpg');
+  return /^\/apps\/karmolab\/img\/og\/arcade-[a-z0-9-]+\.jpg$/.test(url.pathname) ? to(url.pathname) : null;
+}
+
 /**
  * 빈 KarmoLab (memo change.karmotoys). 제 장은 뿌리와 서비스 워커뿐이고 나머지 경로는 새 자리로.
  * 돌려주는 값: { file } 이면 `home/at/lab` 의 파일, { to } 면 301
@@ -60,7 +69,8 @@ export function emptyLab(url) {
   // 스토어 두 곳에 개인정보처리방침 주소로 등록돼 있음
   if (/^\/meok(\/|$)/.test(p)) return { to: 'https://toys.mascari4615.com/t/meok/' };
   if (/^\/extension(\/|$)/.test(p)) return { to: 'https://help.mascari4615.com/services/extension/' };
-  if (/^(\/(en|ja))?\/t\/arcade(\/|\.md$|$)/.test(p)) return { to: 'https://arcade.mascari4615.com/' + url.search };
+  const arcade = arcadeMoved(url);
+  if (arcade) return { to: arcade };
   return { to: 'https://toys.mascari4615.com' + p + url.search };
 }
 

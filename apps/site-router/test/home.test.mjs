@@ -120,3 +120,15 @@ test('런처 받기: 최신 판 설치 파일로, 못 읽으면 릴리스 목록
   assert.equal(launcherSetup('1.0/../x'), null);
 });
 
+
+test('빈 KarmoLab: 뿌리, 서비스 워커, 저장분을 건네는 장만 있고 나머지는 새 자리로', async () => {
+  const at = (p, h = 'lab') => worker.fetch(new Request(`https://${h}.mascari4615.com${p}`), disk);
+  const root = await at('/');
+  assert.equal(root.status, 200);
+  assert.match(await root.text(), /<body>KarmoLab<\/body>/);
+  for (const p of ['/sw.js', '/lot.js', '/karmo.css', '/moved/', '/moved/send.js']) assert.equal((await at(p)).status, 200, p);
+  assert.equal((await at('/t/calc/')).headers.get('location'), 'https://toys.mascari4615.com/t/calc/');
+  assert.equal((await at('/t/arcade/gomoku/', 'toys')).headers.get('location'), 'https://arcade.mascari4615.com/gomoku/');
+  assert.equal((await at('/moved/', 'edit')).status, 200);
+  assert.equal((await at('/', 'edit')).headers.get('location'), 'https://toys.mascari4615.com/');
+});
