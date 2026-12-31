@@ -399,7 +399,8 @@
       "볼것": [
         "src/lib/post-model.ts",
         "src/search/providers/post-provider.ts",
-        "scripts/test-post-model.mjs"
+        "scripts/test-post-model.mjs",
+        "content/posts/"
       ]
     },
     {

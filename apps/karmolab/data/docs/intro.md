@@ -18,4 +18,5 @@
 
 - [GitHub](https://github.com/mascari4615)
 - [Twitter / X](https://twitter.com/mascari4615)
-- [블로그 (KarmoDDrine)](https://mascari4615.github.io/)
+- [소개](https://about.mascari4615.com/)
+- [블로그](https://blog.mascari4615.com/)

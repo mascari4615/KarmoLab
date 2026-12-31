@@ -73,4 +73,4 @@ board: info
 
 - [Lambda](/posts/lambda/)
 - [Delegate](/posts/delegate/)
-- [LINQ](/posts/linq/)
+- LINQ

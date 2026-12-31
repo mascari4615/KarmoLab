@@ -8,7 +8,8 @@
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import ts from 'typescript';
@@ -134,3 +135,21 @@ const outside = richSource.replace(call, '').replace('    runCodeBlockHook(body,
 assert.throws(() => assertDemoGuard(outside), /실행판 호출에/);
 
 console.log('[post-model] 세 갈래가 한 모양으로 담긴다. 주소, 신뢰 등급, 찾기, 실행판 울타리까지');
+
+/* 글끼리의 링크는 있는 글만. 글을 합치거나 옮기면 옛 링크가 조용히 404 가 됨 (2026-12-31 에 52개를 고침).
+   코드로 적은 견본과 글자 없는 것은 안 셈 */
+{
+  const dir = fileURLToPath(new URL('content/posts/', root));
+  const files = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.md'));
+  const slugs = new Set(files.map((f) => path.basename(f, '.md').replace(/^\d{4}-\d\d-\d\d-/, '')));
+  const lost = [];
+  for (const f of files) {
+    const text = readFileSync(path.join(dir, f), 'utf8').replace(/```[\s\S]*?```/g, '').replace(/`\[[^`]*`/g, '');
+    for (const [, to] of text.matchAll(/(?<!!)\[(?:[^\]\\]|\\.)+\]\((?:https:\/\/blog\.mascari4615\.com)?(\/(?!assets\/)[^)\s]*)\)/g)) {
+      const slug = /^\/posts\/([^/#?]+)\/?(?:[#?].*)?$/.exec(to)?.[1];
+      if (!slug || !slugs.has(slug)) lost.push(`${path.basename(f)} -> ${to}`);
+    }
+  }
+  assert.ok(files.length > 300, `글을 못 읽음 (${files.length}편)`);
+  assert.deepEqual(lost, [], '없는 글로 가는 링크');
+}

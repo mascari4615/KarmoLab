@@ -10,7 +10,7 @@
 - `mascari4615.com` 첫 화면: `data/services.json` (이름, 주소, 올리면 나오는 한 줄) 과 `page/home.html`, 그림 `home/img/s-<id>.webp` (800x500). 고친 뒤 `npm run build`
 - 소개 장 한 장짜리 호스트: `byeoru` (디스코드 봇 벼루, `bot.` 은 봇 서버 API), `launcher`, `maid`. 파일은 `home/at/<이름>/`, 손으로 씀. 화면 그림은 실제 앱을 찍은 것
 - `maid` 장의 마법은 `packages/karmo-maid/assets` 를 `npm run build` 가 옮긴 사본. 원본을 고치면 다시 build (시험이 봄)
-- 옛 주소: `lab…/bot/`, `lab…/extension/` (고객센터의 확장 부록으로. 스토어에 등록된 개인정보처리방침 주소) 은 `apps/karmolab/scripts/split-outputs.mjs`, `yon.` 은 `src/route.mjs` 의 `RENAMED_HOSTS` 가 301
+- 옛 주소: `lab…/bot/`, `lab…/extension/` (고객센터의 확장 부록으로. 스토어에 등록된 개인정보처리방침 주소) 은 `apps/karmolab/scripts/split-outputs.mjs` 가 301. 이름을 바꾼 호스트는 넘기지 않고 없앰 (`yon.`, `portfolio.`)
 - `launcher…/download` 는 최신 런처 설치 파일로 넘김
 - 서비스는 모두 제 주소의 뿌리에 섬. 시험이 `data/services.json` 을 봄
 - 시험 `npm test`. 되돌리기: Worker 사용자 도메인 둘 삭제
