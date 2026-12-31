@@ -9,14 +9,14 @@
 import { dashRegistry, esc } from './kit';
 import type { DashPanelCtx } from './kit';
 
-type Source = { id: string; title: string; note: string; kind: 'service' | 'machine'; url: string };
+type Source = { id: string; title: string; /** 이름에 올리면 */ note?: string; kind: 'service' | 'machine'; url: string };
 type Row = { name: string; label: string; set: boolean; at: number | null };
 type State = { rows: Row[] | null; err: string };
 
 export const SOURCES: readonly Source[] = [
-  { id: 'cuesheet', title: '큐시트', note: '넣으면 바로 켜짐', kind: 'service', url: 'https://cuesheet.mascari4615.com/api/keys' },
+  { id: 'cuesheet', title: '큐시트', kind: 'service', url: 'https://cuesheet.mascari4615.com/api/keys' },
   { id: 'karmoai', title: 'KarmoAI', note: 'Mois 가 켜져 있어야 함', kind: 'service', url: 'https://mois1.mascari4615.com/dash/service-keys' },
-  { id: 'Mois2', title: 'Mois2', note: '환경 변수. 서버 노트북, KarmoGG', kind: 'machine', url: 'https://laptop.mascari4615.com/dash/env' },
+  { id: 'Mois2', title: 'Mois2', note: '환경 변수', kind: 'machine', url: 'https://laptop.mascari4615.com/dash/env' },
   { id: 'Mois', title: 'Mois', note: '환경 변수. 켜 둔 Unity 는 다시 켜야 읽음', kind: 'machine', url: 'https://mois1.mascari4615.com/dash/env' },
   { id: 'Mois3', title: 'Mois3', note: '환경 변수. 켜 둔 Unity 는 다시 켜야 읽음', kind: 'machine', url: 'https://mois3.mascari4615.com/dash/env' },
 ];
@@ -164,7 +164,7 @@ export function renderKeys(ctx: DashPanelCtx): void {
     const typed = input && box.querySelector('[data-key-form]')?.getAttribute('data-key-form') === openRow.slice(src.id.length + 1) ? input.value : '';
     const focused = !!input && document.activeElement === input;
     box.innerHTML =
-      '<header><h3>' + esc(src.title) + '</h3><span>' + esc(src.note) + '</span></header>' +
+      '<header><h3' + (src.note ? ' title="' + esc(src.note) + '"' : '') + '>' + esc(src.title) + '</h3></header>' +
       (st.err ? '<p class="ky-err"><span role="alert">' + esc(st.err) + '</span><button type="button" class="btn" data-key-retry>다시</button></p>' : '') +
       (st.rows
         ? st.rows.length ? '<ul>' + st.rows.map((r) => rowHtml(src, r)).join('') + '</ul>' : '<p class="ky-empty">받는 키 없음</p>'

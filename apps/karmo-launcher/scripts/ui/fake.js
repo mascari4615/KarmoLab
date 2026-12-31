@@ -67,6 +67,8 @@
       if (!online) throw 'raw.githubusercontent.com 에 연결 못 함. 인터넷 연결을 확인하고 잠시 뒤 다시';
       const m = await (await fetch('manifest.json')).json();
       if (login && q.has('private')) m.apps.push(...PRIVATE);
+      // 그림 없는 웹 앱도 받아 내는지. 지금 목록에는 그런 앱이 없음
+      m.apps.push({ id: 'plain', name: 'Plain', kind: 'web', summary: '', open: 'https://example.com/', art: { bg: 'sky-dusk', icon: 'tool', accent: '#a3362b', accent_ink: '#ffffff' } });
       m.private = { state: login ? 'ok' : 'none' };
       return m;
     },

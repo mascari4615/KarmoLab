@@ -501,7 +501,7 @@ VFX를 만들기 위한 과정.
     - 메모 형식에 가까운 것들을 시작과 끝이 있는 글로 만들기
     - 마치 발표자료 처럼
     - 메모 형식이 맞는 목적의 글도 있지만, 그렇지 않은 글도 메모 형식인것이 문제
-  - [**reference-idea**](/posts/reference-idea): [](/_posts\witch-mendokusai\world\2023-01-27-reference-idea.md)
+  - **reference-idea**
   - `gwan.md`
 - **WM**:
   - item-object shine-shader
@@ -520,7 +520,7 @@ VFX를 만들기 위한 과정.
       - 언어? 마법으로 시각적 표현? 콘택트?
   - 마을
     - Pokke Village
-- [**Woodon**](/posts/woodon): [](/_posts/works/virtual/woodon/2024-10-25-woodon.md)
+- [**Woodon**](/posts/woodon)
 - 정리
   - 구글 드라이브 정리
   - 트위터 팔로우 정리 (레퍼런스)

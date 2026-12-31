@@ -7,6 +7,7 @@ import { extname, join, normalize } from 'node:path';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { APP_BASE } from './lib/site-base.mjs';
+import { untilSettled } from './lib/settle.mjs';
 
 /* 북마크 방을 진짜 셸 안에서 (Edge): 셸 윗줄 숨김과 메뉴 아이콘 하나, 방에서 판정한 수가 홈 칸에 이어짐, 없는 날짜 주소
    로그인은 가짜 토큰, GitHub 은 summary 와 axes 만 주고 쓰기는 201 (dash-history.test.mjs 와 같은 틀) */
@@ -45,8 +46,9 @@ const axes = { axes: [{ key: 'priority', label: '우선순위', cap: { now: 8 },
 const cardIndex = { cards: [{ p: 'projects/a/plan.md', t: '문서 카드', d: ['덱'], a: today, s: '첫머리만' }] };
 const TOKEN = JSON.stringify({ token: 'fixture', expiresAt: null, refresh: null, refreshExpiresAt: null });
 
-async function open(t, { hash = '', width = 1440 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: 900 } });
+/* news 를 주면 두 번째부터 그 자료를, gate 가 풀린 뒤에 */
+async function open(t, { hash = '', width = 1440, height = 900, data = summary, news = null } = {}) {
+  const context = await browser.newContext({ viewport: { width, height } });
   t.after(() => context.close());
   await context.addInitScript((v) => { try { if (!localStorage.getItem('karmolab.mydash.gh')) localStorage.setItem('karmolab.mydash.gh', v); } catch { /* 시험 밖 */ } }, TOKEN);
   await context.route('**/*', (route) => {
@@ -58,7 +60,7 @@ async function open(t, { hash = '', width = 1440 } = {}) {
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
     if (api.hostname === 'api.github.com') {
       if (route.request().method() === 'PUT') return json(201, { content: {} });
-      if (api.pathname.endsWith('/contents/data/bookmarks/summary.json')) return json(200, summary);
+      if (api.pathname.endsWith('/contents/data/bookmarks/summary.json')) { if (!news?.on) return json(200, data); return void news.gate.then(() => json(200, news.data)); }
       if (api.pathname.endsWith('/contents/data/bookmarks/axes.json')) return json(200, axes);
       if (api.pathname.endsWith('/contents/data/cards/index.json')) return json(200, cardIndex);
       if (api.pathname.endsWith('/contents/cards')) return json(200, [{ name: 'decks', path: 'cards/decks', type: 'dir' }]);
@@ -132,5 +134,68 @@ test('덱 파일의 카드가 진짜 셸에서 뜨고, 카드에서 누른 OK �
   assert.match(put.url(), /\/contents\/bookmarks\/events\/\d{4}-\d{2}\/\d+-[0-9a-f]{6}-[0-9a-f]{4}\.json$/);
   const ev = JSON.parse(Buffer.from(put.postDataJSON().content, 'base64').toString('utf8'));
   assert.deepEqual([ev.type, ev.target, ev.verdict, ev.seen], ['verdict', 'card:aaaa1', 'ok', '한 줄이 한 장']);
+  assert.deepEqual(errors, []);
+});
+
+/* ── 뒤에서 온 새 자료는 저절로 (사용자 2026-12-31 "바로 갱신을 그냥 시켜주면 안되나") ── */
+const many = (n, over = {}) => ({ ...summary, ...over, data: { items: Array.from({ length: n }, (_, i) => item('n' + String(900 - i), { src: 'edge', url: 'https://example.com/' + i, label: '글 ' + (900 - i), note: '' })) } });
+/** 옛 자료로 한 번 열어 기기에 남긴 뒤, 다시 열어 옛것을 보는 동안 새것이 오게 */
+async function late(t, hash, then) {
+  let go; const news = { on: false, data: null, gate: new Promise((ok) => { go = ok; }) };
+  const got = await open(t, { hash, data: many(60), news });
+  await got.page.waitForSelector('.bm-card');
+  news.data = then; news.on = true;
+  await got.page.reload();
+  await got.page.waitForSelector('.bm-card');
+  return { ...got, go };
+}
+const grown = () => { const next = many(60); next.data.items.unshift(item('fresh1', { src: 'edge', url: 'https://example.com/new', label: '새로 온 글' })); return next; };
+const spot = (page, id) => page.locator(`.bm-card[data-id="${id}"]`).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+
+test('새 자료가 오면 묻지 않고 카드가 늘고, 보던 자리와 고른 카드, 연 상세, 누른 판정이 그대로', async (t) => {
+  const { page, errors, go } = await late(t, '#bookmarks', grown());
+  await page.locator('.bm-card [data-open]').nth(20).click();
+  await page.locator('.bm-jbig [data-j="soon"]').click();
+  const cur = await page.locator('.bm-card.is-sel').getAttribute('data-id');
+  const before = await untilSettled(page, () => spot(page, cur));
+  const top = await page.locator('.bm-scroll').evaluate((el) => el.scrollTop);
+  assert.ok(top > 0);
+  go();
+  await page.waitForFunction(() => / 62건/.test(document.querySelector('.bm-pos')?.textContent || ''));
+  assert.equal(await page.locator('.bm-card.is-sel').getAttribute('data-id'), cur);
+  assert.ok(Math.abs((await spot(page, cur)) - before) <= 2, '보던 카드가 화면의 같은 자리');
+  assert.equal(await page.locator('.bm-detail').isVisible(), true);
+  assert.equal(await page.locator('.bm-jbig [data-j="soon"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('text=새 판 있음').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('메모를 쓰는 중에는 새 자료를 안 끼우고, 글이 남은 채 손을 뗀 뒤 저절로 반영', async (t) => {
+  const { page, errors, go } = await late(t, '#bookmarks', grown());
+  await page.locator('.bm-card [data-open]').nth(1).click();
+  const memo = page.locator('.bm-doc .ProseMirror');
+  await memo.click();
+  await page.keyboard.type('쓰는 중인 메모');
+  go();
+  // 재움-의도: 기다려도 안 바뀌는 것을 봄. 새 자료는 이미 왔고 쓰는 중 유예 1.5초보다 길게
+  await page.waitForTimeout(2600);
+  assert.match(await page.locator('.bm-pos').textContent(), / 61건/, '아직 안 끼움');
+  await page.keyboard.type(' 이어서');
+  assert.match(await memo.textContent(), /쓰는 중인 메모 이어서/);
+  await page.locator('.bm-dttl').click();
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.waitForFunction(() => / 62건/.test(document.querySelector('.bm-pos')?.textContent || ''));
+  assert.match(await memo.textContent(), /쓰는 중인 메모 이어서/);
+  assert.deepEqual(errors, []);
+});
+
+test('검색어와 거름을 켠 채 새 자료가 오면 조건은 그대로, 맞는 것만 늘어남', async (t) => {
+  const { page, errors, go } = await late(t, '#bookmarks', grown());
+  await page.locator('#bm-q').fill('새로 온');
+  await page.waitForFunction(() => !document.querySelector('.bm-card'));
+  go();
+  await page.waitForSelector('.bm-card[data-id="fresh1"]');
+  assert.equal(await page.locator('.bm-card').count(), 1);
+  assert.equal(await page.locator('#bm-q').inputValue(), '새로 온');
   assert.deepEqual(errors, []);
 });

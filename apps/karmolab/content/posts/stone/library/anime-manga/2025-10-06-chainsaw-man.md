@@ -30,7 +30,7 @@ https://youtu.be/M2cckDmNLMI
 요네즈켄시의 'KICKBACK' 뮤직 비디오. 노래도 좋고, 뮤비도 재밌다.  
 특히 9초부터 18초까지의 노래와 뮤비가 굉장히 중독적이다.  
 
-// [](/_posts/stone/diary/2022-11-01-monthstone-2211.md#kickback)
+// [KICKBACK](/posts/year-2022/#kickback-36)
 
 ## 01: '극장판 체인소 맨: 레제편' 애니메이션
 

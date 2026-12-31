@@ -85,7 +85,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
     window.bookmarkWrites = [];
     const repo = { eventsBranch: 'events', deviceId: 'abcdef', nonce: 'abcd', readBlob: async () => (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')).blob(), list: async (d) => [...new Set(Object.keys(fs2).filter((p) => p.startsWith(d + '/')).map((p) => p.slice(d.length + 1).split('/')[0]))].map((name) => ({ name, path: d + '/' + name, type: d + '/' + name in fs2 ? 'file' : 'dir' })), readText: async (p) => fs2[p], tree: async () => [], flushOutbox: async () => ({ sent: 0 }),
       readJson: async (p) => {
-        if (p.endsWith('/summary.json')) return summary;
+        if (p.endsWith('/summary.json')) return window.nextSummary || summary;
         if (p.endsWith('/axes.json')) return axes;
         if (p.startsWith('data/kakao-daily/') && /\d{4}-11-03\.json$/.test(p)) { const e = new Error('읽기 실패'); e.kind = 'net'; throw e; }
         if (fs2[p]) return fs2[p];
@@ -95,7 +95,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
       enqueueJson: (_p, value) => { (window.queued ||= []).push(value); },
       putNewJsonMany: async (list) => { if (denyWrites || window.denyNow) { const e = new Error('권한'); e.kind = 'perm'; throw e; } if (window.failNow) throw new Error('네트워크'); window.batches = (window.batches || 0) + 1; for (const v of list) window.bookmarkWrites.push(v.value); } };
     window.menuOpened = 0;
-    await window.KarmoDash.panels.find((p) => p.id === 'bookmarks').render({ root: document.querySelector('#root'), repo, status() {}, onDispose() {}, isCurrent: () => true, setCount() {}, openItem() {}, openMenu() { window.menuOpened++; }, repoInfo: {}, mode: 'judge' });
+    await window.KarmoDash.panels.find((p) => p.id === 'bookmarks').render({ root: document.querySelector('#root'), repo, status() {}, onFresh(fn) { window.fresh = fn; }, onDispose() {}, isCurrent: () => true, setCount() {}, openItem() {}, openMenu() { window.menuOpened++; }, repoInfo: {}, mode: 'judge' });
   }, { summary: { ...summary, data: { items: [...items, ...more] } }, axes, files: { ...files, ...extra }, denyWrites, theme });
   await page.waitForSelector(cards ? '.bm-card' : '.bm-strip');
   return { page, errors, context };
@@ -950,6 +950,7 @@ test('직접 쓰는 카드는 다른 항목과 섞여 뜨고, 작업 상태가 �
 test('어느 항목이든 상세에서 새 덱 이름을 적으면 덱이 붙고 덱 칸에 뜸', async (t) => {
   const { page, errors } = await open(t);
   await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  await page.locator('[data-act="deckadd"]').click();
   await page.locator('.bm-detail [data-newdeck]').fill('WM UI');
   await page.locator('.bm-detail [data-newdeck]').press('Enter');
   await page.waitForFunction(() => window.bookmarkWrites.length === 1);
@@ -967,13 +968,40 @@ test('덱에 넣기는 분류 판정이 아니라서 대기에 남고 deck 이�
   const before = await page.locator('[data-chip="s:pending"] .bm-n').textContent();
   await page.locator('.bm-card[data-id="' + first + '"] [data-open]').click();
   const input = page.locator('.bm-detail [data-newdeck]');
+  await page.locator('[data-act="deckadd"]').click();
   await input.fill('버릴 이름');
   await input.press('Escape');
+  assert.equal(await input.count(), 0, 'Escape 는 덱 추가 판만 닫음');
+  await page.locator('[data-act="deckadd"]').click();
+  await input.fill('적다 만 이름');
+  await page.locator('.bm-dttl').click();
+  await page.locator('[data-act="deckadd"]').click();
+  await page.locator('[data-act="deckadd"]').click();
   await input.fill('WM');
   await input.press('Enter');
   await page.waitForFunction(() => window.bookmarkWrites.length >= 1);
   assert.deepEqual(await page.evaluate(() => window.bookmarkWrites.map((w) => [w.type, w.deck])), [['deck', ['WM']]]);
   assert.equal(await page.locator('[data-chip="s:pending"] .bm-n').textContent(), before);
+  assert.deepEqual(errors, []);
+});
+
+test('상세에는 이 카드가 든 덱만. 나머지는 덱 추가를 눌러 찾고, 뺀 덱은 카드를 옮길 때까지 남음', async (t) => {
+  const decks = Array.from({ length: 40 }, (_, i) => '덱 ' + String(i).padStart(2, '0'));
+  const more = decks.map((d, i) => link('dk' + i, 'edge', { axes: { intent: [], deck: i === 0 ? ['덱 00', '덱 01'] : [d], status: 'tagged' } }));
+  const { page, errors } = await open(t, { extra: more });
+  await page.locator('.bm-card[data-id="dk0"] [data-open]').click();
+  const shown = () => page.locator('.bm-detail [data-tag="deck"]:visible').evaluateAll((l) => l.map((b) => b.dataset.value));
+  assert.deepEqual(await shown(), ['덱 00', '덱 01']);
+  await page.locator('[data-act="deckadd"]').click();
+  assert.equal((await shown()).length >= 40, true);
+  await page.locator('[data-newdeck]').fill('덱 3');
+  assert.equal((await shown()).length, 12, '든 것 둘과 30 에서 39');
+  await page.locator('.bm-decklist [data-value="덱 35"]').click();
+  await page.waitForFunction(() => window.bookmarkWrites.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.bookmarkWrites[0].deck), ['덱 00', '덱 01', '덱 35']);
+  assert.deepEqual(await shown(), ['덱 00', '덱 01', '덱 35'], '고르면 덱 추가 판이 닫힘');
+  await page.locator('.bm-detail [data-tag="deck"][data-value="덱 01"]').click();
+  assert.equal(await page.locator('.bm-detail [data-tag="deck"][data-value="덱 01"]').getAttribute('aria-pressed'), 'false');
   assert.deepEqual(errors, []);
 });
 
@@ -1032,9 +1060,9 @@ test('본문: 저장이 거절돼도 친 글은 다시 열면 남아 있음', as
 test('직접 쓰는 카드의 memo 그림이 표지와 상세에 뜨고 크게 보기가 됨', async (t) => {
   const card = `---\nid: hud\ntitle: 전투 화면\ntype: memo\ndecks: [WM HUD]\nimages: [wm/design/a.png, wm/design/b.png]\nadded: ${T}\n---\n\n정한 것.\n`;
   const { page, errors } = await open(t, { files: { 'cards/hud.md': card } });
-  await page.locator('.bm-card[data-id="card:hud"] img[src^="data:image"]').waitFor();
+  await page.locator('.bm-card[data-id="card:hud"] img[src^="blob:"]').waitFor();
   await page.locator('.bm-card[data-id="card:hud"] [data-open]').click();
-  await page.locator('.bm-detail [data-part="media"] img[src^="data:image"]').nth(1).waitFor();
+  await page.locator('.bm-detail [data-part="media"] img[src^="blob:"]').nth(1).waitFor();
   assert.deepEqual(errors, []);
 });
 
@@ -1042,6 +1070,7 @@ test('문서가 곧 카드: 목록에서 뜨고 베껴 묶은 카드는 빠지�
   const index = { cards: [{ p: 'wm/plan.md', t: '놀이 기획', d: ['WM 기획'], a: T.slice(0, 10), s: '첫머리만' }] };
   const copy = `---\nid: copy\ntitle: 베낀 묶음\ntype: canon\ndecks: [WM 기획]\ndocs: [wm/plan.md]\nadded: ${T}\n---\n\n베낀 글.\n`;
   const { page, errors } = await open(t, { files: { 'data/cards/index.json': index, 'cards/copy.md': copy, 'wm/plan.md': '# 놀이 기획\n\n원본에만 있는 문장.\n' } });
+  await tap(page, 'r:doc');
   await page.locator('.bm-card[data-id="card:wm/plan.md"]').waitFor();
   assert.equal(await page.locator('.bm-card[data-id="card:copy"]').count(), 0);
   await page.locator('.bm-card[data-id="card:wm/plan.md"] [data-open]').click();
@@ -1060,6 +1089,7 @@ test('문서 카드 주소: 경로에 / 가 있어도 바로 열리고, 뒤로 �
     assert.deepEqual(errors, []);
   }
   const { page, errors } = await open(t, { files });
+  await tap(page, 'r:doc');
   await page.locator('.bm-card[data-id="card:wm/plan.md"] [data-open]').click();
   await doc(page);
   await page.goBack();
@@ -1134,7 +1164,8 @@ test('사실 카드의 대기 목록: 개추는 그 자리에 남고 숫자 키 
   assert.equal(await page.locator('.bm-card.is-sel').getAttribute('data-id'), 'card:aaaa2');
   await page.keyboard.press('1');
   assert.equal(await page.locator('.bm-card.is-sel').getAttribute('data-id'), 'card:aaaa3');
-  assert.equal(await page.locator('.bm-card.is-guess').count(), 1, '정한 카드는 점선이 없어짐');
+  assert.equal(await page.locator('.bm-card.is-guess .bm-wait').count(), 1);
+  assert.equal(await page.locator('.bm-card.is-guess').count(), 1, '정한 카드는 대기 표시가 없어짐');
   await tap(page, 's:pending');
   await tap(page, 's:ok');
   assert.deepEqual(await ids(page), ['card:aaaa2']);
@@ -1174,4 +1205,73 @@ test('폰: 사실 카드의 단추는 48px, 가로 넘침 없음 (목록, 격자
   const over = await page.locator('.bm-card.is-fact').evaluateAll((l) => l.some((c) => c.scrollWidth > c.clientWidth + 1));
   assert.equal(over, false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+});
+
+test('새 자료를 끼울 때 보내는 중인 판정과 거름, 펼친 덱이 남음 (접힌 시각이 판정보다 늦어도)', async (t) => {
+  const { page, errors } = await open(t);
+  await page.evaluate(() => { window.holdWrites = new Promise((ok) => { window.letGo = ok; }); document.querySelectorAll('.bm-side details').forEach((d) => { d.open = true; }); });
+  await pendingView(page);
+  const id = (await ids(page))[0], n = (await ids(page)).length;
+  await page.locator('.bm-card[data-id="' + id + '"] [data-open]').click();
+  await page.locator('.bm-jbig [data-j="soon"]').click();
+  const opened = await page.locator('.bm-side details[open]').count();
+  const next = { ...summary, foldedThrough: new Date(Date.now() + 60000).toISOString(), data: { items: [...items, link('fresh1', 'edge', { addedAt: T })] } };
+  assert.equal(await page.evaluate((v) => { window.nextSummary = v; return window.fresh(); }, next), true);
+  await page.waitForSelector('.bm-card[data-id="fresh1"]');
+  await page.locator('.bm-card[data-id="' + id + '"] [data-open]').click();
+  assert.equal(await page.locator('.bm-jbig [data-j="soon"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('[data-chip="s:pending"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.bm-side details[open]').count(), opened);
+  assert.ok((await ids(page)).length >= n);
+  await page.evaluate(() => window.letGo());
+  await page.waitForFunction(() => window.bookmarkWrites.length > 0);
+  assert.deepEqual(errors, []);
+});
+
+/* 카드와 원본 문서 가르기, 카드 덱 (사용자 2026-12-31 "카드는 게임이나 TCG 같은 그런 카드") */
+const HAND = `---\ntitle: 새 집\n---\n\n## ${T}\n\n### 창\n- 창문은 크게 낸다 ^hhhh1\n  사용자 "크게"\n- 커튼은 하얗다 ^hhhh2\n  AI 해석\n\n  ![](../../pics/curtain.png)\n### 바닥\n- 바닥은 나무다 ^hhhh3\n  사용자 "나무"\n### 물음\n- 마당에 나무를 심는다 ^hhhh4\n  사용자 "심을까"\n`;
+const HOUSE = { 'cards/decks/house.md': HAND, 'wm/plan.md': '# 창문 기획\n', 'data/cards/index.json': { cards: [{ p: 'wm/plan.md', t: '창문 기획', d: ['문서 폴더'], a: T, s: '창문' }] } };
+const deckNavs = (page) => page.locator('.bm-side [data-nav]').evaluateAll((l) => l.map((b) => b.dataset.nav));
+
+test('원본 문서는 문서를 켜거나 찾을 때만, 찾으면 카드 아래에', async (t) => {
+  const { page, errors } = await open(t, { files: HOUSE });
+  const doc = page.locator('.bm-card[data-id="card:wm/plan.md"]');
+  assert.equal(await doc.count(), 0);
+  assert.equal((await deckNavs(page)).includes('문서 폴더'), false);
+  await page.locator('#bm-q').fill('창문');
+  await doc.waitFor();
+  const found = await ids(page);
+  assert.ok(found.indexOf('card:hhhh1') < found.indexOf('card:wm/plan.md'), found.join());
+  assert.equal(found.at(-1), 'card:wm/plan.md');
+  await page.locator('#bm-q').fill('');
+  await page.waitForFunction(() => !document.querySelector('.bm-card[data-id="card:wm/plan.md"]'));
+  await tap(page, 'r:doc');
+  assert.deepEqual(await ids(page), ['card:wm/plan.md']);
+  assert.equal((await deckNavs(page)).includes('문서 폴더'), true);
+  assert.deepEqual(errors, []);
+});
+
+test('카드 덱이 먼저 서고 장 수와 그림이 있으며, 고르면 갈래 차례로 넘기며 판정', async (t) => {
+  const { page, errors } = await open(t, { files: HOUSE });
+  const nav = page.locator('.bm-side [data-nav="새 집"]');
+  assert.equal((await deckNavs(page))[0], '새 집');
+  assert.equal(await nav.locator('.bm-n').textContent(), '4');
+  await page.waitForFunction(() => document.querySelector('.bm-side .is-hand img')?.naturalWidth > 0);
+  await nav.click();
+  assert.deepEqual(await page.locator('.bm-gh2').allTextContents(), ['창', '바닥', '물음']);
+  assert.deepEqual(await ids(page), ['card:hhhh1', 'card:hhhh2', 'card:hhhh3', 'card:hhhh4']);
+  assert.equal(await page.locator('.bm-sort').inputValue(), 'deck');
+  await page.waitForFunction(() => document.querySelector('.bm-card[data-id="card:hhhh2"] img')?.naturalWidth > 0);
+  assert.deepEqual(await page.locator('.bm-card.is-guess').evaluateAll((l) => l.map((c) => c.dataset.id)), ['card:hhhh2', 'card:hhhh4'], 'AI 해석과 물음이 판정을 기다림');
+  await page.locator('.bm-card[data-id="card:hhhh1"] [data-open]').click();
+  await page.locator('.bm-jbig [data-j="ok"]').click();
+  await page.locator('.bm-detail button', { hasText: '다음' }).click();
+  await page.waitForFunction(() => document.querySelector('.bm-detail img')?.naturalWidth > 0);
+  await page.locator('.bm-jbig [data-j="no"]').click();
+  await page.waitForFunction(() => window.bookmarkWrites.length === 2);
+  assert.deepEqual(await page.evaluate(() => window.bookmarkWrites.map((w) => [w.target, w.verdict])), [['card:hhhh1', 'ok'], ['card:hhhh2', 'no']]);
+  await page.keyboard.press('Escape');
+  await page.locator('.bm-sort').selectOption('title');
+  assert.deepEqual(await ids(page), ['card:hhhh4', 'card:hhhh3', 'card:hhhh1', 'card:hhhh2'], '다른 정렬을 고르면 그 차례');
+  assert.deepEqual(errors, []);
 });

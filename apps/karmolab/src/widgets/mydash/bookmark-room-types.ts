@@ -11,7 +11,7 @@ export type TagAxis = 'deck' | 'topic' | 'form';
 export const TAG_AXES: readonly TagAxis[] = ['form', 'topic', 'deck'];
 export type Tagging = { intent: string[]; topic: string[]; deck: string[]; domain: string | null };
 export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean;
-  fact?: boolean; said?: boolean; old?: boolean; /** 같은 날 들어온 것끼리의 차례 (덱 파일에 적힌 순서) */ order?: string };
+  fact?: boolean; said?: boolean; ask?: boolean; old?: boolean; doc?: boolean; images?: string[]; /** 덱 안의 갈래 */ part?: string; /** 같은 날 들어온 것끼리의 차례 (덱 파일에 적힌 순서) */ order?: string };
 export type RoomState = { intent: string[]; topic: string[]; deck: string[]; domain: string | null; priority: string | null; status: string; verdict: Verdict | null; vote: Vote | null; note: string; tagged: boolean; topicByUser: boolean };
 export type SendResult = 'sent' | 'queued' | 'denied' | 'collided';
 export type RoomModel = {
@@ -44,4 +44,8 @@ export type RoomModel = {
   retryPreview(id: string): Promise<void>;
   onChange: (() => void) | null;
   onPictures?: (() => void) | null;
+  /** 항목이 새 자료로 바뀜 (`items` 는 같은 배열) */
+  onItems?: (() => void) | null;
+  /** 글을 쓰는 중이라 자료를 바꾸면 안 되나 */
+  busy?: () => boolean;
 };

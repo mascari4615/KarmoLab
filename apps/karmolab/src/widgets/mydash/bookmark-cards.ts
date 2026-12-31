@@ -7,7 +7,7 @@ import type { DashRepoWrite } from './kit';
 
 export type CardItem = {
   id: string;
-  src: 'task' | 'memo';
+  src: 'task' | 'memo' | 'doc';
   url: string;
   label: string;
   subhead: string;
@@ -27,9 +27,15 @@ export type CardItem = {
   fact?: boolean;
   /** 본문에 사용자가 한 말이 있음. 없으면 AI 해석이라 OK 나 아님을 기다림 */
   said?: boolean;
+  /** 사용자에게 묻는 카드 (`### 물음`). 말이 있어도 OK 나 아님을 기다림 */
+  ask?: boolean;
   /** 뒤집힌 카드 */
   old?: boolean;
   order?: string;
+  /** 덱 안의 갈래 (`### 제목`) */
+  part?: string;
+  /** memo 의 원본 문서. 카드가 아니라 카드의 원본이라 "문서" 를 켜거나 찾을 때만 보임 */
+  doc?: boolean;
 };
 
 const DIR = 'cards';
@@ -88,7 +94,7 @@ export function parseDeck(path: string, raw: string): { cards: CardItem[]; misse
     const start = line.match(FACT);
     if (start) {
       card = { id: 'card:' + start[3], src: 'memo', url: BLOB + path + '?plain=1#L' + (at + 1), label: start[2].trim(), subhead: '', addedAt: day, recordedAt: day, note: '', images: [],
-        axes: { intent: [], deck, topic, status: 'tagged' }, fact: true, old: !!start[1], order: path + ':' + String(at).padStart(5, '0') };
+        axes: { intent: [], deck, topic, status: 'tagged' }, fact: true, ask: topic[0] === '물음', part: topic[0] || '', old: !!start[1], order: path + ':' + String(at).padStart(5, '0') };
       if (start[3] && card.label) cards.push(card); else missed++;
     } else if (card && (!line.trim() || /^\s{2}/.test(line))) card.note += line.replace(/^\s{2}/, '') + '\n';
     else {
@@ -109,20 +115,15 @@ export function parseDeck(path: string, raw: string): { cards: CardItem[]; misse
   return { cards, missed };
 }
 
-/* 비공개 저장소의 그림은 주소로 못 걸어 받아서 data 주소로 바꿈. 거둘 것이 없음 */
-function dataUrl(blob: Blob): Promise<string> {
-  return new Promise((done, fail) => {
-    const reader = new FileReader();
-    reader.onload = () => done(String(reader.result));
-    reader.onerror = () => fail(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
+/* 비공개 저장소의 그림은 주소로 못 걸어 받아서 화면 안 주소로 바꿈. 화면이 닫힐 때까지 두고 쓰므로 거두지 않음
+   GitHub 은 종류를 안 알려 줘 파일 이름으로 붙임 */
+const TYPES: Record<string, string> = { svg: 'image/svg+xml', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' };
+const pictureUrl = (path: string, blob: Blob): string => URL.createObjectURL(new Blob([blob], { type: TYPES[path.split('.').pop()!.toLowerCase()] || blob.type }));
 const pictures = new Map<string, Promise<string>>();
 export function cardPicture(repo: DashRepoWrite, path: string): Promise<string> {
   let url = pictures.get(path);
   if (!url) {
-    url = repo.readBlob ? repo.readBlob(path).then(dataUrl).catch(() => { pictures.delete(path); return ''; }) : Promise.resolve('');
+    url = repo.readBlob ? repo.readBlob(path).then((blob) => pictureUrl(path, blob)).catch(() => { pictures.delete(path); return ''; }) : Promise.resolve('');
     pictures.set(path, url);
   }
   return url;
@@ -146,7 +147,8 @@ const INDEX = 'data/cards/index.json';
 export function indexedCard(row: Indexed): CardItem {
   return {
     id: 'card:' + row.p,
-    src: 'memo',
+    src: 'doc',
+    doc: true,
     url: BLOB + row.p.replace(/ /g, '%20'),
     label: row.t,
     subhead: '문서',

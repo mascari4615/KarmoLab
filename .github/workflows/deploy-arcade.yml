@@ -18,6 +18,7 @@ on:
       - 'apps/karmolab/src/lib/room.ts'
       - 'apps/karmolab/src/lib/room-code.ts'
       - 'apps/karmolab/src/lib/shared-packs.ts'
+      - 'apps/karmolab/src/lib/moved.ts'
       - 'apps/karmolab/src/core/daily*'
       - 'apps/karmolab/data/daily/**'
       - 'apps/karmolab/i18n/*/arcade.json'

@@ -125,7 +125,7 @@ test('postings view shows every posting by default, escapes values and filters o
   await settle();
   assert.equal(decodeURIComponent(w.location.hash), '#career/postings');
   assert.equal(root.querySelectorAll('.cr-prow').length, 4, '기본은 거르지 않고 전부');
-  assert.match(root.querySelector('.cr-pcount').textContent, /4건 보임 \/ 전체 4건/);
+  assert.match(root.querySelector('.cr-pcount').textContent, /^4 \/ 4건$/);
   assert.equal(root.querySelectorAll('.cr-plistwrap b > b, .cr-plistwrap b > i, .cr-pbar b').length, 0, '값은 이스케이프');
   const bad = [...root.querySelectorAll('.cr-prow')].find((r) => r.textContent.includes('서버'));
   assert.equal(bad.querySelector('a'), null, 'javascript: 링크는 버림');
@@ -137,7 +137,7 @@ test('postings view shows every posting by default, escapes values and filters o
   q.value = '서버';
   q.dispatchEvent(new w.Event('input', { bubbles: true }));
   assert.equal(root.querySelectorAll('.cr-prow').length, 1);
-  assert.match(root.querySelector('.cr-pcount').textContent, /필터 적용 중/);
+  assert.match(root.querySelector('.cr-pcount').textContent, /^1 \/ 4건$/);
   q.value = '';
   q.dispatchEvent(new w.Event('input', { bubbles: true }));
   const emp = root.querySelector('[data-pf="employment"]');
@@ -164,8 +164,7 @@ test('postings view hides excluded postings by default and shows them with the r
   root.querySelector('[data-mode="postings"]').click();
   await settle();
   assert.equal(root.querySelectorAll('.cr-prow').length, 1, '제외 표시된 공고는 기본으로 숨김');
-  assert.match(root.querySelector('.cr-pcount').textContent, /1건 보임 \/ 전체 3건 \(제외 규칙으로 2건 숨김\)/);
-  assert.doesNotMatch(root.querySelector('.cr-pcount').textContent, /필터 적용 중/);
+  assert.match(root.querySelector('.cr-pcount').textContent, /^1 \/ 3건, 2건 숨김$/);
   assert.ok(![...root.querySelectorAll('.cr-pbar option')].some((o) => o.textContent.startsWith('Casi')), '회사 선택지에도 숨긴 공고는 세지 않음');
   const h = root.querySelector('[data-pf="hidden"]');
   h.value = 'show';
@@ -175,7 +174,7 @@ test('postings view hides excluded postings by default and shows them with the r
   h.value = 'only';
   h.dispatchEvent(new w.Event('change', { bubbles: true }));
   assert.equal(root.querySelectorAll('.cr-prow').length, 2);
-  assert.match(root.querySelector('.cr-pcount').textContent, /필터 적용 중/);
+  assert.match(root.querySelector('.cr-pcount').textContent, /^2 \/ 3건$/);
 });
 
 test('postings view coerces odd JSON shapes instead of trusting them', async (t) => {

@@ -22,7 +22,7 @@
 import { toast } from './toast';
 import { t, loadNamespace } from '../../lib/i18n';
 import { dashRegistry } from '../mydash/kit';
-import type { DashPanelCtx, DashRepoWrite } from '../mydash/kit';
+import type { DashFresh, DashPanelCtx, DashRepoWrite } from '../mydash/kit';
 import { mountDaily, type DailyOpenTarget } from '../mydash/daily';
 import { mountGoals, GOALS_PATHS } from '../mydash/goals';
 import { ROOM_ICON_BASE, roomIcon } from '../mydash/room-icons';
@@ -253,7 +253,6 @@ import plannerCss from './planner.css';
         .pl-diary-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
         .pl-diary-date { margin: 0; font-size: var(--font-size-md); color: var(--text-primary); }
         .pl-diary-head-right { display: flex; align-items: center; gap: 8px; }
-        .pl-diary-count { font-size: var(--font-size-xs); color: var(--text-tertiary); }
         .pl-diary-text { flex: 1; min-height: 240px; resize: none; padding: 14px 16px; border: 0; background: var(--dash-field); color: var(--text-primary); font-size: var(--font-size-sm); line-height: 1.8; font-family: inherit; }
         .pl-diary-text:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
         .pl-diary-saved { margin: 0; min-height: 1.2em; font-size: var(--font-size-xs); color: var(--text-tertiary); }
@@ -389,7 +388,7 @@ import plannerCss from './planner.css';
         syncStatus.className = 'pl-note';
         syncStatus.setAttribute('role', 'status');
         root.before(syncStatus);
-        const paintSync = (): void => { syncStatus.textContent = plannerSyncState().message; };
+        const paintSync = (): void => { const now = plannerSyncState(); syncStatus.textContent = now.message; /* 잘 되고 있으면 안 적음 */ syncStatus.hidden = now.phase === 'synced'; };
         paintSync();
         window.addEventListener('planner-sync-status', paintSync);
         onDispose(() => window.removeEventListener('planner-sync-status', paintSync));
@@ -417,8 +416,12 @@ import plannerCss from './planner.css';
         /* 오늘, 목표 보기가 맡긴 치울 것 (타이머, 이벤트). 보기를 바꾸면 비움. 번호가 바뀌면 이미 떠난 보기의 늦은 호출은 무시 */
         let viewCleanups: Array<() => void> = [];
         let viewSeq = 0;
+        /* 뒤에서 온 새 자료. 달력은 AI 일정만 다시, 목표는 보기가 맡긴 것. 오늘 보기는 저장소 파일을 안 읽음 */
+        let viewFresh: DashFresh | null = null;
+        ctx.onFresh?.(() => (view === 'calendar' ? !cal || cal.renew() : viewFresh ? viewFresh() : true));
         const disposeView = (): void => {
             viewSeq++;
+            viewFresh = null;
             const fns = viewCleanups;
             viewCleanups = [];
             for (const fn of fns) {
@@ -436,6 +439,7 @@ import plannerCss from './planner.css';
                 ...ctx,
                 root: host,
                 isCurrent: alive,
+                onFresh: (fn) => { if (alive()) viewFresh = fn; },
                 onDispose: (fn) => {
                     if (alive()) viewCleanups.push(fn);
                     else {
@@ -520,8 +524,6 @@ import plannerCss from './planner.css';
             /* 머리말 한 줄은 셸 하나를 같이 씀. 목표 보기가 남긴 "기록 N개" 가 다른 보기에 남지 않게 */
             ctx.status('');
             root.dataset.view = view;
-            /* 목표 보기는 쓰는 방이라 뒤에서 새 판이 와도 셸이 강제로 다시 안 그림 (shell.ts roomBusy) */
-            container.toggleAttribute('data-busy', view === 'goals');
             root.querySelectorAll<HTMLElement>('[data-view-id]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.viewId === view)));
             if (view === 'calendar') {
                 mountCalendar(paneEl);

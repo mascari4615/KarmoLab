@@ -6,7 +6,7 @@
  * 캐시: 원본 응답의 cache-control 을 그대로 넘긴다. 여기서 더 잡아 두지 않는다 (배포 직후 옛 판이 남지 않게).
  * 호스트 헤더: 원본에는 origin 호스트로 간다. 응답의 절대 주소 (og:url, canonical) 는 손대지 않는다 (2단계).
  */
-import { originPath, kindOf, originFor, movedToolUrl, PAGE_HOSTS, LAUNCHER_LATEST, launcherSetup } from './src/route.mjs';
+import { originPath, kindOf, originFor, EDIT_MOVED, isMovedPath, PAGE_HOSTS, LAUNCHER_LATEST, launcherSetup } from './src/route.mjs';
 import { privacyHtml } from './src/privacy.mjs';
 import { securityHeaders, httpsRedirect } from './src/headers.mjs';
 
@@ -37,9 +37,9 @@ export default {
       for (const [k, v] of Object.entries(sec)) own.set(k, v);
       return new Response(page.body, { status: lost ? 404 : page.status, headers: own });
     }
+    if (isMovedPath(url.host, url.pathname)) return ownFile(request, env, url, '/at/lab' + url.pathname, sec);
     if (PAGE_HOSTS.includes(kindOf(url.host))) return appPage(request, env, url, sec);
-    const moved = movedToolUrl(url.host, url.pathname);
-    if (moved) return Response.redirect(moved, 301);
+    if (kindOf(url.host) === 'edit') return Response.redirect(EDIT_MOVED, 301);
     const fallback = String(env.ORIGIN || 'https://karmolab-lab.pages.dev').replace(/\/$/, '');
     const origin = originFor(url.host, fallback);
     const target = origin + originPath(url.host, url.pathname) + url.search;
@@ -55,6 +55,15 @@ export default {
     return new Response(res.body, { status: res.status, headers: out });
   },
 };
+
+/** 이 저장소의 파일 하나를 그대로 */
+async function ownFile(request, env, url, path, sec) {
+  const res = await env.ASSETS.fetch(new Request(new URL(path, url), { headers: request.headers }));
+  const headers = new Headers(res.headers);
+  headers.set('cache-control', 'no-cache');
+  for (const [k, v] of Object.entries(sec)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, headers });
+}
 
 /** 소개 한 장짜리 호스트. 제 폴더 (`home/at/<이름>/`) 를 먼저, 정본 CSS 는 첫 화면과 같이 씀 */
 async function appPage(request, env, url, sec) {

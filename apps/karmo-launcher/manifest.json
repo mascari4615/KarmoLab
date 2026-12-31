@@ -17,9 +17,9 @@
   "apps": [
     {
       "id": "karmolab",
-      "name": "KarmoLab",
+      "name": "KarmoToys",
       "kind": "tauri",
-      "summary": "도구, 오락실, 커뮤니티를 담은 데스크톱 앱",
+      "summary": "도구와 커뮤니티를 담은 데스크톱 앱",
       "source": {
         "type": "tauri-latest",
         "url": "https://github.com/mascari4615/KarmoLab/releases/latest/download/latest.json",
@@ -200,19 +200,6 @@
           "busy",
           "error"
         ]
-      }
-    },
-    {
-      "id": "karmo-edit",
-      "name": "KarmoEdit",
-      "kind": "web",
-      "summary": "이미지, 영상, 소리를 고치는 편집 도구 모음. 먹과 흥 포함",
-      "open": "https://edit.mascari4615.com/",
-      "art": {
-        "bg": "sky-dusk",
-        "icon": "tool",
-        "accent": "#a3362b",
-        "accent_ink": "#ffffff"
       }
     }
   ]

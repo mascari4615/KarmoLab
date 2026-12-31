@@ -177,7 +177,7 @@ board: me
 
 ### 코테-자료구조-알고리듬
 
-- [코딩테스트](/posts/ps-algorithm.) [](/_posts/computer/algorithm/problem-solving/2024-11-13-ps-algorithm.md)
+- [코딩테스트](/posts/ps-algorithm/)
   - 문제 이해하기
   - 데이터와 문제에 맞는 알고리듬 찾기
   - 알고리듬 적용하고 디버깅하기
@@ -623,10 +623,10 @@ DirectX 11은 `IUnknown`이라는 최상위 베이스 클래스가 있고 이 �
 
 ### _
 
-- [리플렉션 DRAFT](/posts/reflection-DRAFT) [](/_posts/computer/programming/coding/2024-09-02-reflection-DRAFT.md)
-- [오버라이딩-오버로딩](/posts/override-overload) [](/_posts/computer/programming/coding/2025-09-28-override-overload)
-- [가상 메서드](/posts/virtual-method) [](/_posts/computer/programming/coding/2025-09-28-virtual-method.md)
-- [OOP](/posts/oop) [](/_posts/computer/programming/programming-paradigm/2024-04-23-oop.md)
+- 리플렉션 DRAFT
+- [오버라이딩-오버로딩](/posts/override-overload)
+- [가상 메서드](/posts/virtual-method)
+- [OOP](/posts/oop)
   - 오버라이딩, 오버로딩
 - 박싱/언박싱
   - 힙/스택

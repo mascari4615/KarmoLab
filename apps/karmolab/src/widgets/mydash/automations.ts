@@ -32,7 +32,7 @@ export async function renderAutomations(ctx: DashPanelCtx, api = 'https://laptop
     const runtime = item.running === null ? '상태 미확인' : item.running ? '실행 중' : item.kind === 'task' || item.kind === 'workflow' ? '대기' : '중지';
     const actions = item.actions;
     const open = selected === item.id;
-    return `<article class="au-row" data-row="${esc(item.id)}"><div class="au-line"><div class="au-name"><strong>${esc(item.name)}</strong><small>${esc(item.host)} / ${esc(kinds[item.kind] || item.kind)}</small></div><div class="au-trigger">${esc(item.trigger)}</div><div class="au-state" data-running="${item.running}">${runtime}${item.enabled === null ? '' : `<small>자동 ${item.enabled ? '켜짐' : '꺼짐'}</small>`}</div><div class="au-actions">${actions.includes(item.running ? 'stop' : 'start') ? button(item, item.running ? 'stop' : 'start') : ''}${actions.includes('restart') ? button(item, 'restart') : ''}<button type="button" data-detail="${esc(item.id)}" aria-label="${esc(item.name)} 상세" aria-expanded="${open}">${open ? '닫기' : '상세'}</button></div></div>${open ? `<div class="au-detail"><p>${esc(item.detail || '')}</p><dl><dt>자동 실행</dt><dd>${item.enabled === null ? '미확인' : item.enabled ? '켜짐' : '꺼짐'}</dd>${item.lastRunAt ? `<dt>마지막 실행</dt><dd>${esc(time(item.lastRunAt))}</dd>` : ''}${item.nextRunAt ? `<dt>다음 실행</dt><dd>${esc(time(item.nextRunAt))}</dd>` : ''}${typeof item.lastResult === 'number' ? `<dt>실행 결과 코드</dt><dd>${item.lastResult}</dd>` : ''}</dl>${actions.includes(item.enabled ? 'disable' : 'enable') ? button(item, item.enabled ? 'disable' : 'enable') : ''}${item.url ? `<a href="${esc(item.url)}" target="_blank" rel="noopener">원본에서 열기</a>` : ''}</div>` : ''}</article>`;
+    return `<article class="au-row" data-row="${esc(item.id)}"><div class="au-line"><div class="au-name"><strong>${esc(item.name)}</strong><small title="${esc(kinds[item.kind] || item.kind)}">${esc(item.host)}</small></div><div class="au-trigger">${esc(item.trigger)}</div><div class="au-state" data-running="${item.running}">${runtime}${item.enabled === null ? '' : `<small>자동 ${item.enabled ? '켜짐' : '꺼짐'}</small>`}</div><div class="au-actions">${actions.includes(item.running ? 'stop' : 'start') ? button(item, item.running ? 'stop' : 'start') : ''}${actions.includes('restart') ? button(item, 'restart') : ''}<button type="button" data-detail="${esc(item.id)}" aria-label="${esc(item.name)} 상세" aria-expanded="${open}">${open ? '닫기' : '상세'}</button></div></div>${open ? `<div class="au-detail"><p>${esc(item.detail || '')}</p><dl>${item.lastRunAt ? `<dt>마지막 실행</dt><dd>${esc(time(item.lastRunAt))}</dd>` : ''}${item.nextRunAt ? `<dt>다음 실행</dt><dd>${esc(time(item.nextRunAt))}</dd>` : ''}${typeof item.lastResult === 'number' ? `<dt>실행 결과 코드</dt><dd>${item.lastResult}</dd>` : ''}</dl>${actions.includes(item.enabled ? 'disable' : 'enable') ? button(item, item.enabled ? 'disable' : 'enable') : ''}${item.url ? `<a href="${esc(item.url)}" target="_blank" rel="noopener">원본에서 열기</a>` : ''}</div>` : ''}</article>`;
   }
   function list(): void {
     const area = ctx.root.querySelector<HTMLElement>('.au-list');
@@ -46,7 +46,7 @@ export async function renderAutomations(ctx: DashPanelCtx, api = 'https://laptop
   function paint(): void {
     if (!ctx.isCurrent()) return;
     const hosts = [...new Set(inventory?.items.map(item => item.host) || [])];
-    ctx.root.innerHTML = `<div class="dc au"><header><div><h2>자동화</h2><p>상주 서비스, 예약 작업과 자동 시작을 한곳에서.</p></div><button type="button" data-refresh ${busy ? 'disabled' : ''}>새로고침</button></header><p class="au-notice" role="${failed ? 'alert' : 'status'}">${esc(notice)}</p>${inventory?.sources.some(source => source.error) ? `<p class="au-error">조회 실패: ${inventory.sources.filter(source => source.error).map(source => esc(source.label)).join(', ')}</p>` : ''}<div class="au-filters"><label>찾기<input type="search" value="${esc(search)}" placeholder="이름, 기기, 실행 조건" data-search></label><label>실행 위치<select data-host><option value="">전체</option>${hosts.map(value => `<option value="${esc(value)}" ${host === value ? 'selected' : ''}>${esc(value)}</option>`).join('')}</select></label><small>${inventory ? `${inventory.items.length}개 / ${esc(time(inventory.at))} 확인` : ''}</small></div><div class="au-columns" aria-hidden="true"><span>자동화</span><span>실행 조건</span><span>상태</span><span>제어</span></div><div class="au-list"></div><p class="au-note">실행 중지와 자동 실행 끄기는 별도입니다. 연결 유지 항목과 관리 범위 밖 항목은 조회만 제공합니다.</p></div>`;
+    ctx.root.innerHTML = `<div class="dc au"><header><button type="button" data-refresh ${busy ? 'disabled' : ''}>새로고침</button></header><p class="au-notice" role="${failed ? 'alert' : 'status'}">${esc(notice)}</p>${inventory?.sources.some(source => source.error) ? `<p class="au-error">조회 실패: ${inventory.sources.filter(source => source.error).map(source => esc(source.label)).join(', ')}</p>` : ''}<div class="au-filters"><label>찾기<input type="search" value="${esc(search)}" placeholder="이름, 기기, 실행 조건" data-search></label><label>실행 위치<select data-host><option value="">전체</option>${hosts.map(value => `<option value="${esc(value)}" ${host === value ? 'selected' : ''}>${esc(value)}</option>`).join('')}</select></label><small>${inventory ? `${esc(time(inventory.at))} 확인` : ''}</small></div><div class="au-list"></div></div>`;
     ctx.root.querySelector('[data-refresh]')?.addEventListener('click', () => { void refresh(); });
     ctx.root.querySelector('.au-notice')?.setAttribute('role', failed || changeError ? 'alert' : 'status');
     ctx.root.querySelector<HTMLInputElement>('[data-search]')?.addEventListener('input', event => { search = (event.currentTarget as HTMLInputElement).value; list(); });
@@ -55,14 +55,14 @@ export async function renderAutomations(ctx: DashPanelCtx, api = 'https://laptop
   }
   async function refresh(): Promise<void> {
     busy = true; changeError = false; paint();
-    try { inventory = await request(); failed = false; notice = '실제 실행 상태와 자동 실행 설정'; }
+    try { inventory = await request(); failed = false; notice = ''; }
     catch { failed = true; notice = '자동화 원본에 연결하지 못했습니다. 새로고침해 주세요.'; }
     finally { busy = false; paint(); }
   }
   async function change(id: string, action: Action): Promise<void> {
     if (busy || failed) return;
     busy = true; changeError = false; notice = labels[action] + ' 적용 중...'; paint();
-    try { inventory = await request(id, action); notice = '요청 처리 후 실제 상태를 다시 조회했습니다.'; failed = false; }
+    try { inventory = await request(id, action); notice = ''; failed = false; }
     catch (error) {
       changeError = true;
       notice = errors[(error as Error).message] || '변경에 실패했습니다. 상태를 새로 확인해 주세요.';

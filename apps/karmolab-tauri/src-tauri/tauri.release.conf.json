@@ -3,7 +3,7 @@
   "productName": "KarmoLab",
   "identifier": "com.mascari4615.karmolab",
   "build": {
-    "frontendDist": "https://lab.mascari4615.com/",
+    "frontendDist": "https://toys.mascari4615.com/",
     "devUrl": "http://127.0.0.1:8899/apps/karmolab/"
   },
   "app": {
@@ -11,7 +11,7 @@
       {
         "create": false,
         "label": "main",
-        "title": "KarmoLab",
+        "title": "KarmoToys",
         "width": 1100,
         "height": 800,
         "resizable": true,
@@ -19,7 +19,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' https://lab.mascari4615.com; script-src 'self' https://lab.mascari4615.com 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://lab.mascari4615.com https://laptop.mascari4615.com https://*.googleapis.com https://noembed.com https://raw.githubusercontent.com http://127.0.0.1:*; img-src * data: blob:; object-src 'none'"
+      "csp": "default-src 'self' https://toys.mascari4615.com; script-src 'self' https://toys.mascari4615.com 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://toys.mascari4615.com https://laptop.mascari4615.com https://*.googleapis.com https://noembed.com https://raw.githubusercontent.com http://127.0.0.1:*; img-src * data: blob:; object-src 'none'"
     }
   },
   "bundle": {

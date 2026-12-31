@@ -34,7 +34,7 @@ board: info
 
 ### 가상 함수
 
-- [가상 함수](/posts/virtual-method) [](/_posts/computer/programming/coding/2025-09-28-virtual-method.md)
+- [가상 함수](/posts/virtual-method)
 
 ## 오버로딩
 

@@ -79,7 +79,7 @@ if (!cantRun) {
   check('손님에게는 안 뜬다', !(await guest.locator('#acSwap').isVisible()), '');
 
   await host.click('#acSwap');
-  check('방 유지 띠가 로비에 선다', await untilRead(host, () => host.locator('#acRoom').isVisible(), Boolean));
+  check('방 유지 띠가 로비에 선다', await untilRead(host, () => host.locator('#room').evaluate((e) => !e.hidden), Boolean));
   /* 소식은 그물망을 타고 온다. 한 번 읽고 판단하면 아직 안 왔다를 안 온다로 적는다. */
   const told = await guest
     .waitForFunction(() => (document.querySelector('#acOverHead')?.textContent || '').includes('⏳'), null, { timeout: 20000 })

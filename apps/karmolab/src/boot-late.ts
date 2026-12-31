@@ -11,6 +11,7 @@
  */
 // 모든 셸에서 쓰는 메뉴를 기존 진입 번들에 포함. 별도 스크립트 요청 제거
 import './lib/esc-menu';
+import { importMoved } from './lib/moved';
 
 const idle: (fn: () => void) => void =
   (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback
@@ -31,6 +32,9 @@ whenIdle(() => {
   l.href = '/apps/karmolab/css/fonts.css';
   document.head.appendChild(l);
 });
+
+/* 옛 주소 둘의 저장분. 처음 온 날 한 번 */
+whenIdle(() => { void importMoved('toys', ['https://lab.mascari4615.com', 'https://edit.mascari4615.com']); });
 
 /* 방문 기록. 바로 부르면 남의 서버에서 받아 실행하는 동안 주 스레드가 더 잡힌다(실측 +88ms) . 
    방문 수는 조금 늦게 세어도 값이 같다. 도구를 옮겨 다닐 때의 기록은 `analytics.js` 가 맡고,

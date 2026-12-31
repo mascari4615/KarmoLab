@@ -26,7 +26,7 @@
 4. **승인된 자바스크립트 원본(Authorized JavaScript origins)** 항목에 웹 앱이 실행될 주소들을 정확히 추가합니다. (마지막의 `/`는 제외)
    - `http://127.0.0.1:8813` (KarmoToys 핫리로드 서버. 로컬 테스트용)
    - `http://localhost:5173` (Vite 로컬 개발 서버용)
-   - `https://mascari4615.github.io` (실제 블로그 배포 주소)
+   - `https://dash.mascari4615.com` (플래너가 도는 주소)
    - (*주의*: `승인된 리디렉션 URI` 칸이 아닙니다. 자바스크립트 원본 칸에 넣어야 합니다!)
 5. 생성 후 팝업에 나타나는 **클라이언트 ID (Client ID)** 문자열을 복사합니다. (비밀번호 역할인 Client Secret은 프론트엔드 환경에서 사용하지 않습니다)
 

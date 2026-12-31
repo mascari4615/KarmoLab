@@ -3,7 +3,7 @@
 .ky-src { background: var(--bg-secondary); padding: 16px 20px 8px; }
 .ky-src header { display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; }
 .ky-src h3 { margin: 0; font-size: var(--font-size-md); }
-.ky-src header span, .ky-empty { color: var(--text-secondary); font-size: var(--font-size-2xs); }
+.ky-empty { color: var(--text-secondary); font-size: var(--font-size-2xs); }
 .ky-empty { margin: 0; padding: 0 0 12px; }
 .ky-err { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding-bottom: 8px; color: var(--error); font-size: var(--font-size-xs); }
 .ky-src ul { list-style: none; margin: 0; padding: 0; }

@@ -35,6 +35,8 @@ export type JudgeItem = {
   fact?: boolean;
   /** 사용자가 한 말이 근거. 없으면 AI 해석 */
   said?: boolean;
+  /** 묻는 카드 */
+  ask?: boolean;
   /** 뒤집힌 카드 */
   old?: boolean;
   src?: string;
@@ -71,8 +73,8 @@ export function isNewLink(it: JudgeItem): boolean {
  */
 export function isPending(it: JudgeItem, s: JudgeState): boolean {
   if (s.verdict) return false;
-  /* 사실 카드에서 기다리는 것은 AI 가 해석해 적은 것뿐. 사용자가 이미 말한 것은 다시 묻지 않음 */
-  if (it.fact) return !it.said && !it.old;
+  /* 사실 카드에서 기다리는 것은 AI 가 해석해 적은 것과 물음. 사용자가 이미 말한 것은 다시 묻지 않음 */
+  if (it.fact) return !it.old && (!it.said || !!it.ask);
   const own = !!it.pending;
   if (!own && !isNewLink(it)) return false;
   if (s.priority === 'now' || s.priority === 'soon' || s.priority === 'someday') return false;

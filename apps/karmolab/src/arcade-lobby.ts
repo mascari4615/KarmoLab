@@ -9,6 +9,7 @@ import { loadNamespace, t } from './lib/i18n';
 import { intervalWhileVisible } from './lib/tick';
 import { discordSignInUrl } from './lib/karmo-session';
 import { setSoundOn } from './lib/blip';
+import { importMoved } from './lib/moved';
 import { ALL_CARDS, CARDS, SHOW_ALL, cardById } from './widgets/arcade/catalog-meta.generated';
 import { KINDS, iconOf, type Kind } from './widgets/arcade/meta';
 import { LobbyRun } from './widgets/arcade/lobby';
@@ -262,6 +263,12 @@ void loadNamespace('arcade').then(() => {
     show('lobby');
     ready();
   }
+  /* KarmoLab 에 남은 이름, 최근에 한 게임, 기록을 처음 한 번 옮김 */
+  setTimeout(() => void importMoved('arcade', ['https://lab.mascari4615.com']).then((moved) => {
+    if (!moved) return;
+    nameInput.value ||= run.storedName();
+    if (screen === 'lobby') paintPicks();
+  }), 1500);
   intervalWhileVisible(() => { if (screen === 'lobby') void paintOpen(); }, 20000);
 }).catch((err) => {
   console.warn('[arcade] 말 묶음을 못 받음', err);

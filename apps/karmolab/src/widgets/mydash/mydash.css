@@ -40,8 +40,7 @@ html[data-sidebar="rail"] .myd-strip {
   margin-right: var(--space-sm);
   color: var(--text-tertiary);
 }
-/* 가로 줄이 뜨면 머리 줄의 계정과 나가기는 숨긴다. 같은 것이 두 자리에 있을 이유가 없다 */
-html[data-sidebar="rail"] .myd-head .myd-acct,
+/* 가로 줄이 뜨면 머리 줄의 나가기는 숨긴다. 같은 것이 두 자리에 있을 이유가 없다 */
 html[data-sidebar="rail"] .myd-head [data-logout="1"] {
   display: none;
 }
@@ -95,15 +94,6 @@ html[data-sidebar="rail"] .myd-head [data-logout="1"] {
 .myd-item .myd-n:empty {
   display: none;
 }
-.myd-acct {
-  margin-left: auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
 
 /* ── 오른쪽 내용 ───────────────────────────────────────── */
 .myd-main {
@@ -117,11 +107,11 @@ html[data-sidebar="rail"] .myd-head [data-logout="1"] {
 .myd-head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--space-md);
   flex-wrap: wrap;
   margin-bottom: var(--space-md);
 }
+.myd-head [data-logout="1"] { margin-left: auto; }
 .myd-title {
   margin: 0;
   font-size: var(--font-size-title);
@@ -312,7 +302,6 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
 .mydl-backdrop { width: 100%; height: 100%; object-fit: cover; }
 .mydl-character { position: absolute; bottom: 0; right: 0; height: 95%; max-width: none; object-fit: contain; }
 .mydl-character[hidden], .mydh-yawn[hidden] { display: none; }
-.mydl-caption { position: absolute; left: 0; bottom: 0; padding: 10px 14px; background: var(--dash-glass-strong, var(--dash-paper)); backdrop-filter: var(--dash-blur, none); color: var(--text-primary); }
 .mydl-options { min-width: 0; padding: var(--space-md); background: var(--dash-paper, var(--bg-secondary)); box-shadow: var(--dash-shadow, none); }
 .mydl h3 { margin: 0 0 10px; font-size: var(--font-size-sm); }
 .mydl h3:not(:first-child) { margin-top: var(--space-lg); }
@@ -674,7 +663,6 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
   .myd-strip {
     display: flex;
   }
-  .myd-head .myd-acct,
   .myd-head [data-logout="1"] {
     display: none;
   }

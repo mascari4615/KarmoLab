@@ -404,7 +404,7 @@ function isDesktop() {
 }
 
 // 카모랩 복귀 주소. 앱은 Tauri 가 전환 직전 주소를 기억, 웹은 정본 주소
-const KARMOLAB_WEB_URL = 'https://lab.mascari4615.com/';
+const KARMOLAB_WEB_URL = 'https://toys.mascari4615.com/';
 
 // 데스크톱: 이 화면이 카모랩 창을 갈아탄 자리. 돌아갈 길 + 따로 띄울 길
 // 웹, 폰: 돌아갈 길만 (2026-09-03). 카모랩 계정 메뉴가 웹에서도 여기로 보냄
@@ -414,14 +414,14 @@ function mountDesktopNav() {
   if (!el) return;
   el.hidden = false;
   if (!isDesktop()) {
-    el.innerHTML = '<a class="go" id="nav-back" href="' + KARMOLAB_WEB_URL + '">← KarmoLab</a>';
+    el.innerHTML = '<a class="go" id="nav-back" href="' + KARMOLAB_WEB_URL + '">← KarmoToys</a>';
     return;
   }
   // 아이콘은 카모랩 셸의 창 버튼과 같은 모양이다. 같은 앱인데 결이 다르면 붙인 티가 난다.
   const ico = (d) =>
     '<svg viewBox="0 0 12 12" aria-hidden="true">' + d + '</svg>';
   el.innerHTML =
-    '<button type="button" class="go" id="nav-back">← KarmoLab</button>' +
+    '<button type="button" class="go" id="nav-back">← KarmoToys</button>' +
     '<button type="button" class="go" id="nav-window">새 창</button>' +
     '<span class="nav-gap"></span>' +
     '<button type="button" class="wc" id="wc-min" aria-label="최소화">' +

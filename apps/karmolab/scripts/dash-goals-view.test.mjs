@@ -33,20 +33,21 @@ async function open(t, { events = [] } = {}) {
   window.setInterval = fn => { ticks.push(fn); return ticks.length; };
   window.clearInterval = () => {};
   const sent = [], counts = {}, disposers = [], asked = [];
-  let current = true;
+  let current = true, fresh;
+  const next = {};
   const repo = {
     eventsBranch: 'events', deviceId: 'dev123', nonce: 'abcd',
-    readJson: async (path, opts) => { asked.push(path); if (opts?.ref) return events.find(e => e.path === path)?.value; return base; },
+    readJson: async (path, opts) => { asked.push(path); if (opts?.ref) return events.find(e => e.path === path)?.value; return next.base || base; },
     tree: async () => events.map(e => ({ type: 'file', path: e.path, name: e.path.split('/').pop() })),
     putNewJson: async (path, value, message) => { sent.push({ path, value, message }); },
     enqueueJson() {},
   };
   const root = window.document.querySelector('main');
-  const ctx = { root, repo, repoInfo: { owner: 'f', repo: 'f', branch: 'main' }, status() {}, setCount: (id, value) => { counts[id] = value; }, isCurrent: () => current, onDispose: fn => disposers.push(fn), openItem() {}, ghToken: async () => 'x' };
+  const ctx = { root, repo, repoInfo: { owner: 'f', repo: 'f', branch: 'main' }, status() {}, setCount: (id, value) => { counts[id] = value; }, isCurrent: () => current, onFresh: fn => { fresh = fn; }, onDispose: fn => disposers.push(fn), openItem() {}, ghToken: async () => 'x' };
   await window.Goals.mountGoals(ctx);
   await tick();
   t.after(() => { current = false; disposers.forEach(fn => fn()); dom.window.close(); });
-  return { window, root, sent, counts, asked, ticks, get: s => root.querySelector(s), all: s => [...root.querySelectorAll(s)] };
+  return { window, root, next, fresh: () => fresh(), sent, counts, asked, ticks, get: s => root.querySelector(s), all: s => [...root.querySelectorAll(s)] };
 }
 
 test('goals paths are the same data and event folder as the old room', async t => {
@@ -119,4 +120,22 @@ test('banner rotation follows the goals-banner-rotate motion switch', async t =>
   ui.window.Goals.setMotionLevel('off');
   ui.ticks.at(-1)();
   assert.equal(on(), 0, 'motion level off stops it too');
+});
+
+test('new goals replace the old ones in place, keep the open window, and wait while typing', async t => {
+  const ui = await open(t);
+  ui.get('.gl-quest').click();
+  ui.get('.gl-tab[data-tab="st"]').click();
+  ui.next.base = { ...base, branches: [...base.branches, { id: 'home', name: '새 갈래', icon: 'game', color: 'g', step: '' }] };
+  const box = ui.get('[data-add-of="wk"]');
+  box.focus();
+  box.value = '쓰는 중';
+  assert.equal(ui.fresh(), false);
+  assert.equal(ui.get('[data-add-of="wk"]').value, '쓰는 중');
+  box.value = '';
+  box.blur();
+  assert.equal(ui.fresh(), true);
+  await tick(); await tick();
+  assert.ok(ui.get('.gl-win'), 'the window stays open');
+  assert.match(ui.get('.gl').textContent + ui.all('.gl-nv').map(n => n.title).join(), /새 갈래/);
 });

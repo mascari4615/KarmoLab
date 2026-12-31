@@ -30,6 +30,7 @@
  * 출처 라벨(X, 브라우저, 카톡)만 i18n 소관. `src` 는 축이 아니라 데이터 갈래라
  * axes.json 에 정의 없음. 모르는 갈래는 값 그대로 표시.
  */
+import { whenIdle } from './fresh';
 import { dashRegistry, esc, safeLinkUrl } from './kit';
 import type { DashPanelCtx, DashRepoWrite } from './kit';
 import { t, loadNamespace } from '../../lib/i18n';
@@ -189,7 +190,7 @@ import type { TagGroup } from './bookmark-detail';
   /** 일괄 적용에서 쓰기 요청 사이 간격 ms. 한 건씩 순차라 왕복 시간이 여기 더해진다 */
   const BULK_GAP_MS = 150;
   /** 출처 칸 차례. 나머지는 뒤에 이름순으로 붙는다 */
-  const SRC_ORDER = ['task', 'x', 'edge', 'kakao', 'kakao-group', 'youtube', 'memo'];
+  const SRC_ORDER = ['task', 'x', 'edge', 'kakao', 'kakao-group', 'youtube', 'memo', 'doc'];
   const KST_OFFSET_MS = 9 * 3600000;
   /** 새로 들어옴 필터의 기간 (일) */
   const FRESH_DAYS = 7;
@@ -497,7 +498,9 @@ import type { TagGroup } from './bookmark-detail';
       '<div class="bm"><div class="tool-status">' +
       esc(t('mydash.bm.loading', undefined, '저장소에서 받는 중...')) +
       '</div></div>';
-    const [rawSummary, rawAxes, loaded] = await Promise.all([repo.readJson<Summary>(SUMMARY_PATH), repo.readJson<AxesFile>(AXES_PATH).catch((): AxesFile => ({})), loadCardItems(repo)]);
+    const read = () => Promise.all([repo.readJson<Summary>(SUMMARY_PATH), repo.readJson<AxesFile>(AXES_PATH).catch((): AxesFile => ({})), loadCardItems(repo)]);
+    const first = await read();
+    const [rawSummary] = first;
 
     const major = schemaMajor(rawSummary.schema);
     if (major !== null && major !== SCHEMA_MAJOR) {
@@ -514,47 +517,61 @@ import type { TagGroup } from './bookmark-detail';
       return;
     }
 
-    const items: Item[] = itemsOf(rawSummary).concat(loaded.items);
-    const axes = axesOf(rawAxes);
-    const foldedMs = Date.parse(text(rawSummary.foldedThrough));
-    const foldedThrough = isFinite(foldedMs) ? foldedMs : -1;
-    status(
-      t('mydash.bm.status.scoped', { n: items.filter(it => it.src !== 'kakao-group').length,
-        m: items.filter(it => it.src === 'kakao-group').length, when: bakedAgo(rawSummary.generatedAt) },
-        '내 자료 {n}건, 단체방 수집 {m}건, {when}') + (loaded.failed ? ', 카드 ' + loaded.failed : '')
-    );
-
-    /* 묶음 열쇠. 항목에 달려 오면 그대로, `data.bundles` 로 오면 표로 뒤집어 붙인다. */
+    /* 자료. 뒤에서 새 판이 오면 같은 그릇의 내용만 갈아 끼움 (take) */
+    const items: Item[] = [];
+    const itemById = new Map<string, Item>();
+    const bundleMembers = new Map<string, Item[]>();
+    /** 묶음 열쇠. 항목에 달려 오면 그대로, `data.bundles` 로 오면 표로 뒤집어 붙임 */
     const bundleOf = new Map<string, string>();
-    const defs = (rawSummary.data && rawSummary.data.bundles) || [];
-    if (Array.isArray(defs)) {
-      for (const d of defs) {
-        const key = text(d && (d.key || d.id));
-        const ids = d && Array.isArray(d.items) ? d.items : [];
-        if (!key) continue;
-        for (const id of ids) if (typeof id === 'string') bundleOf.set(id, key);
+    const axisByKey = new Map<string, Axis>();
+    /** 생성기가 준 그림. 이벤트로 덮기 전 값 */
+    const summaryMedia = new Map<string, Item['media']>();
+    /* 문서 카드에서 이미 받은 것 (표지, 나머지 그림, 본문) */
+    const coverAsked = new Set<string>(), restAsked = new Set<string>(), bodyAsked = new Set<string>();
+    let foldedThrough = -1;
+    type Got = Awaited<ReturnType<typeof read>>;
+    function take([rawSummary, rawAxes, loaded]: Got): void {
+      const foldedMs = Date.parse(text(rawSummary.foldedThrough));
+      foldedThrough = isFinite(foldedMs) ? foldedMs : -1;
+      const next = itemsOf(rawSummary).concat(loaded.items);
+      for (const it of next) {
+        /* 표지가 그대로인 카드는 받아 둔 그림을 이어 씀. 바뀌었으면 다시 받게 */
+        const id = text(it.id), old = itemById.get(id), cover = (x?: Item): string => (x as (Item & { images?: string[] }) | undefined)?.images?.join() || '';
+        if (it.media || !coverAsked.has(id)) continue;
+        if (old && cover(old) === cover(it)) it.media = summaryMedia.get(id); else { coverAsked.delete(id); restAsked.delete(id); }
       }
+      items.splice(0, items.length, ...next);
+      bundleOf.clear();
+      const defs = (rawSummary.data && rawSummary.data.bundles) || [];
+      if (Array.isArray(defs)) {
+        for (const d of defs) {
+          const key = text(d && (d.key || d.id));
+          const ids = d && Array.isArray(d.items) ? d.items : [];
+          if (!key) continue;
+          for (const id of ids) if (typeof id === 'string') bundleOf.set(id, key);
+        }
+      }
+      itemById.clear(); bundleMembers.clear(); summaryMedia.clear(); axisByKey.clear();
+      for (const it of items) {
+        itemById.set(text(it.id), it);
+        summaryMedia.set(text(it.id), it.media);
+        const k = bundleKey(it);
+        if (k) bundleMembers.set(k, [...(bundleMembers.get(k) || []), it]);
+      }
+      for (const a of axesOf(rawAxes)) if (a && typeof a.key === 'string') axisByKey.set(a.key, a);
+      status(
+        t('mydash.bm.status.scoped', { n: items.filter(it => it.src !== 'kakao-group').length,
+          m: items.filter(it => it.src === 'kakao-group').length, when: bakedAgo(rawSummary.generatedAt) },
+          '내 자료 {n}건, 단체방 수집 {m}건, {when}') + (loaded.failed ? ', 카드 ' + loaded.failed : '')
+      );
     }
+
     const bundleKey = (it: Item): string => {
       const own = text(it.bundle || it.bundleKey);
       return own || bundleOf.get(text(it.id)) || '';
     };
 
-    const itemById = new Map<string, Item>();
-    for (const it of items) itemById.set(text(it.id), it);
-    const bundleMembers = new Map<string, Item[]>();
-    for (const it of items) {
-      const k = bundleKey(it);
-      if (!k) continue;
-      const list = bundleMembers.get(k);
-      if (list) list.push(it);
-      else bundleMembers.set(k, [it]);
-    }
-
     /* ── 축 정의 ── */
-    const axisByKey = new Map<string, Axis>();
-    for (const a of axes) if (a && typeof a.key === 'string') axisByKey.set(a.key, a);
-
     function axisLabel(key: string): string {
       if (key === 'deck') return '덱';
       if (key === 'topic') return '태그';
@@ -590,7 +607,6 @@ import type { TagGroup } from './bookmark-detail';
        낙관적 갱신도 같은 지도에 이벤트를 하나 넣고 다시 계산하는 것이라 화면이 안 갈라진다. */
     const latest = new Map<string, Map<EvType, DashEvent>>();
     const states = new Map<string, ItemState>();
-    const summaryMedia = new Map(items.map(it => [text(it.id), it.media]));
 
     function noteEvent(ev: DashEvent): void {
       let m = latest.get(ev.target);
@@ -690,13 +706,8 @@ import type { TagGroup } from './bookmark-detail';
     }
 
     /* ── 이벤트 받아오기 ── */
-    const skippedMonths: string[] = [];
-    let eventCount = 0;
-
-    async function loadEvents(): Promise<void> {
-      skippedMonths.length = 0;
-      eventCount = 0;
-      latest.clear();
+    /** 이벤트 브랜치의 것. `folded` 까지는 summary 에 이미 접혀 있어 뺌 */
+    async function readEvents(folded: number): Promise<DashEvent[]> {
       const ref = repo.eventsBranch;
       /* 브랜치 트리 한 번. 빈 폴더를 contents API 로 물으면 404 가 콘솔에 찍히던 소음 제거 (2026-09-13).
          브랜치 자체가 없을 때만 빈 배열 */
@@ -714,38 +725,58 @@ import type { TagGroup } from './bookmark-detail';
       }
       const keep = recentMonthKeys(Date.now());
       const dirs = Array.from(byMonth.keys()).filter(
-        (name) => keep.indexOf(name) >= 0 || foldedThrough < 0 || monthEndMs(name) > foldedThrough
+        (name) => keep.indexOf(name) >= 0 || folded < 0 || monthEndMs(name) > folded
       );
-      /* 달 단위로 병렬. 한 달이 실패해도 나머지는 그린다 (침묵 금지, 아래에서 한 줄로 알림) */
-      const perMonth = await Promise.all(
-        dirs.map(async (name) => {
-          try {
-            /* 이름으로는 안 자른다. 자르는 자는 위의 달 폴더뿐 */
-            const want = byMonth.get(name) || [];
-            const read = await mapLimit(want, EVENT_READ_LIMIT, (f) =>
-              repo.readJson<unknown>(f.path, { ref }).catch(() => null)
-            );
-            return read;
-          } catch {
-            skippedMonths.push(name);
-            return [] as unknown[];
-          }
-        })
-      );
-      /* 직접 쓰는 카드의 이벤트는 summary 에 접히지 않아 생성기가 따로 모아 둠 (foldedThrough 와 무관) */
-      for (const raw of loaded.events) if (isEvent(raw)) noteEvent(raw);
-      for (const bag of perMonth) {
-        for (const raw of bag) {
-          if (!isEvent(raw)) continue;
-          if (foldedThrough >= 0 && evAt(raw) <= foldedThrough) continue;
-          noteEvent(raw);
-          eventCount++;
-        }
-      }
-      rebuildStates();
+      /* 달 단위로 병렬. 못 읽은 파일은 빼고 나머지는 그림. 이름으로는 안 자름, 자르는 것은 위의 달 폴더뿐 */
+      const perMonth = await Promise.all(dirs.map((name) => mapLimit(byMonth.get(name) || [], EVENT_READ_LIMIT, (f) =>
+        repo.readJson<unknown>(f.path, { ref }).catch(() => null))));
+      return perMonth.flat().filter((raw): raw is DashEvent => isEvent(raw) && !(folded >= 0 && evAt(raw) <= folded));
     }
 
-    await loadEvents();
+    take(first);
+    /* 직접 쓰는 카드의 이벤트는 summary 에 접히지 않아 생성기가 따로 모아 둠 (foldedThrough 와 무관) */
+    for (const raw of first[2].events) if (isEvent(raw)) noteEvent(raw);
+    for (const ev of await readEvents(foldedThrough)) noteEvent(ev);
+    rebuildStates();
+
+    /** 보내는 중인 이벤트. 새 자료를 끼울 때 잃지 않게 */
+    const sending = new Set<DashEvent>();
+    let refreshing = false;
+    /**
+     * 뒤에서 온 새 자료를 끼움. 화면 값이 옛것으로 되돌아가지 않게 셋을 새 자료 위에 다시 얹음
+     * - 접힌 시각 뒤의 이벤트, 카드의 이벤트 (summary 에 안 접힘)
+     * - 보내는 중이거나 이 기기에 남은 것 (접힌 시각보다 앞이어도 아직 안 접힌 것)
+     */
+    async function refresh(): Promise<void> {
+      refreshing = true;
+      try {
+        const got = await read();
+        const major = schemaMajor(got[0].schema);
+        if ((major !== null && major !== SCHEMA_MAJOR) || (got[2].failed && !got[2].items.length)) return;
+        const at = Date.parse(text(got[0].foldedThrough)), folded = isFinite(at) ? at : -1;
+        const events = await readEvents(folded);
+        /* 이미 연 문서 카드의 본문. 새 목록에는 첫머리만 있음 */
+        const bodies = new Map<string, string>();
+        await Promise.all([...bodyAsked].map(async (id) => {
+          const card = got[2].items.find((x) => x.id === id);
+          if (card?.path) bodies.set(id, documentBody(card.path, await repo.readText(card.path)));
+        }).map((p) => p.catch(() => undefined)));
+        if (!await whenIdle(ctx.isCurrent, model.busy)) return;
+        const stay = [...latest].flatMap(([target, by]) => [...by.values()].filter((ev) => target.startsWith('card:') || folded < 0 || evAt(ev) > folded));
+        const mine = [...(repo.queued?.(EVENTS_DIR + '/') || []).filter(isEvent), ...sending];
+        for (const card of got[2].items) {
+          const body = bodies.get(card.id);
+          if (body !== undefined) { card.note = body; card.unread = false; } else bodyAsked.delete(card.id);
+        }
+        take(got);
+        latest.clear();
+        for (const ev of [...got[2].events.filter(isEvent), ...events, ...stay, ...mine]) noteEvent(ev);
+        states.clear();
+        rebuildStates();
+        model.onItems?.();
+      } catch { /* 못 받았으면 보던 자료 그대로 */ } finally { refreshing = false; }
+    }
+
     await loadNamespace('media');
 
     /* ── 방 화면에 넘길 모델 ──
@@ -815,7 +846,6 @@ import type { TagGroup } from './bookmark-detail';
       return text(it.author) || hostOf(it.url);
     }
     /* 문서 카드가 수천 장이라 표지는 그려지는 카드만 받음. 다시 그리기는 모아서 한 번 */
-    const coverAsked = new Set<string>();
     let coverPaint = 0;
     function loadCover(it: Item): void {
       const paths = (it as Item & { images?: string[] }).images;
@@ -826,24 +856,24 @@ import type { TagGroup } from './bookmark-detail';
         if (!url) return void coverAsked.delete(id);
         const media = { kind: 'memo' as const, photos: [{ url }] };
         summaryMedia.set(id, media);
-        it.media = media;
+        /* 받는 사이 새 자료로 갈렸을 수 있음 */
+        (itemById.get(id) || it).media = media;
         if (!coverPaint) coverPaint = window.setTimeout(() => { coverPaint = 0; if (ctx.isCurrent()) model.onPictures?.(); }, 150);
       });
     }
     /* 문서 카드의 본문은 열 때 원본에서. 읽기 전에는 편집기를 안 띄움 (첫머리를 본문으로 저장하지 않게) */
-    const bodyAsked = new Set<string>();
     function loadBody(it: Item): void {
       const card = it as unknown as CardItem;
       if (!card.unread || bodyAsked.has(card.id)) return;
       bodyAsked.add(card.id);
       void repo.readText(card.path!).then((raw) => {
-        card.note = documentBody(card.path!, raw);
-        card.unread = false;
-        rebuildStates([it]);
+        const now = (itemById.get(card.id) || it) as unknown as CardItem;
+        now.note = documentBody(card.path!, raw);
+        now.unread = false;
+        rebuildStates([now as unknown as Item]);
         if (ctx.isCurrent()) model.onChange?.();
       }).catch(() => { bodyAsked.delete(card.id); });
     }
-    const restAsked = new Set<string>();
     /** 상세를 처음 열 때 표지 다음 그림들 */
     function loadRest(it: Item): void {
       const paths = (it as Item & { images?: string[] }).images;
@@ -875,10 +905,14 @@ import type { TagGroup } from './bookmark-detail';
       };
     }
     /** 지금 쓰이는 덱 이름 전부. 덱은 따로 정의하지 않고 카드에 달린 이름이 곧 덱 */
-    function deckNames(): string[] {
-      const names = new Set<string>();
-      for (const it of items) for (const d of stateOf(it).deck) names.add(d);
-      return [...names].sort((a, b) => a.localeCompare(b));
+    function deckNames(docs = false): string[] {
+      /* 카드 덱이 먼저. 문서만 든 덱은 문서에서만 */
+      const names = new Map<string, boolean>();
+      for (const it of items) {
+        const card = it as unknown as CardItem;
+        if (!card.doc || docs) for (const d of stateOf(it).deck) names.set(d, !!names.get(d) || !!card.fact);
+      }
+      return [...names].sort((a, b) => Number(b[1]) - Number(a[1]) || a[0].localeCompare(b[0])).map(([d]) => d);
     }
     /** 바뀐 갈래만 보냄. 덱만 바꿨는데 분류 이벤트가 같이 가면 자동 주제가 사람 판정이 되어 대기에서 빠짐 */
     function tagEvents(id: string, tag: { intent: string[]; topic: string[]; deck: string[]; domain: string | null }): Outgoing[] {
@@ -898,7 +932,7 @@ import type { TagGroup } from './bookmark-detail';
     function tagGroupsOf(it: Item): TagGroup[] {
       const s = stateOf(it);
       const make = (axis: 'topic', on: (v: string) => boolean): TagGroup => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ key: p.key, label: p.label, on: on(p.key) })) });
-      return [{ axis: 'deck', label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: s.deck.indexOf(d) >= 0 })) }, make('topic', (v) => s.topic.indexOf(v) >= 0)];
+      return [{ axis: 'deck', label: axisLabel('deck'), chips: deckNames((it as unknown as CardItem).doc).map((d) => ({ key: d, label: d, on: s.deck.indexOf(d) >= 0 })) }, make('topic', (v) => s.topic.indexOf(v) >= 0)];
     }
     /** 보내기가 안 끝난 갈래 중 더 나쁜 쪽 */
     function worse(a: SendResult, b: SendResult): SendResult {
@@ -934,10 +968,13 @@ import type { TagGroup } from './bookmark-detail';
     async function sendBatch(target: string, outs: Outgoing[]): Promise<SendResult> {
       applyFirst(target, outs);
       let worst: SendResult = 'sent';
-      for (const o of outs) {
-        worst = worse(worst, await sendEvent(o));
-        if (worst === 'denied') break;
-      }
+      for (const o of outs) sending.add(o.ev);
+      try {
+        for (const o of outs) {
+          worst = worse(worst, await sendEvent(o));
+          if (worst === 'denied') break;
+        }
+      } finally { for (const o of outs) sending.delete(o.ev); }
       if (worst === 'denied' || worst === 'collided') rollBack(target, outs);
       return worst;
     }
@@ -947,6 +984,7 @@ import type { TagGroup } from './bookmark-detail';
       const all = jobs.flatMap((j) => j.outs);
       if (!all.length) return 'sent';
       for (const j of jobs) applyFirst(j.target, j.outs);
+      for (const o of all) sending.add(o.ev);
       try {
         await repo.putNewJsonMany(all.map((o) => ({ path: o.path, value: o.ev })), 'dash: ' + all[0].ev.type + ' ' + jobs.length + '건');
         return 'sent';
@@ -954,7 +992,7 @@ import type { TagGroup } from './bookmark-detail';
         if (isPermError(e)) { for (const j of jobs) rollBack(j.target, j.outs); return 'denied'; }
         for (const o of all) repo.enqueueJson(o.path, o.ev, 'dash: ' + o.ev.type + ' ' + o.ev.target);
         return 'queued';
-      }
+      } finally { for (const o of all) sending.delete(o.ev); }
     }
 
     /* ── 쓰기 ──
@@ -1124,6 +1162,11 @@ import type { TagGroup } from './bookmark-detail';
     }
 
 
+    ctx.onFresh?.(() => {
+      if (refreshing || model.busy?.()) return false;
+      void refresh();
+      return true;
+    });
     await mountRoom(model, wrap);
   }
 

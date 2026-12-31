@@ -26,7 +26,8 @@
  * 쓰기 모양은 새 파일 생성 하나뿐이라 sha 도 덮어쓰기도 없음.
  */
 import { dashRegistry, esc, httpsUrl } from './kit';
-import type { DashEntry, DashPanel, DashPanelCtx, DashReadOpts, DashRepoWrite } from './kit';
+import type { DashEntry, DashFresh, DashPanel, DashPanelCtx, DashReadOpts, DashRepoWrite } from './kit';
+import { handsBusy, hasTyped, scrollMarks, typingIn } from './fresh';
 import { cachedEtag, cachedRead, clearReads, saveRead } from './read-cache';
 import mydashCss from './mydash.css';
 import { LOBBY_BACKGROUNDS, applyLobbyLook } from './lobby-look';
@@ -73,9 +74,6 @@ import { startPlannerSync } from '../planner/sync-store';
   const DEVICE_KEY = 'karmolab.mydash.device';
   const CONFIG_URL = '/apps/karmolab/data/mydash-config.json';
   const DEFAULT_EVENTS_BRANCH = 'karmolab-dashboard';
-  /* 사람 손이 머무는 방 (판정, 내 상태). 뒤에서 새 판이 와도 강제로 다시 안 그림.
-     방 안의 한 보기만 그런 경우 (플래너의 목표 보기) 는 패널 칸에 `data-busy` 를 달아 알림 (roomBusy) */
-  const WRITE_PANELS = ['bookmarks', 'user-presence'];
   /* 쓰기가 403, 404 로 막혔을 때 사람이 손볼 곳. 토큰을 다시 받아도 안 풀림 */
   const PERM_MSG = 'GitHub App 권한 Contents 를 Read & write 로 바꾸고 설치 화면에서 승인';
 
@@ -584,7 +582,7 @@ import { startPlannerSync } from '../planner/sync-store';
 
     /**
      * 마지막 판이 있으면 그것을 바로 돌려주고, 이 화면 수명에 한 번 뒤에서 새 판을 받음.
-     * 새 판이 다르면 저장하고 `onFresh` 로 알린다 (셸이 보던 방을 다시 그림). 다시 그릴 때는
+     * 새 판이 다르면 저장하고 `onFresh` 로 알린다 (셸이 보던 방에 반영). 다시 그릴 때는
      * 이미 받은 새 판이 저장돼 있어 같은 파일은 재수신 없음
      */
     async function readText(path: string, opts?: DashReadOpts): Promise<string> {
@@ -1119,14 +1117,12 @@ import { startPlannerSync } from '../planner/sync-store';
       '</nav>' +
       '<section class="myd-main">' +
       '<div class="myd-head"><h2 class="myd-title"></h2><span class="myd-stat"></span>' +
-      '<span class="myd-acct"></span>' +
       '<button type="button" class="myd-btn ghost" data-logout="1" hidden></button></div>' +
       '<div class="myd-body"></div>' +
       '</section>' +
       '</div>';
-    const acctEl = root.querySelector('.myd-acct') as HTMLElement;
     const outBtn = root.querySelector('[data-logout="1"]') as HTMLButtonElement;
-    /* 좁은 화면과 레일의 가로 줄 끝. 머리 줄의 계정과 나가기는 거기서 숨긴다 (폰 390 에서 한 행을 통째로 먹었다) */
+    /* 좁은 화면과 레일의 가로 줄 끝. 머리 줄의 나가기는 거기서 숨긴다 (폰 390 에서 한 행을 통째로 먹었다) */
     const stripOut = root.querySelector('[data-logout="strip"]') as HTMLButtonElement;
     const navEl = root.querySelector('.myd-groups') as HTMLElement;
     const titleEl = root.querySelector('.myd-title') as HTMLElement;
@@ -1283,7 +1279,7 @@ import { startPlannerSync } from '../planner/sync-store';
       stopPlannerSync?.();
       stopPlannerSync = null;
       reopen = null;
-      acctEl.textContent = '';
+      outBtn.title = '';
       outBtn.hidden = true;
       stripOut.hidden = true;
       statEl.textContent = '';
@@ -1359,7 +1355,7 @@ import { startPlannerSync } from '../planner/sync-store';
       const openUrl = httpsUrl(start.verification_uri);
       say(
         '<div class="myd-card">' +
-          '<div class="myd-note">아래 코드를 GitHub 에 넣으세요. 이 화면은 그대로 두면 됩니다.</div>' +
+          '<div class="myd-note">아래 코드를 GitHub 에 넣으세요.</div>' +
           '<div class="myd-code" data-code="1">' + esc(start.user_code) + '</div>' +
           '<div class="myd-row">' +
           (openUrl
@@ -1483,56 +1479,36 @@ import { startPlannerSync } from '../planner/sync-store';
       stopPlannerSync?.();
       const sessionScope = {};
       root.classList.remove('myd--gate');
-      /* 뒤에서 받은 새 판이 다르면 보던 방을 다시 그림. 여러 파일이 연달아 와도 한 번만.
-         ★ 그 파일을 **지금 방이 읽었을 때만.** 다른 방 파일로 다시 그리면 판정 초안, 거름, 스크롤이 사라짐.
-         쓰는 방이거나 입력 칸에 손이 있으면 강제로 안 그리고 다시 그리기 버튼만 띄움 */
+      /* 뒤에서 받은 새 자료가 다르면 보던 방에 저절로 반영. 여러 파일이 연달아 와도 한 번만.
+         ★ 그 파일을 **지금 방이 읽었을 때만.** 다른 방 파일로 다시 그리면 거름과 스크롤이 사라짐.
+         방이 `ctx.onFresh` 를 맡겼으면 자료만 바꿔 끼우고, 아니면 다시 열고 스크롤을 되돌림.
+         손이 가 있으면 (글 치는 중, 끄는 중, 창이 열린 중) 끝날 때까지 기다림. 묻는 단추는 없음 */
       let freshTimer = 0;
       /** 지금 방이 연 뒤 읽은 파일 열쇠. 방을 열 때마다 새 벌 */
       let roomKeys = new Set<string>();
+      let freshFn: DashFresh | null = null;
       const freshKeys = new Set<string>();
       const repo = makeRepo(cfg, (key) => {
         freshKeys.add(key);
         window.clearTimeout(freshTimer);
-        freshTimer = window.setTimeout(() => {
-          const hit = Array.from(freshKeys).some((k) => roomKeys.has(k));
-          freshKeys.clear();
-          if (!hit || !reopen) return;
-          if (roomBusy()) showFreshNote();
-          else reopen();
-        }, 400);
+        freshTimer = window.setTimeout(takeFresh, 400);
       });
+      function takeFresh(): void {
+        if (!Array.from(freshKeys).some((k) => roomKeys.has(k)) || !reopen || !panelBox) { freshKeys.clear(); return; }
+        const own = handsBusy() ? false : freshFn ? freshFn() : typingIn(panelBox) || hasTyped(panelBox) ? false : 'reopen';
+        if (own === false) { freshTimer = window.setTimeout(takeFresh, 500); return; }
+        freshKeys.clear();
+        if (own !== 'reopen') return;
+        const back = scrollMarks(root);
+        reopen();
+        back();
+      }
       stopPlannerSync = startPlannerSync(repo, cfg.owner + '/' + cfg.repo + '/' + repo.eventsBranch);
 
-      /** 지금 방을 다시 그리면 입력이 사라지는 판. 쓰는 방, 또는 입력 칸에 커서 */
-      function roomBusy(): boolean {
-        const id = panelBox?.getAttribute('data-panel-box') || '';
-        if (WRITE_PANELS.includes(id) || panelBox?.hasAttribute('data-busy')) return true;
-        const el = document.activeElement as HTMLElement | null;
-        if (!el || !bodyEl.contains(el)) return false;
-        return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-      }
-
-      /** 다시 그리기 버튼 한 줄. 방 칸 바로 위. 방을 갈면 bodyEl 과 같이 사라짐 */
-      function showFreshNote(): void {
-        if (!panelBox || bodyEl.querySelector('[data-fresh]')) return;
-        const note = document.createElement('div');
-        note.className = 'myd-row';
-        note.setAttribute('data-fresh', '1');
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'myd-btn ghost';
-        btn.textContent = '새 판 있음, 다시 그리기';
-        btn.addEventListener('click', () => {
-          if (reopen) reopen();
-        });
-        note.appendChild(btn);
-        bodyEl.insertBefore(note, panelBox);
-      }
       /* 로그인 뒤 한 번. 지난 화면에서 그물이 끊겨 못 보낸 것이 남아 있을 수 있음 */
       void flushAndSay(repo);
       watchOnline(repo);
-      acctEl.textContent = cfg.owner + '/' + cfg.repo;
-      acctEl.title = cfg.owner + '/' + cfg.repo;
+      outBtn.title = cfg.owner + '/' + cfg.repo;
       outBtn.hidden = false;
       outBtn.onclick = (): void => logout(cfg);
       stripOut.hidden = false;
@@ -1555,7 +1531,7 @@ import { startPlannerSync } from '../planner/sync-store';
         statEl.textContent = '';
         say(
           '<div class="myd-card"><div class="myd-note">' +
-            esc(t('mydash.shell.soon', undefined, '아직 준비 중입니다. 자리만 잡아 뒀습니다.')) +
+            esc(t('mydash.shell.soon', undefined, '아직 준비 중입니다')) +
             '</div></div>'
         );
       }
@@ -1592,6 +1568,7 @@ import { startPlannerSync } from '../planner/sync-store';
         /* 이 방이 읽은 파일을 세는 겉. 뒤에서 온 새 판이 이 방 것인지 가를 때 씀 */
         const keys = new Set<string>();
         roomKeys = keys;
+        freshFn = null;
         const roomRepo: DashRepoWrite = {
           ...repo,
           readText: (p, o) => {
@@ -1624,6 +1601,7 @@ import { startPlannerSync } from '../planner/sync-store';
             menuBtn.click();
           },
           isCurrent,
+          onFresh: (fn) => { if (isCurrent()) freshFn = fn; },
           ghToken: () => liveToken(cfg),
           /* 이미 넘어간 패널이 뒤늦게 맡기면 다음 패널 목록에 섞임. 그 자리에서 치우기. */
           onDispose: (fn) => {
@@ -1660,6 +1638,7 @@ import { startPlannerSync } from '../planner/sync-store';
         /* 별칭이 방 안의 보기를 가리키면 (`daily` -> `planner/today`) 주소에 그 보기까지 적어 패널이 읽게 */
         setUrlItem(roomUrlName(id, it.id));
         roomKeys = new Set<string>();
+        freshFn = null;
         reopen = (): void => {
           currentItem = '';
           openItem(it.id);
@@ -1713,15 +1692,10 @@ import { startPlannerSync } from '../planner/sync-store';
         '<div class="myd-card"><div class="myd-warn">' +
           esc(msg) +
           '</div>' +
-          (kind === 'notfound'
-            ? '<div class="myd-note">로그인은 그대로입니다. 저장소에 그 경로가 없거나, ' +
-              '이 계정이 그 경로를 못 읽습니다. 계정을 바꾸려면 목록 맨 아래 나가기.</div>'
-            : '') +
           (kind === 'perm'
-            ? '<div class="myd-note">로그인은 그대로입니다. 읽기는 되는데 <b>쓰기 권한</b>이 ' +
-              '없습니다. GitHub 의 App 설치 화면에서 Repository permissions 의 Contents 를 ' +
-              'Read &amp; write 로 바꾸고 승인한 뒤 다시 시도하세요. 다시 로그인하지 않아도 ' +
-              '됩니다. 못 보낸 기록은 이 기기에 남아 있다가 권한이 풀리면 같이 올라갑니다.</div>'
+            ? '<div class="myd-note">GitHub 의 App 설치 화면에서 Repository permissions 의 Contents 를 ' +
+              'Read &amp; write 로 바꾸고 승인하세요. ' +
+              '못 보낸 기록은 이 기기에 남아 있습니다.</div>'
             : '') +
           '<div class="myd-row"><button class="myd-btn ghost" data-retry="1">다시 시도</button></div>' +
           '</div>'
