@@ -170,3 +170,7 @@
 .f-card>.f-next .f-dots{right:0}
 @media (max-width:360px){#home .dp-t.g :is(th,td):nth-child(4):not(:last-child),#home .dp-t.p :is(th,td):nth-child(4):not(:last-child){display:none}}
 #home :is(.dp-art,.dp-bare) h1:focus{outline:none}
+#home .dp-two{gap:0 16px;align-items:stretch}
+.dp-in{padding-top:16px}
+#home .dp-ask{top:var(--head)}
+.dp-note{display:inline-flex;margin:8px 0;color:var(--fg-3)}

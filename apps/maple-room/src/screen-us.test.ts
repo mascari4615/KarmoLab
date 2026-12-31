@@ -139,6 +139,6 @@ it('큰 숫자와 게임별 순위: 그 게임을 한 사람만, 판이 적으�
     ranks: [{ g: 'lol', list: [{ id: 'b', v: 0.6, n: 5, at: 1 }, { id: 'a', v: 1, n: 1, at: null }] }, { g: 'steam', list: [{ id: 'a', v: 120, at: null }] }],
   };
   const html = usHome(data({ period }), {}, NOW);
-  for (const say of [/71%/, /4 : 1<\/strong><b>나 : &lt;b&gt;가/, /6시간<\/strong><b>19일 토요일/, /31킬<\/strong><b>나, 칼바람/, /class="top"><i>1<\/i><span>나/, /class="few"><i><\/i>/, /기록 없음: 나/, /&lt;i&gt;게임 1\.5시간/]) assert.match(html, say);
+  for (const say of [/71%/, /4 : 1<\/strong><b>나 : &lt;b&gt;가/, /6시간<\/strong><b>19일 토요일/, /31킬<\/strong><b>나, 칼바람/, /class="top"><i>1<\/i><span>나/, /class="few"><i><\/i>/, /&lt;i&gt;게임 1\.5시간/]) assert.match(html, say);
   assert.equal(html.match(/<ol>.*?<\/ol>/gs)!.at(1)!.match(/<li/g)!.length, 1, '스팀을 안 한 사람은 줄이 없음');
 });

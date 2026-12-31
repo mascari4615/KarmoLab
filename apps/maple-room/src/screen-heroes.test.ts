@@ -86,7 +86,7 @@ it('오늘 바뀐 점수: 티어를 넘어도 이어 셈, 어제 기록이 없�
   const m = (id: string, a: number, b: number) => ({ id, name: id, series: [p('19', a, 'Gold IV'), p('20', b, 'Gold IV')], recent });
   core.state.room = { code: 'abcdefghij', members: [m('a', 1220, 1290), m('b', 1250, 1230), m('c', 1210, 1210)], tft: { season: 19, together: [], champs: {}, people: {}, recent: { a: [{ at: recent[0].at + 1, p: 2, k: 'normal', u: [] }, { ...recent[0], u: [] }] } } };
   const html = v.tftHome(core.state.room, {}, NOW);
-  assert.match(seen(html), /골드 4, 90LP ▲70 .*골드 4, 30LP ▼20 .*골드 4, 10LP 1 최근/);
+  assert.match(seen(html), /골드 4, 90LP ▲70 .*골드 4, 30LP ▼20 .*골드 4, 10LP 1 /);
   assert.match(html, /aria-label="오늘 -20LP"/);
   g.setGame('maple');
 });

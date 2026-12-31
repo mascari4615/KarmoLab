@@ -661,3 +661,9 @@ main:has(#start:not(.hide))>.logo{min-height:44px;display:flex;align-items:cente
 .c-task small{display:block;margin-top:4px;font-size:13px;color:var(--fg-3)}
 .c-act{display:flex;gap:8px}
 .p-box .e-act{flex:none}
+#home .h-duo{gap:16px;padding-top:0;align-items:start}
+#home .h-duo{grid-template-columns:minmax(0,1fr) 340px}
+#home .h-st{position:static}
+/* 두 칸짜리는 칸마다 판 (plates.css). 바깥은 비움 */
+.at-home #home .h-duo.h-duo{margin:0;padding:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (max-width:900px){#home .h-duo{grid-template-columns:minmax(0,1fr)}}

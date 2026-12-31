@@ -66,13 +66,12 @@ function lineup(d, by, mine) {
   const list = d.period.lineup.filter((x) => by.has(x.id));
   if (!list.length) return `<p class="h-in u-none">${d.when.month ? '이 달' : '최근 7일'} 기록 없음</p>`;
   const [one, two] = list.map((x) => medals(by.get(x.id))), lead = list.length > 1 && one > two;
-  const idle = d.people.filter((p) => !list.some((x) => x.id === p.id));
   const rows = list.length > 7 ? 2 : 1;
   return `<ul class="u-line${lead ? ' lead' : ''}${rows > 1 ? ' two' : ''}" style="--n:${Math.ceil(list.length / rows)}" aria-label="친구마다 가장 많이 한 게임">${list.map((x, i) => {
     const p = by.get(x.id), m = figure(p, d), [v, say] = PANEL[x.g](x), char = x.g === 'maple' && m.game === 'maple' && m.image;
     return `<li class="g-${x.g}"><a href="${whoHash(p.members[0], d.when.month)}" data-key="us:who:${p.members[0]}" aria-label="${esc(p.name)} 명장면 보기"></a>${x.g === 'maple' ? `<img class="bg" src="${townOf(state.room?.members.find((q) => q.id === m.id)?.series?.at(-1)?.lv)}" alt="">` : x.art ? `<img class="bg${x.g === 'steam' && list.length > 3 ? ' tall' : ''}" src="${esc(x.art)}" alt="">` : `<span class="fc">${face(p, d)}</span>`}${char ? `<img class="ch" src="${esc(m.image + poseOf(m))}" alt="">` : ''}`
       + `<div><b>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}</b><strong>${v}</strong><small>${say}</small>${lead && !i ? `<small>메달 ${one}개로 1등</small>` : ''}</div></li>`;
-  }).join('')}</ul>${idle.length ? `<p class="h-in u-idle">기록 없음: ${idle.map((p) => esc(p.name)).join(', ')}</p>` : ''}`;
+  }).join('')}</ul>`;
 }
 
 /** 큰 숫자: [이름, 값, 설명] */
@@ -186,9 +185,9 @@ function firstNews(all) {
 }
 
 function news(d, by, ui, now) {
-  if (!d.news.length) return `<section class="t-card">${head('소식')}<p class="u-how">최근 7일 소식 없음. 게임을 하면 자동으로 올라옴</p></section>`;
+  if (!d.news.length) return `<section class="t-card">${head('소식')}<p class="u-how">최근 7일 소식 없음</p></section>`;
   const first = firstNews(d.news), list = ui.news ? d.news : first;
-  return `<section class="t-card u-news">${head('소식', '반응과 댓글은 익명')}<ol>${list.map((n) => newsItem(n, d, by, ui, now)).join('')}</ol>`
+  return `<section class="t-card u-news">${head('소식')}<ol>${list.map((n) => newsItem(n, d, by, ui, now)).join('')}</ol>`
     + `${d.news.length > first.length ? `<button type="button" class="h-less" data-key="news">${ui.news ? '접기' : `소식 ${d.news.length}개 다 보기`}</button>` : ''}</section>`;
 }
 

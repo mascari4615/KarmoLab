@@ -27,8 +27,8 @@ it('순위, 전투력으로 바꾸기, 원정대', () => {
   const html = loaHome(r, {}, NOW), text = seen(html);
   assert.doesNotMatch(html, /<b>가</);
   assert.match(text, /1 나 나 1,720[.]00 바드 전투력 1,500[.]00, 루페온 2 .*1,705[.]83 바드 7일 동안 [+]5[.]83/);
-  assert.match(text, /원정대 겨루기 레벨 높은 6캐릭터 평균 나 나 1,695\.00/);
-  assert.match(text, /나 원정대 원정대 레벨 90, 6캐릭터/);
+  assert.match(text, /원정대 겨루기 나 나 1,695\.00/);
+  assert.match(text, /나 원정대 /);
   const power = seen(loaHome(r, { by: 'power' }, NOW));
   assert.ok(power.indexOf('전투력 2,000.00') < power.indexOf('전투력 1,500.00'));
   const other = seen(loaHome(r, { me: 'a' }, NOW));

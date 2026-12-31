@@ -28,8 +28,10 @@ export const ROOMY = 5;
 const LONG_NAME = 9;
 
 const round = (cls, html) => `<div class="${cls}">${html}</div>`;
-/** to = 누르면 가는 상세 (deepHash). 카드 전체가 눌림 */
-export const head = (title, note = '', to = '') => `<div class="h-hd"><h2>${to ? `<a class="dp-card" href="${esc(to)}" data-key="deep:open">${title}${RIGHT}</a>` : title}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
+/** 글을 title 에 (올렸을 때만 보임) */
+export const tip = (note) => (note ? ` title="${String(note).replace(/<[^>]*>/g, '').replaceAll('"', '&quot;')}"` : '');
+/** to = 누르면 가는 상세 (deepHash). 카드 전체가 눌림. note = 기준 설명, 올렸을 때만. now = 늘 보일 상태 (언제, 몇 번째) */
+export const head = (title, note = '', to = '', now = '') => `<div class="h-hd"${tip(note)}><h2>${to ? `<a class="dp-card" href="${esc(to)}" data-key="deep:open">${title}${RIGHT}</a>` : title}</h2>${now ? `<span>${now}</span>` : ''}</div>`;
 // 얼굴 옆에는 늘 이름 글자가 있어 (폰의 좁은 줄은 화면 읽기용으로만) 그림은 읽지 않음
 export const face = (m) => faceAvatar(m);
 /** 로그인한 내가 고른 나 (서버 src/me.ts). 내 화면에만 */
@@ -208,10 +210,9 @@ export function tftHome(full, ui, now = Date.now()) {
     const strip = (sum.get(m)?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
     return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}">${alone ? '' : `<i>${t.unranked || m.watch ? '-' : i + 1}</i>`}`
       + `${face(m)}<span><b>${esc(m.name)}${m.verified ? VERIFIED : ''}${m.mine ? ME : ''}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${lpMove(lpToday(raw.get(m.id) ?? m, today))}${fails(m)}</small>${m.watch ? WATCH : ''}`
-      + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small class="gm">${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
+      + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip" title="최근 ${STRIP}판, 오른쪽이 최신">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small class="gm">${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
   }).join('');
-  const key = list.some((m) => sum.get(m)?.list.length) ? `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>` : '';
-  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}"><div class="h-modes">${modeSwitch(ui.mode, list.length)}${filters(ui, `${kindSwitch(kind, shared)}${personSwitch(room, ui)}<div class="h-mode"><button type="button" data-key="claim">내 계정 확인</button></div>`)}</div>${rank}${key}${deepButton('tft', me)}${addAlone(room, 'tft')}</div></div></div>`;
+  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}"><div class="h-modes">${modeSwitch(ui.mode, list.length)}${filters(ui, `${kindSwitch(kind, shared)}${personSwitch(room, ui)}<div class="h-mode"><button type="button" data-key="claim">내 계정 확인</button></div>`)}</div>${rank}${deepButton('tft', me)}${addAlone(room, 'tft')}</div></div></div>`;
 
   // 숨긴 친구를 빼고 둘 이상 남는 판만
   const games = x.together.filter((g) => g.r.filter((r) => by.has(r.id)).length > 1);
@@ -225,7 +226,7 @@ export function tftHome(full, ui, now = Date.now()) {
       return `<button type="button" class="h-ln" data-key="op:${g.at}" aria-expanded="${open}"><time>${ago(g.at, now)}${kindTag(g)}</time>${g.r.filter((r) => by.has(r.id)).map((r) => `<span style="${placeColor(r.p)}"><b>${r.p}등</b>${face(by.get(r.id))}<em>${esc(by.get(r.id).name)}</em></span>`).join('')}${lineCount('tft', g.at, ui)}${DOWN}</button>`
         + (open ? round('h-op', seats(g, by, x.champs) + gameLines('tft', g.at, ui)) : '');
     }).join('');
-    last = `<section class="t-card t-last">${head('마지막으로 같이한 판', ago(games[0].at, now) + (games[0].k ? `, ${KIND[games[0].k]}` : '') + (wait ? `, ${wait}` : ''), deepHash('tft', me.id))}`
+    last = `<section class="t-card t-last">${head('마지막으로 같이한 판', games[0].k ? KIND[games[0].k] : '', deepHash('tft', me.id), ago(games[0].at, now) + (wait ? `, ${wait}` : ''))}`
       + `${best ? `<p class="t-lead">${esc(by.get(best.id).name)} ${best.p}등</p>` : ''}${seats(games[0], by, x.champs)}${gameLines('tft', games[0].at, ui)}${rows}`
       + `${games.length > 1 + GAMES_SHOWN ? `<button type="button" class="h-less" data-key="all">${ui.all ? '접기' : `같이한 ${games.length}판 다 보기`}</button>` : ''}</section>`;
 
@@ -237,7 +238,7 @@ export function tftHome(full, ui, now = Date.now()) {
     versus = `<section class="t-card t-vs">${head('같은 판에서 누가 위였나', `같이한 ${games.length}판`, deepHash('tft', me.id))}${lines}`
       + `${all.length > folded(all, DUELS_SHOWN) ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${all.length}쌍 다 보기`}</button>` : ''}`
       + `${alone.length ? `<p class="t-alone">${alone.map((m) => esc(m.name)).join(', ')}: 같이한 판 없음</p>` : ''}</section>`;
-  } else if (list.length > 1) last = `<section class="t-card t-last">${head('같이한 판', wait || '이번 시즌에는 아직 없음')}</section>`;
+  } else if (list.length > 1) last = `<section class="t-card t-last">${head('같이한 판', '', '', wait || '이번 시즌에는 아직 없음')}</section>`;
 
   return hero + round('h-in', dayCard(ui.know, ui.err) + (ui.mode === 'duo' ? '' : styleCards('tft', x, list, me, kind, ui.know, ui.err)) + tftFun(list, games, room.people, ui.fun, now, x.recent) + (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : ''));
 }
@@ -444,14 +445,14 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="${townOf(lvMe)}" alt=""></div><div class="h-in">`
     + `<div class="m-board${order.length > ROOMY + 3 ? ' many' : order.length <= ROOMY ? ' few' : ''}">${rows}<div class="m-under">${season ? `<span class="t-key">${season}</span>` : ''}${filters(ui, chips + personSwitch(room, ui))}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div>`
     + `<div class="m-me" title="${esc([me.name, me.cls, me.world].filter(Boolean).join(', '))}">${body(me, ' hi', best && !me.pose ? '?a=A05&e=E13' : undefined)}</div>${stats ? `<div class="m-side">${stats}</div>` : ''}${race}</div></div>`;
-  if (!d) return hero + (alone ? '' : round('h-in', `<div class="t-grid m-grid" aria-busy="true"><section class="t-card">${head('바로 위와의 격차', '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section></div>`));
+  if (!d) return hero + (alone ? '' : round('h-in', `<div class="t-grid m-grid" aria-busy="true"><section class="t-card">${head('바로 위와의 격차', '', '', '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section></div>`));
   if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('경험치 기록')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);
 
   const card = (title, note, html, ask = {}) => `<section class="t-card">${head(title, note, deepHash('maple', me.id, ask))}${html}</section>`;
   const pairs = d.firstDay ? [] : racers.slice(1).flatMap((lo, i) => { const g = gapMove(d.race, racers[i], lo); return g ? [{ hi: racers[i], lo, ...g }] : []; });
   const gapRows = (ui.duos ? pairs : pairs.slice(0, folded(pairs, DUELS_SHOWN))).map(({ hi, lo, days, move }) => {
     const side = (m, cls) => `<div class="t-side${cls}">${face(m)}<div><span>${esc(m.name)}</span></div></div>`, when = passIn(d, hi, lo);
-    return `<div class="m-duel"><div>${side(hi, '')}<p><small>${deepLink(`${days}일 동안`, 'maple', hi.id, { t: 'w', f: lo.id })}</small>${move ? `<b>${eok(Math.abs(move))}</b>` : ''}<small${move < 0 ? ' class="hot"' : ''}>${moved(move)}</small></p>${side(lo, ' r')}</div>${when ? `<small class="hot">${when}일 뒤 역전</small>` : ''}</div>`;
+    return `<div class="m-duel"><div>${side(hi, '')}<p title="${days}일 동안"><b>${deepLink(move ? eok(Math.abs(move)) : '그대로', 'maple', hi.id, { t: 'w', f: lo.id })}</b>${move ? `<small${move < 0 ? ' class="hot"' : ''}>${moved(move)}</small>` : ''}</p>${side(lo, ' r')}</div>${when ? `<small class="hot">${when}일 뒤 역전</small>` : ''}</div>`;
   }).join('');
   const gapCard = pairs.length ? card('바로 위와의 격차', '', `${gapRows}${pairs.length > folded(pairs, DUELS_SHOWN) ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${pairs.length}쌍 다 보기`}</button>` : ''}${more('versus', '둘 골라 비교')}`) : '';
 

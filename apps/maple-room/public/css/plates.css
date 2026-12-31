@@ -1,0 +1,71 @@
+/* 하위 화면을 첫 화면과 한 벌로: 구역은 판 하나, 구분선 대신 간격, 제목은 작게 (디자인 정본 3판). 맨 뒤에 실음 */
+#home{--line:transparent}
+#home :is(.a-sec,.h-sec,.a-top,.h-duo>*,.w-sec,.dp-sec,.dp-top,.dp-more,.u-best,.u-ranks>*,.s-pals,.s-bad,.a-plate){margin:0 0 16px;padding:18px 22px;border:0;background:linear-gradient(160deg,var(--surface-2),var(--surface) 60%);box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.lit #home :is(.a-sec,.h-sec,.a-top,.h-duo>*,.w-sec,.dp-sec,.dp-top,.dp-more,.u-best,.u-ranks>*,.s-pals,.s-bad,.a-plate){background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+#home :is(.w-sec,.dp-sec) :is(.s-hd,.dp-hd){margin:0 0 10px}
+#home :is(.s-hd,.dp-hd,.h-hd) h2{font-size:18px}
+#home .u-ranks>*{margin:0}
+#home .u-ranks h2{padding-bottom:8px;border:0;font-size:17px}
+#home :is(.u-ranks li,.s-bad li){border:0;padding:9px 0}
+#home :is(.w-tops,.u-best,.dp-top,.dp-more) :is(li,div){border:0}
+#home :is(.u-best,.dp-top)>div,#home .w-tops li{padding:4px 12px 4px 0}
+#home :is(.dp-t,.s-pals) :is(th,td){border:0}
+#home :is(.dp-t,.a-tb,.s-pals,.gr-sy) tbody tr:hover{background:rgba(248,245,236,.05)}
+#home .w-pairs li{background:rgba(248,245,236,.06)}
+#home .w-list li{min-height:62px}
+#home .a-tb td{height:66px}
+.u-line+.h-in,.a-stage+.h-in{padding-top:16px}
+/* 제목과 값의 크기 */
+#home .u-hd h1,#home .dp-art h1,#home .a-who h1{font-size:32px;letter-spacing:-.045em}
+.u-line strong,.u-line.lead li:first-child strong{font-size:27px;white-space:nowrap}
+.u-line b,.u-line.lead li:first-child b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u-line small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-top strong,.u-best strong,.w-tops strong{font-size:27px}
+.w-list li>b{font-size:21px}
+.s-lead .p strong,.s-best strong{font-size:46px}
+.s-card .p strong,.s-film strong{font-size:30px}
+.yr-2 .p strong,.yr-4 .p strong{font-size:34px}
+.a-duel strong{font-size:52px}
+.a-gm strong,.a-vs strong,.gr-top strong{font-size:28px}
+.a-sum dd{font-size:26px}
+/* 마을 위의 점수판 */
+#home .a-score b{font-size:34px;color:var(--fg)}
+#home .a-score small{color:var(--fg-2)}
+/* 마을 그림만 아래가 흐려짐. 이름표는 또렷하게 */
+.lit #home .a-stage{-webkit-mask:none;mask:none;background:none}
+.lit #home .a-stage .map{-webkit-mask:linear-gradient(#000 84%,transparent);mask:linear-gradient(#000 84%,transparent)}
+/* 표의 테두리 */
+.c-tb thead th{border:0}
+#home .c-next a{border:0;border-radius:var(--pill);background:rgba(248,245,236,.12)}
+/* 고르는 단추와 보내기 */
+#home .dp-ask button{border-radius:var(--pill);padding-inline:14px}
+#home :is(.u-talk,.s-talk) button[type=submit]{border-radius:var(--pill)}
+.dp-note svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+/* 고르기 줄은 메뉴와 같은 줄 오른쪽 */
+@media (min-width:1181px){
+  #home>.a-nav+.h-in:has(>.h-modes:only-child){height:0;position:sticky;top:calc(var(--head) + var(--nav));z-index:13}
+  #home>.a-nav+.h-in>.h-modes:only-child{position:absolute;right:0;bottom:0;justify-content:flex-end;align-items:center;gap:6px;height:var(--nav);max-width:calc(100% - 540px)}
+  #home>.a-nav+.h-in>.h-modes:only-child .h-mode{margin:0}
+  /* 그림은 메뉴 뒤까지 올라감 */
+  #home>.a-nav+.h-in:has(>.h-modes:only-child)+:is(.a-stage,.a-hero){margin-top:calc(-1*(var(--head) + var(--nav)))}
+  #home>.a-nav+.h-in+.a-stage{height:470px}
+  #home>.a-nav+.h-in+.a-stage::before{display:block}
+}
+@media (max-width:900px){
+  #home :is(.a-sec,.h-sec,.a-top,.h-duo>*,.w-sec,.dp-sec,.dp-top,.dp-more,.u-best,.u-ranks>*){padding:14px;margin-bottom:12px}
+  #home .u-hd h1,#home .dp-art h1,#home .a-who h1{font-size:26px}
+  .s-lead .p strong,.s-best strong{font-size:36px}
+}
+/* 옆 칸의 이름은 꺾지 않음 */
+#home .h-st :is(a,b,span){overflow-wrap:normal;white-space:nowrap}
+#home .h-st li>:is(b,a,span):first-of-type{overflow:hidden;text-overflow:ellipsis}
+.a-top+.h-sec{margin-top:0}
+@media (max-width:900px){
+  #home .u-line.w-field li:nth-child(n){flex:1 1 23%;height:210px}
+  #home .u-line.w-field .ch{width:190px;height:190px;bottom:22px}
+  .w-field li>div{left:4px;right:2px}
+  .u-line.w-field b,.u-line.w-field.lead li:first-child b{font-size:14px}
+  .u-line.w-field strong,.u-line.w-field.lead li:first-child strong{font-size:20px}
+}
+/* 구분선이 아니라 그래프의 축과 빈 칸인 것 */
+#home :is(.y-line,.s-day>*,.m-bar,.dp-bar,.dp-bars,.gr-bar,.gr-line,.w-bars,.u-clock,.bar,.s-bar){--line:rgba(248,245,236,.17)}

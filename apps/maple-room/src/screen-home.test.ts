@@ -70,7 +70,7 @@ describe('롤토체스 첫 화면', () => {
     const many = { ...a, recent: recent([1, 8, 8, 8, 8, 8, 8, 8, 8, 8, 2]) };
     const few = { ...b, recent: recent([1, 1, 1]) };
     const html = v.tftHome(tftRoom([many, few]), ui(), NOW);
-    const strip = [...html.matchAll(/<span class="t-strip">([\s\S]*?)<\/span>/g)].map((m: any) => seen(m[1]));
+    const strip = [...html.matchAll(/<span class="t-strip"[^>]*>([\s\S]*?)<\/span>/g)].map((m: any) => seen(m[1]));
     assert.equal(strip[1], '8 8 8 8 8 8 8 8 8 1');
     assert.match(html, /<em title="11판 중 1등 1번">1등 사냥꾼<\/em>/);
     assert.equal((html.match(/<em title=/g) ?? []).length, 1);
@@ -94,7 +94,7 @@ describe('롤토체스 첫 화면', () => {
   it('같이 한 판 모드는 둘 이상 함께한 판의 등수만 셈', () => {
     const recent = (ps: number[]) => ps.map((p, i) => ({ p, at: NOW - (i + 1) * 3600e3 }));
     const room = tftRoom([{ ...a, recent: recent([1, 1, 1]) }, { ...b, recent: recent([4, 4]) }], { together: games });
-    const strips = (mode: string) => [...v.tftHome(room, ui({ mode }), NOW).matchAll(/<span class="t-strip">([\s\S]*?)<\/span>/g)].map((m: any) => seen(m[1]));
+    const strips = (mode: string) => [...v.tftHome(room, ui({ mode }), NOW).matchAll(/<span class="t-strip"[^>]*>([\s\S]*?)<\/span>/g)].map((m: any) => seen(m[1]));
     assert.deepEqual(strips(''), ['4 4', '1 1 1']);
     assert.deepEqual(strips('duo'), ['1 5', '8 2']);
     assert.match(v.tftHome(room, ui({ mode: 'duo' }), NOW), /data-key="mode:duo" aria-pressed="true"/);
@@ -184,8 +184,8 @@ describe('메이플 첫 화면', () => {
   });
   it('바로 위와의 격차: 며칠 새 벌어졌나 좁혀졌나, 역전 예상. 승패는 안 셈', () => {
     const html = v.mapleHome(room(3), result(3), ui()), s = seen(html);
-    assert.match(s, /친구0 1일 동안 1억 좁혀짐 .*?친구1 9일 뒤 역전/);
-    assert.match(s, /친구1 1일 동안 1억 좁혀짐 .*?친구2 3일 뒤 역전/);
+    assert.match(s, /친구0 1억 좁혀짐 .*?친구1 9일 뒤 역전/);
+    assert.match(s, /친구1 1억 좁혀짐 .*?친구2 3일 뒤 역전/);
     assert.equal(v.passIn({ rivals: { 'x|y': { forecast: '90일 뒤 추월' } } }, { id: 'y' }, { id: 'x' }), '90');
     assert.equal(v.passIn({ rivals: { 'x|y': { forecast: '457일 뒤 추월' } } }, { id: 'x' }, { id: 'y' }), undefined, '먼 예상은 말하지 않음');
     assert.doesNotMatch(s, /승|\d : \d/);

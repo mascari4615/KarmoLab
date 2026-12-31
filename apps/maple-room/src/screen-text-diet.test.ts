@@ -43,6 +43,23 @@ const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[
 /** 따옴표 안 한글 조각 */
 const KOREAN_LITERAL = /(['"`])((?:\\.|(?!\1).)*[가-힣](?:\\.|(?!\1).)*)\1/gu;
 
+// 제목 옆 부제와 누르는 법 안내를 쓰지 않음 (사용자 2026-12-31 "반응과 댓글은 익명 <-- 이런 부차적이고 이미 화면에 있는 정보 또 적는거"). 꼭 필요한 기준은 올렸을 때 (title)
+describe('부제 없음', () => {
+  const dir = path.join(fileURLToPath(new URL('../public/js', import.meta.url)));
+  it('제목의 덧글은 title 에만', async () => {
+    const { head } = await import(pathToFileURL(path.join(dir, 'home-view.js')).href) as any;
+    assert.match(head('순위표', '최근 20판 기준'), /title="최근 20판 기준"/);
+    assert.equal(head('순위표', '최근 20판 기준').replace(/<[^>]*>/g, ''), '순위표');
+  });
+  it('보이는 글에 누르는 법, 읽는 법 안내가 없음', () => {
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js') && !x.startsWith('mirae'))) {
+      const code = fs.readFileSync(path.join(dir, f), 'utf8').replace(/^\s*(\/\/|\*|\/\*).*$/gm, '');
+      assert.doesNotMatch(code, /<\/h2><small>[^<$]/, `${f}: 제목 옆 부제`);
+      for (const [, say] of code.matchAll(/>([^<>`$]*[가-힣][^<>`$]*)</g)) assert.doesNotMatch(say, /누르면|오른쪽이|반응과 댓글|자동으로 올라/, `${f}: ${say}`);
+    }
+  });
+});
+
 describe('화면 글에 존중어 문장 없음', () => {
   const rooms: [string, any][] = [
     ['기록 첫날 빈 방', { members: [], canEdit: true }],

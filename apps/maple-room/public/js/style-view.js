@@ -2,7 +2,7 @@
 // - 재료 = 방 응답의 style, quits (src/derive/style.ts). 칸 순서는 src/games/lol/style.ts 와 src/games/tft/recent.ts 의 y
 // - 숫자는 보이는 친구들과 가장 다른 것 셋만. 판마다 들쭉날쭉한 것보다 뚜렷하게 다를 때만 말함
 import { colorOf, deepHash, esc } from './core.js';
-import { dailyGains, face, head } from './home-view.js';
+import { dailyGains, face, head, tip } from './home-view.js';
 import { md } from './format.js';
 import { kstToday } from './tftrecent.js';
 import { guessCard } from './know-view.js';
@@ -67,7 +67,7 @@ function row(t, me) {
   // 폰에서는 점을 가리켜 볼 수 없어 견줄 친구 한 명은 이름으로. 끝이면 바로 다음 친구, 아니면 가장 높은 친구
   const others = t.of.filter((x) => x.m !== me).sort((a, b) => b.v - a.v), top = others[0], low = others.at(-1), name = (x) => `${esc(x.m.name)} ${t.say(x.v)}`;
   const place = !top ? '' : t.v > top.v ? `가장 높음, 다음은 ${name(top)}` : t.v < low.v ? `가장 낮음, 다음은 ${name(low)}` : top.v > low.v ? `가장 높은 친구는 ${name(top)}` : '모두 같음';
-  return `<li><div><b>${t.name}</b><strong>${t.say(t.v)}</strong></div>${others.length ? `${line(t, me)}<small>${others.length === 1 ? name(top) : `${place}. 친구 평균 ${t.say(mean(others.map((x) => x.v)))}`}</small>` : ''}</li>`;
+  return `<li${tip(!others.length ? '' : others.length === 1 ? name(top) : `${place}. 친구 평균 ${t.say(mean(others.map((x) => x.v)))}`)}><div><b>${t.name}</b><strong>${t.say(t.v)}</strong></div>${others.length ? line(t, me) : ''}</li>`;
 }
 
 /** 이긴 판과 진 판이 저마다 이만큼은 있어야 비율을 말함 */
@@ -119,7 +119,7 @@ function whoCard(game, side, style, people, me, o) {
   if (!mine?.n || rivals < OTHERS) return { card: '', guess: '' };
   const enough = mine.n >= o.least, list = enough ? traits(metrics, style, people, me) : [], moved = shifted(metrics, o.shift);
   const body = !enough ? `<p class="y-most">${o.name}${o.least}${o.unit}부터 나옴, 지금 ${mine.n}${o.unit}</p>` : list.length ? `<ul>${list.map((t) => row(t, me)).join('')}</ul>` : '<p class="y-most">친구들과 뚜렷하게 다른 숫자 없음</p>';
-  const change = moved ? `<div class="y-shift"><h3>예전과 달라진 것</h3><p><b>${moved.name}</b><span>${moved.say(moved.a)}${TO}<strong>${moved.say(moved.b)}</strong></span></p><small>${kday(o.shift.at)} 전과 그 뒤의 평균</small></div>` : '';
+  const change = moved ? `<div class="y-shift"${tip(`${kday(o.shift.at)} 전과 그 뒤의 평균`)}><h3>예전과 달라진 것</h3><p><b>${moved.name}</b><span>${moved.say(moved.a)}${TO}<strong>${moved.say(moved.b)}</strong></span></p></div>` : '';
   const card = `<section class="t-card y-card">${head(`${esc(me.name)}다운 숫자`, `${o.name}${mine.n}${o.unit}, 친구들과 가장 다른 것`, deepHash(game, me.id, { q: side }))}${body}${change}</section>`;
   // 위에서 이미 보인 칸은 묻지 않음
   const ask = metrics.flatMap((m, i) => { const real = list.some((t) => t.i === i || t.group === (m[3] ?? m[0])) ? null : sideOf(m, i, style, people, me); return real === null ? [] : [{ i, name: m[0], say: m[1], real, v: mine.v[i][0], avg: mean(people.flatMap((p) => (p !== me && style[p.id]?.v[i] ? [style[p.id].v[i][0]] : []))) }]; });

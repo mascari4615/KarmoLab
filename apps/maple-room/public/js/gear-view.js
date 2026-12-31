@@ -2,7 +2,7 @@
 // - 재료: 멤버의 장비 소식과 비교 카드 (방 응답), 장비 전당과 심볼 숙제와 서버 순위 (/account, account.js), 심볼과 헥사 (/spotlight, spotlight.js)
 import { esc, viewHash } from './core.js';
 import { eok, md, num } from './format.js';
-import { face, head, ME } from './home-view.js';
+import { face, head, ME, tip } from './home-view.js';
 import { shiftDate } from './dates.js';
 import { some, table } from './all-view.js';
 
@@ -11,7 +11,7 @@ const sec = (title, note, html) => `<div class="a-sec">${head(title, note)}${htm
 const none = (text) => `<p class="h-say">${text}</p>`;
 /** 아직 없거나 실패한 묶음 */
 const waiting = (d) => (!d ? '<div class="h-sk" aria-busy="true"></div>' : d.error ? `${none('받기 실패')}<button type="button" class="h-btn" data-key="again">다시 받기</button>` : '');
-const link = (m, tab) => `<a href="${esc(`${viewHash()}/m/${m.id}/${tab}`)}">${esc(m.name)}${m.mine ? ME : ''}</a>`;
+const link = (m, tab, note) => `<a href="${esc(`${viewHash()}/m/${m.id}/${tab}`)}"${tip(note && esc(note))}>${esc(m.name)}${m.mine ? ME : ''}</a>`;
 const whoTo = (tab) => (m) => `${face(m)}<span>${link(m, tab)}<small>${esc(m.cls ?? '')}</small></span>`;
 
 const GRADES = ['레어', '에픽', '유니크', '레전드리'];
@@ -89,7 +89,7 @@ function hexa(list, spot) {
   if (!spot || spot.error) return '';
   const by = new Map((spot.hexa?.members ?? []).map((x) => [x.id, x])), got = list.filter((m) => by.get(m.id)?.ready).sort((a, b) => by.get(b.id).pct - by.get(a.id).pct), rest = list.filter((m) => by.has(m.id) && !by.get(m.id).ready);
   if (!got.length) return '';
-  const row = (m) => { const x = by.get(m.id); return `<li>${face(m)}<div>${link(m, 'hexa')}<small>${x.types.map((t) => `${esc(t.type.replace(' 코어', ''))} ${Math.round(t.pct)}%`).join(', ')}</small></div><span class="gr-bar"><i style="width:${Math.min(100, x.pct)}%"></i></span><b>${Math.round(x.pct)}%</b><small>${x.levelSum} / ${x.max}${x.gain > 0 ? `, 시즌에 +${x.gain}` : ''}</small></li>`; };
+  const row = (m) => { const x = by.get(m.id); return `<li>${face(m)}<div>${link(m, 'hexa', x.types.map((t) => `${t.type.replace(' 코어', '')} ${Math.round(t.pct)}%`).join(', '))}</div><span class="gr-bar"><i style="width:${Math.min(100, x.pct)}%"></i></span><b${tip(`${x.levelSum} / ${x.max}${x.gain > 0 ? `, 시즌에 +${x.gain}` : ''}`)}>${Math.round(x.pct)}%</b></li>`; };
   return sec('헥사 코어', '레벨 합', `<ul class="gr-hx">${got.map(row).join('')}</ul>${rest.length ? none(`${rest.map((m) => esc(m.name)).join(', ')}: 6차 전직 전이거나 기록 없음`) : ''}`);
 }
 
@@ -97,10 +97,10 @@ export const gearPage = (list, d, ui) => inside(`${news(list, ui)}${hall(list, u
 
 /** 본캐와 부캐, 패션왕. 둘 다 주 1회 받은 값 (서버 derive/weekly-extra.ts altView, fashionView) */
 function side(extra, by) {
-  const line = (r, small, big, note) => { const m = by.get(r.memberId); return `<li>${face(m)}<div>${link(m, 'summary')}<small>${esc(small)}</small></div><span><b>${esc(big)}</b><small>${esc(note)}</small></span></li>`; };
-  const alts = (extra?.alts?.rows ?? []).filter((r) => by.has(r.memberId) && (r.role === 'alt' || r.growing)), clothes = (extra?.fashion?.rows ?? []).filter((r) => by.has(r.memberId) && r.changes > 0), kings = new Set(extra?.fashion?.kings);
+  const line = (r, small, big, note) => { const m = by.get(r.memberId); return `<li>${face(m)}<div>${link(m, 'summary', small)}</div><span><b>${esc(big)}</b><small>${esc(note)}</small></span></li>`; };
+  const alts = (extra?.alts?.rows ?? []).filter((r) => by.has(r.memberId) && (r.role === 'alt' || r.growing)), clothes = (extra?.fashion?.rows ?? []).filter((r) => by.has(r.memberId) && r.changes > 0);
   return (alts.length ? sec('본캐와 부캐', '공격대에서 가장 높은 캐릭터가 본캐', `<ul class="gr-hx s">${alts.map((r) => line(r, r.role === 'alt' ? `부캐, 본캐는 ${r.main.cls} Lv.${r.main.lv}` : r.role === 'main' ? '본캐' : '', r.growing ? '부캐 키우는 중' : '', r.detail || '')).join('')}</ul>`) : '')
-    + (clothes.length ? sec('패션왕', '최근 8주 동안 옷을 갈아입은 주', `<ul class="gr-hx s">${clothes.map((r) => line(r, r.added.length ? `새 옷 ${r.added.join(', ')}` : '', `${r.changes}번`, [kings.has(r.memberId) ? '패션왕' : '', r.newThisWeek ? '이번 주에 바꿈' : ''].filter(Boolean).join(', '))).join('')}</ul>`) : '');
+    + (clothes.length ? sec('패션왕', '최근 8주 동안 옷을 갈아입은 주', `<ul class="gr-hx s">${clothes.map((r) => line(r, r.added.length ? `새 옷 ${r.added.join(', ')}` : '', `${r.changes}번`, r.newThisWeek ? '이번 주에 바꿈' : '')).join('')}</ul>`) : '');
 }
 
 /** 순위표 아래: 서버 순위 표, 직업 1위까지, 본캐와 부캐, 패션왕 */
@@ -119,9 +119,9 @@ export function serverBoard(list, acc, ui, d) {
     { k: 'seed', name: '더 시드', val: e('seedFloor'), txt: (m) => `${e('seedFloor')(m)}층` },
     { k: 'hit', name: '연무장 1초 피해', val: (m) => hit.get(m.id)?.dps ?? null, txt: (m) => eok(hit.get(m.id).dps / 1e8) },
   ].filter((c) => got.some((m) => c.val(m) != null)).map(watchers(d));
-  const who = (m) => `${face(m)}<span>${link(m, 'summary')}<small>${esc([e('world')(m) ?? m.world, job.get(m.id)?.job ?? m.cls, card.get(m.id)?.thisWeek === false ? `${md(card.get(m.id).entry.rd ?? card.get(m.id).entry.d)} 기록` : ''].filter(Boolean).join(', '))}</small></span>`;
+  const who = (m) => `${face(m)}<span>${link(m, 'summary', [e('world')(m) ?? m.world, job.get(m.id)?.job ?? m.cls, card.get(m.id)?.thisWeek === false ? `${md(card.get(m.id).entry.rd ?? card.get(m.id).entry.d)} 기록` : ''].filter(Boolean).join(', '))}</span>`;
   const lead = (acc.extra?.jobLead?.rows ?? []).filter((r) => !r.none && r.top && got.some((m) => m.id === r.memberId)), by = new Map(got.map((m) => [m.id, m]));
-  const chase = !lead.length ? '' : `<div class="a-sec">${head('직업 1위까지', '같은 서버, 같은 직업')}<ul class="gr-hx j">${lead.map((r) => { const m = by.get(r.memberId), lv = m.series?.at(-1)?.lv ?? 0; return `<li>${face(m)}<div>${link(m, 'summary')}<small>${esc(`${r.world} ${r.job}`)}</small></div><span class="gr-bar"><i style="width:${r.lead ? 100 : Math.min(100, lv / r.top.lv * 100).toFixed(1)}%"></i></span><b>${r.lead ? '1위' : r.gap > 0 ? `${r.gap}레벨` : '같은 레벨'}</b><small>${r.lead ? '' : `1위는 ${r.top.lv}레벨${r.d ? ` (${md(r.d)})` : ''}`}</small></li>`; }).join('')}</ul></div>`;
+  const chase = !lead.length ? '' : `<div class="a-sec">${head('직업 1위까지')}<ul class="gr-hx j">${lead.map((r) => { const m = by.get(r.memberId), lv = m.series?.at(-1)?.lv ?? 0; return `<li>${face(m)}<div${tip(`${r.world} ${r.job}`)}>${link(m, 'summary')}</div><span class="gr-bar"><i style="width:${r.lead ? 100 : Math.min(100, lv / r.top.lv * 100).toFixed(1)}%"></i></span><b${tip(r.lead ? '' : `1위는 ${r.top.lv}레벨${r.d ? ` (${md(r.d)})` : ''}`)}>${r.lead ? '1위' : r.gap > 0 ? `${r.gap}레벨` : '같은 레벨'}</b></li>`; }).join('')}</ul></div>`;
   const more = chase + side(acc.extra, new Map(list.map((m) => [m.id, m])));
   // 오늘 만든 방은 받은 순위가 하나도 없을 수 있음
   return !cols.length ? more : `<div class="a-sec">${head('서버에서 몇 등', '한 주에 한 번 받음, 화살표는 바로 앞 기록과')}${table(cols, got, ui.rank, who, 'rank')}</div>${more}`;
@@ -139,6 +139,6 @@ export function growth(people, me, f, from, to, on) {
   const cls = (id) => (id === me ? 'me' : id === f ? 'vs' : ''), order = [...lines].sort((a, b) => cls(a.m.id).length - cls(b.m.id).length);
   const path = (l) => `<polyline class="${cls(l.m.id)}" points="${l.pts.map(([x, v]) => `${(x * 1000).toFixed(1)},${(y(v) * 300).toFixed(1)}`).join(' ')}"><title>${esc(l.m.name)} ${say(l.pts.at(-1)[1])}</title></polyline>`;
   const now = [...lines].sort((a, b) => b.pts.at(-1)[1] - a.pts.at(-1)[1]);
-  return `<section class="dp-sec"><div class="dp-hd"><h2>자라 온 길</h2><small>다른 친구는 흐린 선</small><div class="dp-tabs" role="group" aria-label="선으로 볼 것">${tabs.map(([k, name]) => `<button type="button" data-key="deep:m:${k}" aria-pressed="${k === key}">${name}</button>`).join('')}</div></div>`
+  return `<section class="dp-sec"><div class="dp-hd"><h2>자라 온 길</h2><div class="dp-tabs" role="group" aria-label="선으로 볼 것">${tabs.map(([k, name]) => `<button type="button" data-key="deep:m:${k}" aria-pressed="${k === key}">${name}</button>`).join('')}</div></div>`
     + `<div class="gr-line"><div><span>${say(hi)}</span><span>${say(lo)}</span></div><svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label="${md(from)}부터 ${md(to)}까지">${order.map(path).join('')}</svg><ul>${now.map((l) => { const up = l.pts.at(-1)[1] - l.pts[0][1]; return `<li class="${cls(l.m.id)}"><b>${esc(l.m.name)}</b><span>${say(l.pts.at(-1)[1])}${up > 0 ? `<small>+${say(up)}</small>` : ''}</span></li>`; }).join('')}</ul></div><div class="dp-ax gr-ax"><span>${md(from)}</span><span>${md(to)}</span></div></section>`;
 }

@@ -33,11 +33,11 @@ it('답하기 전에는 숫자를 안 보이고, 답하면 맞았나와 친구�
 
 it('예전과 달라진 것은 뚜렷한 하나만, 누구와 있을 때는 최소 차이부터', () => {
   const shift = (now: number) => ({ shift: { aram: { a: { at: Date.UTC(2026, 11, 1), was: [st(20), null], now: [st(now), null] } }, rift: {} } });
-  assert.match(seen(draw(null, shift(30))), /예전과 달라진 것 팀에서 넣은 피해 20% 에서 30% 12\/1 전과 그 뒤의 평균/);
+  assert.match(seen(draw(null, shift(30))), /예전과 달라진 것 팀에서 넣은 피해 20% 에서 30%/);
   assert.doesNotMatch(draw(null, shift(21)), /달라진 것/);
   const company = (x: number) => ({ company: { aram: { a: [['b', 0, x, 30, 20, 40]] }, rift: {} } });
   const html = draw(null, company(30));
-  assert.match(seen(html), /누구와 있을 때 달라지나 칼바람 같은 편이면 .*팀에서 넣은 피해, 같이 한 30판 30% 없으면 20%/);
+  assert.match(seen(html), /누구와 있을 때 달라지나 .*팀에서 넣은 피해, 같이 한 30판 30% 없으면 20%/);
   assert.doesNotMatch(html, /<b><b>나/);
   assert.doesNotMatch(draw(null, company(21)), /누구와/);
 });

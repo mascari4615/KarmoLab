@@ -159,3 +159,5 @@
   .c-box{overflow-x:auto}
   .c-tb{font-size:14px}
 }
+.c-box{border:0;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.c-tabs{border:0}
