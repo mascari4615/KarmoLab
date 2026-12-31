@@ -95,7 +95,7 @@ html[data-theme="light"] .myd-main:has(.cr) .myd-head { --text-primary: var(--k-
 .cr .cr-combo { margin-top: auto; padding: 14px 16px; background: var(--cr-dark); }
 .cr .cr-combo small { display: block; font-size: var(--font-size-xs); color: var(--cr-text2); }
 .cr .cr-combo b { display: block; margin-top: 4px; font: 700 20px/1.3 var(--cr-num); font-variant-numeric: tabular-nums; }
-.cr .cr-combo button { width: 100%; min-height: 44px; margin-top: 10px; padding: 10px; border-radius: 22px; background: var(--cr-paper); color: var(--cr-ink); box-shadow: 0 5px 12px var(--cr-shadow); font-size: var(--myd-body); font-weight: 700; text-align: center; }
+.cr .cr-combo button { width: 100%; min-height: 44px; margin-top: 10px; padding: 10px; border-radius: var(--radius-pill); background: var(--cr-paper); color: var(--cr-ink); box-shadow: 0 5px 12px var(--cr-shadow); font-size: var(--myd-body); font-weight: 700; text-align: center; }
 
 /* 본문 */
 .cr .cr-main { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
@@ -124,14 +124,14 @@ html[data-theme="light"] .myd-main:has(.cr) .myd-head { --text-primary: var(--k-
 .cr .cr-over, .cr .cr-over b { color: var(--cr-warn); font-weight: 700; }
 .cr .cr-bar { display: block; height: 4px; margin-top: 6px; background: var(--cr-paper2); }
 .cr .cr-bar i { display: block; height: 100%; background: var(--cr-ink); }
-.cr .cr-variant footer button { min-height: 44px; padding: 10px 18px; border-radius: 22px; font-size: var(--myd-body); font-weight: 700; }
+.cr .cr-variant footer button { min-height: 44px; padding: 10px 18px; border-radius: var(--radius-pill); font-size: var(--myd-body); font-weight: 700; }
 .cr .cr-copy { background: var(--cr-line); color: var(--cr-ink); }
 .cr .cr-pick { background: var(--cr-ink); color: var(--cr-paper); }
 .cr .cr-pick:disabled { opacity: .5; cursor: wait; }
 /* 고른 안은 머리가 빨강으로 차고 아래 단추는 옅게 */
 .cr .cr-picked header { padding-right: 90px; background: var(--cr-on); color: var(--cr-on-ink); }
 .cr .cr-picked header .cr-note { color: inherit; }
-.cr .cr-picked::after { content: '고른 안'; position: absolute; right: 12px; top: 12px; padding: 4px 12px; border-radius: 14px; background: var(--cr-paper); color: var(--cr-ink); font-size: var(--font-size-xs); font-weight: 800; }
+.cr .cr-picked::after { content: '고른 안'; position: absolute; right: 12px; top: 12px; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--cr-paper); color: var(--cr-ink); font-size: var(--font-size-xs); font-weight: 800; }
 .cr .cr-picked .cr-pick { background: var(--cr-line); color: var(--cr-ink); }
 .cr .cr-empty { display: grid; place-items: center; min-height: 160px; padding: 20px; background: var(--cr-dark); color: var(--cr-text2); font-size: var(--font-size-sm); grid-column: 1 / -1; }
 .cr .cr-status { margin: 0; padding: 10px 16px; background: var(--cr-dark); font-size: var(--font-size-xs); }
@@ -249,7 +249,7 @@ html[data-theme="light"] .myd-main:has(.cr) .myd-head { --text-primary: var(--k-
 .cr .cr-pt b { font-size: var(--font-size-sm); font-weight: 900; }
 .cr .cr-pt a, .cr .cr-pt > span:not(.cr-pb) { font-size: var(--myd-body); font-weight: 700; overflow-wrap: anywhere; }
 .cr .cr-pt a { text-decoration: underline; text-underline-offset: 3px; }
-.cr .cr-pb { padding: 2px 10px; border-radius: 12px; background: var(--cr-chip); color: var(--cr-text2); font-size: var(--font-size-xs); font-weight: 700; }
+.cr .cr-pb { padding: 2px 10px; border-radius: var(--radius-pill); background: var(--cr-chip); color: var(--cr-text2); font-size: var(--font-size-xs); font-weight: 700; }
 .cr .cr-pb[data-k="pf"] { background: var(--cr-paper); color: var(--cr-ink); }
 .cr .cr-pb[data-k="excl"] { background: var(--cr-dark); color: var(--cr-text2); border: 1px dashed currentColor; }
 .cr .cr-pf2 { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: var(--myd-meta); color: var(--cr-text2); line-height: 1.5; }
