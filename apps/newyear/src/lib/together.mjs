@@ -160,8 +160,8 @@ const FLOW_MS = 8000;
 const MAX_WAITING = 40;
 const WAIT_MS = 6000; // 이보다 오래 줄 선 글은 때를 놓친 것
 
-/** 오른쪽에서 왼쪽으로 흐르는 채팅. 앞 글을 덮치지 않는 줄이 날 때까지 잠깐 줄을 섬. 내 글은 맨 앞에 서고 버려지지 않음 */
-export function createFlow(layer) {
+/** 오른쪽에서 왼쪽으로 흐르는 채팅. 앞 글을 덮치지 않는 줄이 날 때까지 잠깐 줄을 섬. 내 글은 맨 앞에 서고 버려지지 않음. number 는 큰 숫자. 겹치면 안 읽히므로 그 자리의 줄은 마지막에 씀 */
+export function createFlow(layer, number) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   /** 줄마다 마지막 글이 {다 들어온 때, 다 나간 때} */
   const lanes = [];
@@ -169,25 +169,29 @@ export function createFlow(layer) {
   let waiting = [];
   let timer = 0;
 
-  /** 새 글의 머리가 왼쪽 끝에 닿기 전에 앞 글이 나가 있을 줄. 없으면 -1 */
-  function freeLane(width, W, now, count) {
+  /** 새 글의 머리가 왼쪽 끝에 닿기 전에 앞 글이 나가 있을 줄 가운데 아무 줄. 없으면 -1 */
+  function freeLane(width, W, now, count, lineH) {
     const reach = now + (FLOW_MS * W) / (W + width);
-    for (let i = 0; i < count; i += 1) if (!lanes[i] || (lanes[i].inside <= now && lanes[i].gone <= reach)) return i;
-    return -1;
+    const free = [];
+    for (let i = 0; i < count; i += 1) if (!lanes[i] || (lanes[i].inside <= now && lanes[i].gone <= reach)) free.push(i);
+    const top = layer.getBoundingClientRect().top;
+    const box = number.getBoundingClientRect();
+    const clear = free.filter((i) => top + (i + 1) * lineH <= box.top || top + i * lineH >= box.bottom);
+    const pick = clear.length ? clear : free;
+    return pick.length ? pick[Math.floor(Math.random() * pick.length)] : -1;
   }
 
   /** 띄웠으면 true, 빈 줄이 없으면 false */
-  function launch({ text, mine }) {
+  function launch({ text }) {
     const lineH = parseFloat(getComputedStyle(layer).fontSize) * 1.45;
     const count = Math.max(1, Math.floor(layer.clientHeight / lineH));
     const el = document.createElement('span');
     el.textContent = text;
-    if (mine) el.className = 'mine';
     layer.append(el);
     const W = layer.clientWidth;
     const w = el.offsetWidth;
     const now = performance.now();
-    const lane = freeLane(w, W, now, count);
+    const lane = freeLane(w, W, now, count, lineH);
     if (lane < 0) {
       el.remove();
       return false;

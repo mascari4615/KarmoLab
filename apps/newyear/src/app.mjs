@@ -85,7 +85,7 @@ let wakeLock = null;
 let idleTimer = 0;
 let room = null;
 const cursors = createCursors($('cursors'));
-const flow = createFlow($('flow'));
+const flow = createFlow($('flow'), $('count'));
 
 const now = () => Date.now() + state.offset;
 /** 방의 그 순간 { at, done, year }. done 은 그 순간부터 보일 글, year 는 새해 방에만 */
