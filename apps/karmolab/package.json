@@ -549,5 +549,10 @@
     "playwright": "^1.62.1",
     "typescript": "~5.9.0",
     "umap-js": "^1.4.0"
+  },
+  "overrides": {
+    "micromark-extension-math": {
+      "katex": "$katex"
+    }
   }
 }
