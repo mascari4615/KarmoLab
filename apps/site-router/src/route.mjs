@@ -2,7 +2,7 @@
  * 호스트별 경로 변환. Worker 와 시험이 같이 쓴다 (memo change.site-split).
  *
  * 원본은 호스트마다 Cloudflare Pages 배포 (아래 ORIGIN_BY_HOST). 호스트가 달라도 파일은 같고, 뿌리 (`/`) 만 호스트마다 다르게
- *   lab.*   뿌리 그대로 (KarmoLab 셸)
+ *   toys.*  뿌리 그대로 (KarmoToys 셸). lab.* 도 비우기 전까지 같음
  *   dash.*  뿌리를 전용 front (`/dash/`) 로. KarmoLab 셸을 안 싣는 제 장
  *   mascari4615.com (apex, www) 는 서비스 소개 한 장 (`home/`). 원본으로 안 감
  *   blog.*  뿌리를 글 목록 (`/posts/`) 으로
@@ -11,6 +11,7 @@
  * 그 외 경로는 그대로. 되돌리기는 DNS 삭제
  */
 export const ROOT_BY_HOST = {
+  toys: '/',
   lab: '/',
   dash: '/',
   blog: '/',
@@ -23,6 +24,8 @@ export const ROOT_BY_HOST = {
    Pages 사용자 도메인은 DNS 편집 권한이 없어 못 붙임. 이름은 Worker 가 받고 내용은 각 배포에서 가져옴.
    배포는 이미 갈라져 있으므로 분리는 그대로 */
 export const ORIGIN_BY_HOST = {
+  // KarmoToys. KarmoLab 배포를 그대로 이어받음 (memo change.karmotoys). lab 은 데스크톱 앱이 넘어온 뒤 빈 장으로
+  toys: 'https://karmolab-lab.pages.dev',
   lab: 'https://karmolab-lab.pages.dev',
   blog: 'https://karmolab-blog.pages.dev',
   dash: 'https://karmolab-dash.pages.dev',

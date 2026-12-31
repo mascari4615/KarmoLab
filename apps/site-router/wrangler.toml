@@ -6,6 +6,7 @@ compatibility_date = "2026-09-22"
 # custom_domain 이면 wrangler 가 DNS 레코드까지 만든다 (mydash-relay 와 같은 손)
 # apex 와 www 는 서비스 소개 한 장 (home/)
 routes = [
+  { pattern = "toys.mascari4615.com", custom_domain = true },
   { pattern = "lab.mascari4615.com", custom_domain = true },
   { pattern = "blog.mascari4615.com", custom_domain = true },
   { pattern = "dash.mascari4615.com", custom_domain = true },

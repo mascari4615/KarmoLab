@@ -1,7 +1,7 @@
 // 어느 화면 출처를 받는가, 로그인 뒤 어디로 돌려보내는가
 /** 표 (aud) 를 받는 서비스와 그 화면 출처. 새 1차 서비스는 여기에 한 줄 */
 export const TICKET_AUDIENCES = {
-  kl: ['https://blog.mascari4615.com', 'https://lab.mascari4615.com'],
+  kl: ['https://blog.mascari4615.com', 'https://lab.mascari4615.com', 'https://toys.mascari4615.com', 'https://arcade.mascari4615.com'],
   karmogg: ['https://karmogg.mascari4615.com'],
 } as const;
 
