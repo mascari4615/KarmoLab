@@ -42,12 +42,12 @@ export function buildAnimeHomework(container: HTMLElement, notifications: Notifi
         list.innerHTML = [...groups.values()].map(group => {
             const first = group[0], id = first.animeId.split(':')[1] || '';
             const url = first.provider === 'netflix' ? `https://www.netflix.com/title/${encodeURIComponent(id)}` : `https://laftel.net/item/${encodeURIComponent(id)}`;
-            return `<section class="pl-anime-work"><h3><a href="${url}" target="_blank" rel="noopener">${esc(first.title)}</a></h3><p class="pl-anime-source">${first.provider === 'netflix' ? '넷플릭스, 공개 일정 기준' : '라프텔'}</p>${group.map(a => {
+            return `<section class="pl-anime-work"><h3><a href="${url}" target="_blank" rel="noopener">${esc(first.title)}</a></h3><p class="pl-anime-source">${first.provider === 'netflix' ? '넷플릭스' : '라프텔'}</p>${group.map(a => {
                 const date = new Date(a.publishedAt).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
                 const label = a.episodeNumber ? `${a.episodeNumber}${/^\d+(?:\.\d+)?$/.test(a.episodeNumber) ? '화' : ''}${a.episodeTitle ? ' ' + a.episodeTitle : ''}` : `${date} 공개분`;
                 return `<div class="pl-anime-episode"><div class="pl-anime-row"><span>${esc(label)}</span><button type="button" class="btn btn-ghost btn-xs" data-watch-edit="${esc(a.key)}" aria-expanded="${editing === a.key}">${editing === a.key ? '닫기' : a.watchedAt ? '수정' : '시청 기록'}</button></div>${a.episodeNumber ? `<p class="pl-anime-source">${esc(date)} 공개분</p>` : ''}${a.watchedAt ? `<p class="pl-anime-watched"><time datetime="${esc(a.watchedAt)}">${esc(shownTime(a.watchedAt))} 시청</time></p>` : ''}${editing === a.key ? `<form class="pl-anime-edit" data-watch-save="${esc(a.key)}"><label class="pl-field"><span class="pl-label">본 날짜와 시간 (한국 시각)</span><input type="datetime-local" name="watchedAt" class="pl-input" value="${inputTime(a.watchedAt || new Date().toISOString())}" max="${inputTime(new Date().toISOString())}" required></label><div class="pl-anime-edit-actions"><button type="submit" class="btn btn-accent btn-xs">저장</button><button type="button" class="btn btn-ghost btn-xs" data-watch-cancel>취소</button>${a.watchedAt ? `<button type="button" class="btn btn-ghost btn-xs" data-watch-clear="${esc(a.key)}">미시청으로</button>` : ''}</div></form>` : ''}</div>`;
             }).join('')}</section>`;
-        }).join('') || `<p class="pl-diary-empty">${archive ? '작품을 선택하면 과거 회차를 확인하고 시청 날짜를 기록할 수 있어요.' : completed ? '시청 기록을 저장하면 본 날짜와 시간이 여기에 남아요.' : episodes.length ? '밀린 회차를 모두 봤어요.' : '새 회차를 확인하면 여기에 쌓여요.'}</p>`;
+        }).join('') || `<p class="pl-diary-empty">${archive ? '' : completed ? '시청 기록 없음' : episodes.length ? '밀린 회차를 모두 봤어요.' : '새 회차 없음'}</p>`;
     };
     const setBusy = (value: boolean): void => {
         busy = value;
@@ -62,7 +62,7 @@ export function buildAnimeHomework(container: HTMLElement, notifications: Notifi
             if (destroyed) return;
             editing = null; completed = watched; archive = !watched && !!current?.homework?.find(a => a.key === key)?.archived;
             if (current) render(current);
-            status.textContent = watched ? '시청 날짜와 시간을 저장했어요. 한국 시각 기준이에요.' : '미시청으로 되돌렸어요.';
+            status.textContent = watched ? '시청 날짜와 시간을 저장했어요.' : '미시청으로 되돌렸어요.';
         } catch { if (!destroyed) status.textContent = '저장하지 못했어요. 날짜와 시간을 확인하고 다시 저장해 주세요.'; }
         finally { if (!destroyed) { setBusy(false); (list.querySelector<HTMLElement>('[data-watch-edit]') || root.querySelector<HTMLButtonElement>('[data-anime-view]'))?.focus(); } }
     };

@@ -17,7 +17,7 @@
 
 export type MotionLevel = 'full' | 'reduced' | 'off';
 /** min: 이 연출이 돌 수 있는 가장 낮은 레벨. 'reduced' 는 reduced 와 full 에서 돎 (투명도 전환처럼 이동이 없는 것), 'full' 은 full 에서만 */
-export type MotionEffect = { id: string; label: string; group: string; min: 'reduced' | 'full' };
+export type MotionEffect = { id: string; label: string; /** 이름에 올리면 */ about?: string; group: string; min: 'reduced' | 'full' };
 
 export const MOTION_LEVELS: ReadonlyArray<{ id: MotionLevel; label: string; hint: string }> = [
   { id: 'full', label: '켬', hint: '모든 움직임' },
@@ -31,14 +31,14 @@ const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 
 /** 지금 화면에 있는 연출 전수 (2026-12-02 조사). 새 항목은 여기에 한 줄 더하거나 registerMotionEffects 로 */
 export const MOTION_EFFECTS: MotionEffect[] = [
-  { id: 'ui-color-fade', label: '버튼, 칸, 메뉴 색이 부드럽게 바뀜', group: '공통', min: 'reduced' },
-  { id: 'esc-menu-open', label: 'ESC 메뉴가 열리고 닫힐 때 바탕이 흐려지고 판이 미끄러짐', group: '메뉴', min: 'reduced' },
-  { id: 'esc-menu-stagger', label: 'ESC 메뉴 칸이 차례로 나타남', group: '메뉴', min: 'full' },
-  { id: 'esc-menu-hover', label: 'ESC 메뉴 칸에 올리면 떠오르고 누르면 눌림', group: '메뉴', min: 'full' },
-  { id: 'bookmark-tile-fade', label: '북마크 칸 테두리와 버튼이 서서히 바뀜', group: '북마크', min: 'reduced' },
-  { id: 'goals-banner-rotate', label: '목표 방 배경 그림이 5초마다 저절로 바뀜', group: '목표 방', min: 'reduced' },
-  { id: 'goals-progress-bar', label: '목표 진행 막대가 늘어남', group: '목표 방', min: 'full' },
-  { id: 'goals-character-bump', label: '목표 방 캐릭터를 누르면 튀어 오름', group: '목표 방', min: 'full' },
+  { id: 'ui-color-fade', label: '색 전환', about: '버튼, 칸, 메뉴 색이 부드럽게 바뀜', group: '공통', min: 'reduced' },
+  { id: 'esc-menu-open', label: '메뉴 여닫기', about: 'ESC 메뉴가 열리고 닫힐 때 바탕이 흐려지고 판이 미끄러짐', group: '메뉴', min: 'reduced' },
+  { id: 'esc-menu-stagger', label: '칸 차례로 나타나기', about: 'ESC 메뉴 칸이 차례로 나타남', group: '메뉴', min: 'full' },
+  { id: 'esc-menu-hover', label: '칸 호버', about: 'ESC 메뉴 칸에 올리면 떠오르고 누르면 눌림', group: '메뉴', min: 'full' },
+  { id: 'bookmark-tile-fade', label: '색 전환', about: '북마크 칸 테두리와 버튼이 서서히 바뀜', group: '북마크', min: 'reduced' },
+  { id: 'goals-banner-rotate', label: '배너 넘기기', about: '목표 방 배경 그림이 5초마다 저절로 바뀜', group: '목표 방', min: 'reduced' },
+  { id: 'goals-progress-bar', label: '진행 막대', about: '목표 진행 막대가 늘어남', group: '목표 방', min: 'full' },
+  { id: 'goals-character-bump', label: '캐릭터 튀어 오르기', about: '목표 방 캐릭터를 누르면 튀어 오름', group: '목표 방', min: 'full' },
 ];
 
 let stored: MotionLevel | null = null;

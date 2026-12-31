@@ -250,10 +250,10 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
   }
 
   async function paintPostings(): Promise<void> {
-    ctx.status('열린 공고');
+    ctx.status('');
     await loadPostings();
     if (!ctx.isCurrent()) return;
-    const head = `<header class="cr-top cr-phead"><div class="cr-who"><small>게임사 채용 페이지 전체</small><h2>열린 공고</h2>${modes()}</div></header>`;
+    const head = `<header class="cr-top cr-phead"><div class="cr-who">${modes()}</div></header>`;
     const doc = postings;
     if (!doc || doc instanceof Error) {
       ctx.root.innerHTML = head + `<section class="cr-main cr-body cr-postings"><p class="cr-empty">열린 공고 파일을 못 읽었어요: <code>${POSTINGS}</code></p></section>`;
@@ -356,7 +356,7 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
       .map((q, i) => {
         const t = splitTitle(q.title);
         const p = picks[String(q.id)];
-        return `<button type="button" class="cr-qbtn${q.paused ? ' cr-paused' : ''}" data-q="${i}" aria-current="${i === qid && tab === 'drafts'}"><span class="cr-no">${q.id}</span><span class="cr-qt"><b>${esc(t.name)}</b><small>${q.limit}자${t.memo ? ' / ' + esc(t.memo) : ''}</small></span><span class="cr-pk${p ? '' : ' cr-none'}">${p ? esc(p) : q.paused ? '보류' : '미정'}</span></button>`;
+        return `<button type="button" class="cr-qbtn${q.paused ? ' cr-paused' : ''}" data-q="${i}" aria-current="${i === qid && tab === 'drafts'}"><span class="cr-no">${q.id}</span><span class="cr-qt"><b>${esc(t.name)}</b>${t.memo ? `<small>${esc(t.memo)}</small>` : ''}</span><span class="cr-pk${p ? '' : ' cr-none'}">${p ? esc(p) : q.paused ? '보류' : '미정'}</span></button>`;
       })
       .join('');
     const combo = app.questions
@@ -364,14 +364,13 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
       .map((q) => q.id + (picks[String(q.id)] || '_'))
       .join(' ');
     return `<nav class="cr-qnav" aria-label="문항">${items}
-      <div class="cr-combo"><small>고른 조합</small><b>${esc(combo)}</b><button type="button" data-copyall="1">고른 안 모아 복사</button></div></nav>`;
+      <div class="cr-combo"><button type="button" data-copyall="1" title="${esc(combo)}">고른 안 모아 복사</button></div></nav>`;
   }
 
   function casesView(): string {
     const list = (app.caseIds || []).map((id) => casesDoc.cases.find((c) => c.id === id)).filter((c): c is CaseItem => !!c);
     if (!list.length) return `<p class="cr-muted">연결된 합격 사례가 없어요. memo <code>${CASES}</code> 에 넣고 <code>caseIds</code> 에 연결하세요.</p>`;
-    return `<p class="cr-band">질문과 답변은 요약. 합격 표시는 출처 기준이고 회사 통지 원본 검증이 아님. 참고 메모는 내 시안에 대한 제안이며 공식 평가 기준 아님.</p>
-      <div class="cr-cases">${list
+    return `<div class="cr-cases" title="요약. 합격 표시는 출처 기준이고 회사 통지 원본 검증이 아님">${list
         .map((c) => {
           const url = safeLinkUrl(c.url);
           return `<article class="cr-case"><h3>${esc(c.company)} / ${esc(c.role)} <span>${esc(c.period)}</span></h3>
@@ -388,7 +387,8 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     const list = app.emphasis || [];
     if (!list.length) return `<p class="cr-muted">정리한 강조점이 없어요. memo <code>${APPS}</code> 의 <code>emphasis</code> 에 넣으세요.</p>`;
     const sorted = list.filter((e) => e.warn).concat(list.filter((e) => !e.warn));
-    return `<p class="cr-band">공고, FAQ, 채용 담당자 가이드, 현직자 인터뷰, 인턴 선배 대화에서 반복된 것. ${ghLink(app.emphasisSource, '조사 원문')}</p>
+    const source = ghLink(app.emphasisSource, '조사 원문');
+    return `${source ? `<p class="cr-band">${source}</p>` : ''}
       <div class="cr-points">${sorted
         .map((e, i) => `<article class="cr-point${e.warn ? ' cr-warn' : ''}"><span class="cr-pno">${e.warn ? '!' : i + 1 - sorted.filter((x) => x.warn).length}</span><div><h3>${esc(e.title)}</h3><p>${esc(e.body)}</p>${e.from ? `<small>${esc(e.from)}</small>` : ''}</div></article>`)
         .join('')}</div>`;
@@ -467,7 +467,7 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     const links = (app.links || [])
       .map((l) => {
         const url = safeLinkUrl(l.url);
-        return url ? `<a class="cr-link" href="${esc(url)}" target="_blank" rel="noopener"><b>${esc(l.label)}</b><small>${esc(url)}</small></a>` : '';
+        return url ? `<a class="cr-link" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(url)}"><b>${esc(l.label)}</b></a>` : '';
       })
       .concat(
         [ghLink(app.research, '공고 조사 (memo)'), ghLink(app.draftsDir + '/README.md', '시안 가이드 (memo)')]
@@ -483,7 +483,7 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     const q = app.questions[qid] || app.questions[0];
     const t = splitTitle(q.title);
     const defs = q.definitions && q.definitions.length ? `<div class="cr-defs">${q.definitions.map((d) => `<span>${esc(d)}</span>`).join('')}</div>` : '';
-    body.innerHTML = `<div class="cr-ask cr-q"><h3>${q.id}. ${esc(t.name)}</h3><p>${esc(q.prompt)}</p><span class="cr-lim">${q.limit}자</span></div>${q.hint ? `<p class="cr-hint"><b>채용이 보는 것</b>${esc(q.hint)}</p>` : ''}${defs}
+    body.innerHTML = `<div class="cr-ask cr-q"><h3>${q.id}. ${esc(t.name)}</h3><p>${esc(q.prompt)}</p></div>${q.hint ? `<p class="cr-hint"><b>채용이 보는 것</b>${esc(q.hint)}</p>` : ''}${defs}
       <div class="cr-vtabs" role="tablist"></div><div class="cr-variants"><p class="cr-muted">시안 읽는 중</p></div>
       ${note ? `<p class="cr-status" role="status">${esc(note)}</p>` : ''}`;
     const box = body.querySelector<HTMLElement>('.cr-variants')!;
@@ -555,7 +555,7 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
       return;
     }
     const picks = picksOf(app);
-    ctx.status(app.company + ' ' + daysLeft(app.deadline).big);
+    ctx.status('');
     if (tab === 'intel') {
       await loadIntel();
       if (!ctx.isCurrent()) return;

@@ -43,13 +43,13 @@ export async function renderDiscovery(ctx: DashPanelCtx): Promise<void> {
       if (item.version) { if (releaseSources.has(item.sourceId)) return false; releaseSources.add(item.sourceId); }
       return (!kind || item.kind === kind) && (!term || `${item.title} ${item.headline || ''} ${item.sourceName} ${item.location || ''} ${item.summary || ''} ${item.reading || ''} ${item.body || ''}`.toLocaleLowerCase().includes(term));
     });
-    list.innerHTML = items.map(item => `<li class="discovery-row"><button type="button" class="discovery-story" data-item="${esc(item.id)}" aria-current="${item.id === selected}"><img class="discovery-thumb ${item.imageUrl ? '' : 'discovery-thumb--icon'}" src="${esc(item.imageUrl ? sourceLink(item.imageUrl) : discoveryIcon(item))}" alt="" referrerpolicy="no-referrer" loading="lazy"><div class="discovery-copy"><h3>${esc(discoveryTitle(item))}</h3><p>${esc(item.summary || item.body?.slice(0, 180) || item.location || '공식 원문 내용 읽기')}</p><small>${esc(item.sourceName)} / ${esc(item.kind === 'event' ? dates(item) : postedDate(item.publishedAt!))}</small></div></button></li>`).join('') || '<li class="discovery-row">일치하는 항목이 없습니다. 검색어와 종류를 바꿔 보세요.</li>';
+    list.innerHTML = items.map(item => `<li class="discovery-row"><button type="button" class="discovery-story" data-item="${esc(item.id)}" aria-current="${item.id === selected}"><img class="discovery-thumb ${item.imageUrl ? '' : 'discovery-thumb--icon'}" src="${esc(item.imageUrl ? sourceLink(item.imageUrl) : discoveryIcon(item))}" alt="" referrerpolicy="no-referrer" loading="lazy"><div class="discovery-copy"><h3>${esc(discoveryTitle(item))}</h3><p>${esc(item.summary || item.body?.slice(0, 180) || item.location || '')}</p><small>${esc(item.sourceName)} / ${esc(item.kind === 'event' ? dates(item) : postedDate(item.publishedAt!))}</small></div></button></li>`).join('') || '<li class="discovery-row">일치하는 항목이 없습니다. </li>';
     guardDiscoveryImages(list);
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-item]')) button.addEventListener('click', () => openItem(items.find(item => item.id === button.dataset.item)!, true));
     const item = items.find(row => row.id === selected) || items[0];
     if (item) openItem(item); else { reader.innerHTML = ''; surface.classList.remove('discovery--reading'); }
     const failed = feed.sources.filter(row => row.status === 'error');
-    status.textContent = `${readFailed ? '목록 다시 읽기 실패, 이전 목록 표시. ' : ''}${items.length}개 표시 / 수집 ${when(feed.generatedAt)}${failed.length ? ` / ${failed.length}개 출처 확인 실패, 이전 확인본 포함` : ''}`;
+    status.textContent = `${readFailed ? '목록 다시 읽기 실패, 이전 목록 표시. ' : ''}수집 ${when(feed.generatedAt)}${failed.length ? ` / ${failed.length}개 출처 확인 실패, 이전 확인본 포함` : ''}`;
     sources.innerHTML = feed.sources.map(source => `<p${source.status === 'error' ? ' class="discovery-error"' : ''}>${esc(source.name)}: ${source.status === 'ok' ? '확인됨' : '확인 실패'} / 최근 성공 ${source.lastSuccessAt ? esc(when(source.lastSuccessAt)) : '없음'}${source.status === 'error' ? ` / ${esc(source.error || '수집 실패')}` : ''}</p>`).join('');
   }
 

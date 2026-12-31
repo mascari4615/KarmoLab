@@ -147,7 +147,6 @@ html[data-site="dash"][data-fx-off~="ui-color-fade"] .esc-menu .esc-cell { trans
 /* ── 꾸미기 방의 움직임 구역 (appearance.ts) ───────────────────── */
 .mydl-motion-levels { display: flex; gap: 8px; flex-wrap: wrap; }
 .mydl-motion-levels button { min-width: 72px; }
-.mydl-motion-note { margin: 8px 0 0; font-size: var(--font-size-sm); line-height: 1.6; color: var(--text-secondary); }
 .mydl-motion-effects { margin-top: var(--space-md); display: flex; flex-direction: column; gap: 12px; }
 .mydl-motion-effects fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .mydl-motion-effects legend { padding: 0; margin-bottom: 4px; font-size: var(--font-size-xs); font-weight: 700; color: var(--text-secondary); }

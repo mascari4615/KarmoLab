@@ -37,11 +37,9 @@ export function renderUserPresence(ctx: DashPanelCtx): void {
     <p class="up-message" role="status" hidden></p>
     <details class="up-automation"><summary><span>자동 전환</span><span class="up-auto-summary"></span>${chevron}</summary>
     <form class="up-schedule">
-      <div class="up-section-heading"><label class="up-enabled"><input type="checkbox" name="enabled" role="switch"><span>시간표 사용</span></label><span class="up-timezone">한국 시간</span></div>
-      <div class="up-default-line"><label>기본 상태 <select name="defaultState" aria-label="기본 상태"><option value="">미설정</option>${options()}</select></label></div>
-      <p class="up-help up-schedule-help">아래 시간에만 다른 상태로 바뀌어요.</p>
+      <div class="up-section-heading"><label class="up-enabled"><input type="checkbox" name="enabled" role="switch"><span>시간표 사용</span></label></div>
+      <div class="up-default-line"><label title="구간 밖에 적용">기본 상태 <select name="defaultState" aria-label="기본 상태"><option value="">미설정</option>${options()}</select></label></div>
       <div class="up-rules"></div>
-      <p class="up-empty" hidden>정해진 일과가 있다면 시간을 추가해 보세요.</p>
       <button type="button" class="up-add"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>시간 추가</button>
       <div class="up-savebar" hidden><span class="up-save-note" aria-hidden="true">저장하지 않은 변경</span><div><button type="button" class="up-text-button up-cancel">취소</button><button type="submit" class="up-button up-primary">시간표 저장</button></div></div>
     </form>
@@ -62,18 +60,11 @@ export function renderUserPresence(ctx: DashPanelCtx): void {
     query<HTMLElement>('.up-menu-error').textContent = error ? text : '';
     query<HTMLElement>('.up-menu-error').hidden = !error;
   };
-  const updateScheduleHelp = (): void => {
-    query<HTMLElement>('.up-schedule-help').textContent = query<HTMLInputElement>('.up-enabled input').checked ? '구간 밖에는 기본 상태 적용' : '꺼짐, 기본 상태만 적용';
-  };
   const controls = (): void => {
     root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select').forEach(el => { el.disabled = busy || (!report && !el.classList.contains('up-refresh')); });
     query<HTMLButtonElement>('.up-add').disabled = busy || !report || list.children.length >= 256;
   };
   const changed = (): void => { dirty = true; query<HTMLElement>('.up-savebar').hidden = false; say(''); };
-  function updateEmpty(): void {
-    query<HTMLElement>('.up-empty').hidden = list.children.length > 0;
-    controls();
-  }
   function addRule(rule?: Rule): HTMLDetailsElement {
     const row = document.createElement('details'); row.className = 'up-rule'; row.dataset.id = rule?.id || crypto.randomUUID();
     row.innerHTML = `<summary><span class="up-rule-state"></span><span class="up-rule-time"></span><span class="up-rule-days"></span>${chevron}</summary>
@@ -81,7 +72,7 @@ export function renderUserPresence(ctx: DashPanelCtx): void {
         <div class="up-day-presets" aria-label="요일 빠른 선택"><button type="button" data-days="1,2,3,4,5">평일</button><button type="button" data-days="6,0">주말</button><button type="button" data-days="0,1,2,3,4,5,6">매일</button></div>
         <fieldset class="up-day-field"><legend>반복 요일</legend><div class="up-days">${[1,2,3,4,5,6,0].map(day => `<label><input type="checkbox" value="${day}" ${rule?.days.includes(day) ? 'checked' : ''}><span>${DAYS[day]}</span></label>`).join('')}</div></fieldset>
         <div class="up-time-fields"><label>시작<input type="time" name="start" value="${esc(rule?.start || '')}" required></label><span class="up-time-separator" aria-hidden="true">~</span><label>종료<input type="time" name="end" value="${esc(rule?.end === '24:00' ? '00:00' : rule?.end || '')}" required></label><label class="up-rule-state-field">이 시간에는<select name="state">${options()}</select></label></div>
-        <div class="up-editor-foot"><label class="up-allday"><input type="checkbox" name="allday" ${rule?.start === '00:00' && rule?.end === '24:00' ? 'checked' : ''}>하루 종일</label><p class="up-overnight"></p></div>
+        <div class="up-editor-foot"><label class="up-allday"><input type="checkbox" name="allday" ${rule?.start === '00:00' && rule?.end === '24:00' ? 'checked' : ''}>하루 종일</label></div>
         <div class="up-editor-actions"><button type="button" class="up-text-button up-remove">구간 삭제</button><button type="button" class="up-button up-fold">접기</button></div>
       </div>`;
     if (rule) row.querySelector<HTMLSelectElement>('select')!.value = rule.state;
@@ -93,7 +84,6 @@ export function renderUserPresence(ctx: DashPanelCtx): void {
       row.querySelector<HTMLElement>('.up-rule-state')!.textContent = LABELS[state];
       row.querySelector<HTMLElement>('.up-rule-days')!.textContent = dayText(days);
       row.querySelector<HTMLElement>('.up-rule-time')!.textContent = allDay.checked ? '하루 종일' : (start.value || '--:--') + ' ~ ' + (end.value === '00:00' ? '자정' : end.value || '--:--') + (overnight && end.value !== '00:00' ? ' 다음 날' : '');
-      row.querySelector<HTMLElement>('.up-overnight')!.textContent = overnight ? '종료는 다음 날이에요.' : '';
       start.readOnly = end.readOnly = allDay.checked;
       row.querySelectorAll<HTMLButtonElement>('[data-days]').forEach(button => {
         const preset = button.dataset.days!.split(',').map(Number);
@@ -107,7 +97,7 @@ export function renderUserPresence(ctx: DashPanelCtx): void {
       updateSummary(); changed();
     }));
     allDay.addEventListener('change', () => { if (allDay.checked) { start.value = '00:00'; end.value = '00:00'; } updateSummary(); });
-    row.querySelector('.up-remove')!.addEventListener('click', () => { row.remove(); changed(); updateEmpty(); query<HTMLButtonElement>('.up-add').focus(); });
+    row.querySelector('.up-remove')!.addEventListener('click', () => { row.remove(); changed(); controls(); query<HTMLButtonElement>('.up-add').focus(); });
     row.querySelector('.up-fold')!.addEventListener('click', () => {
       if (!start.reportValidity() || !end.reportValidity()) return;
       if (!selectedDays().length) { say('반복할 요일을 선택해 주세요.', true); return; }
@@ -117,7 +107,7 @@ export function renderUserPresence(ctx: DashPanelCtx): void {
       if (row.open) for (const other of list.querySelectorAll<HTMLDetailsElement>('.up-rule')) if (other !== row) other.open = false;
       editing = !!list.querySelector('details[open]');
     });
-    list.appendChild(row); updateSummary(); updateEmpty(); return row;
+    list.appendChild(row); updateSummary(); controls(); return row;
   }
   function paint(value: Report, form = false): void {
     report = value;
@@ -135,9 +125,8 @@ export function renderUserPresence(ctx: DashPanelCtx): void {
       for (const rule of value.config.rules) addRule(rule);
       query<HTMLInputElement>('.up-enabled input').checked = value.config.enabled;
       query<HTMLSelectElement>('[name=defaultState]').value = value.config.defaultState || '';
-      updateScheduleHelp();
       query<HTMLElement>('.up-savebar').hidden = true;
-      dirty = false; editing = false; updateEmpty();
+      dirty = false; editing = false; controls();
     }
     controls();
   }
@@ -170,7 +159,6 @@ export function renderUserPresence(ctx: DashPanelCtx): void {
   });
   query('.up-cancel').addEventListener('click', () => { dirty = false; editing = false; refresh(true); });
   scheduleForm.addEventListener('input', changed);
-  query('.up-enabled input').addEventListener('change', updateScheduleHelp);
   query('.up-add').addEventListener('click', () => {
     const row = addRule(); row.open = true; editing = true; changed();
     row.querySelector<HTMLInputElement>('[name=start]')!.focus();

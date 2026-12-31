@@ -49,7 +49,7 @@ export function buildStreaksView(container: HTMLElement, onOpenDiary?: () => voi
                     <div class="pl-level-badge">${level}</div>
                     <div class="pl-level-info">
                         <div class="pl-level-title">${esc(t(levelTitleKey(level)))}</div>
-                        <div class="pl-level-exp">${esc(t('planner.t66', { exp: totalExp.toLocaleString(), into: totalExp - min, need: max - min }))}</div>
+                        <div class="pl-level-exp">${esc(t('planner.t66', { into: totalExp - min, need: max - min }))}</div>
                         <div class="pl-level-bar"><div class="pl-level-fill" style="width:${pct}%"></div></div>
                     </div>
                 </div>

@@ -11,7 +11,6 @@ import { toast } from './toast';
 import { t } from '../../lib/i18n';
 import { ymd } from './gcal';
 import {
-    charCount,
     deleteDiary,
     listDiary,
     preview,
@@ -72,19 +71,17 @@ export function buildDiaryView(container: HTMLElement, startDate?: string): Diar
                 <header class="pl-diary-head">
                     <h3 class="pl-diary-date"></h3>
                     <div class="pl-diary-head-right">
-                        <span class="pl-diary-count"></span>
                         <button type="button" class="btn btn-ghost btn-xs pl-diary-today">${esc(t('planner.t81'))}</button>
                         <button type="button" class="btn btn-ghost btn-xs pl-diary-del">${esc(t('planner.t33'))}</button>
                     </div>
                 </header>
-                <textarea class="pl-diary-text" name="diary-text" placeholder="${esc(t('planner.t82'))}"></textarea>
+                <textarea class="pl-diary-text" name="diary-text" ></textarea>
                 <p class="pl-diary-saved" aria-live="polite"></p>
             </section>
         </div>`;
 
     const listEl = container.querySelector<HTMLElement>('.pl-diary-list')!;
     const dateEl = container.querySelector<HTMLElement>('.pl-diary-date')!;
-    const countEl = container.querySelector<HTMLElement>('.pl-diary-count')!;
     const textEl = container.querySelector<HTMLTextAreaElement>('.pl-diary-text')!;
     const savedEl = container.querySelector<HTMLElement>('.pl-diary-saved')!;
     const searchEl = container.querySelector<HTMLInputElement>('.pl-diary-search')!;
@@ -121,7 +118,6 @@ export function buildDiaryView(container: HTMLElement, startDate?: string): Diar
 
     function renderHead(): void {
         dateEl.textContent = humanDate(current);
-        countEl.textContent = t('planner.t85', { n: charCount(textEl.value) });
     }
 
     function load(date: string): void {

@@ -32,8 +32,8 @@ export function loadJournal(): Promise<JournalBundle> {
 }
 
 registerMotionEffects([
-  { id: 'journal-open', label: '누른 그림이 커지며 열리고, 돌아가면 제자리로 작아짐', group: '그림일지', min: 'full' },
-  { id: 'journal-play', label: '차례로 볼 때 다음 그림이 서서히 나타남', group: '그림일지', min: 'reduced' },
+  { id: 'journal-open', label: '그림 커지며 열기', about: '누른 그림이 커지며 열리고, 돌아가면 제자리로 작아짐', group: '그림일지', min: 'full' },
+  { id: 'journal-play', label: '차례로 볼 때 겹쳐 넘기기', about: '차례로 볼 때 다음 그림이 서서히 나타남', group: '그림일지', min: 'reduced' },
 ]);
 
 dashRegistry().register({

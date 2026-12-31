@@ -1001,7 +1001,7 @@ const mountGoals = (function (): (ctx: DashPanelCtx<DashRepoWrite>) => Promise<v
     });
 
     paint();
-    ctx.status(t("mydash.gl.events", { n: events.length }, "기록 {n}개"));
+    ctx.status("");
   }
 
   void loadNamespace("mydash").catch(() => undefined);

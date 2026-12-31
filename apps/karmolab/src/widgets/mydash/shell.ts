@@ -1119,14 +1119,12 @@ import { startPlannerSync } from '../planner/sync-store';
       '</nav>' +
       '<section class="myd-main">' +
       '<div class="myd-head"><h2 class="myd-title"></h2><span class="myd-stat"></span>' +
-      '<span class="myd-acct"></span>' +
       '<button type="button" class="myd-btn ghost" data-logout="1" hidden></button></div>' +
       '<div class="myd-body"></div>' +
       '</section>' +
       '</div>';
-    const acctEl = root.querySelector('.myd-acct') as HTMLElement;
     const outBtn = root.querySelector('[data-logout="1"]') as HTMLButtonElement;
-    /* 좁은 화면과 레일의 가로 줄 끝. 머리 줄의 계정과 나가기는 거기서 숨긴다 (폰 390 에서 한 행을 통째로 먹었다) */
+    /* 좁은 화면과 레일의 가로 줄 끝. 머리 줄의 나가기는 거기서 숨긴다 (폰 390 에서 한 행을 통째로 먹었다) */
     const stripOut = root.querySelector('[data-logout="strip"]') as HTMLButtonElement;
     const navEl = root.querySelector('.myd-groups') as HTMLElement;
     const titleEl = root.querySelector('.myd-title') as HTMLElement;
@@ -1283,7 +1281,7 @@ import { startPlannerSync } from '../planner/sync-store';
       stopPlannerSync?.();
       stopPlannerSync = null;
       reopen = null;
-      acctEl.textContent = '';
+      outBtn.title = '';
       outBtn.hidden = true;
       stripOut.hidden = true;
       statEl.textContent = '';
@@ -1359,7 +1357,7 @@ import { startPlannerSync } from '../planner/sync-store';
       const openUrl = httpsUrl(start.verification_uri);
       say(
         '<div class="myd-card">' +
-          '<div class="myd-note">아래 코드를 GitHub 에 넣으세요. 이 화면은 그대로 두면 됩니다.</div>' +
+          '<div class="myd-note">아래 코드를 GitHub 에 넣으세요.</div>' +
           '<div class="myd-code" data-code="1">' + esc(start.user_code) + '</div>' +
           '<div class="myd-row">' +
           (openUrl
@@ -1531,8 +1529,7 @@ import { startPlannerSync } from '../planner/sync-store';
       /* 로그인 뒤 한 번. 지난 화면에서 그물이 끊겨 못 보낸 것이 남아 있을 수 있음 */
       void flushAndSay(repo);
       watchOnline(repo);
-      acctEl.textContent = cfg.owner + '/' + cfg.repo;
-      acctEl.title = cfg.owner + '/' + cfg.repo;
+      outBtn.title = cfg.owner + '/' + cfg.repo;
       outBtn.hidden = false;
       outBtn.onclick = (): void => logout(cfg);
       stripOut.hidden = false;
@@ -1555,7 +1552,7 @@ import { startPlannerSync } from '../planner/sync-store';
         statEl.textContent = '';
         say(
           '<div class="myd-card"><div class="myd-note">' +
-            esc(t('mydash.shell.soon', undefined, '아직 준비 중입니다. 자리만 잡아 뒀습니다.')) +
+            esc(t('mydash.shell.soon', undefined, '아직 준비 중입니다')) +
             '</div></div>'
         );
       }
@@ -1713,15 +1710,10 @@ import { startPlannerSync } from '../planner/sync-store';
         '<div class="myd-card"><div class="myd-warn">' +
           esc(msg) +
           '</div>' +
-          (kind === 'notfound'
-            ? '<div class="myd-note">로그인은 그대로입니다. 저장소에 그 경로가 없거나, ' +
-              '이 계정이 그 경로를 못 읽습니다. 계정을 바꾸려면 목록 맨 아래 나가기.</div>'
-            : '') +
           (kind === 'perm'
-            ? '<div class="myd-note">로그인은 그대로입니다. 읽기는 되는데 <b>쓰기 권한</b>이 ' +
-              '없습니다. GitHub 의 App 설치 화면에서 Repository permissions 의 Contents 를 ' +
-              'Read &amp; write 로 바꾸고 승인한 뒤 다시 시도하세요. 다시 로그인하지 않아도 ' +
-              '됩니다. 못 보낸 기록은 이 기기에 남아 있다가 권한이 풀리면 같이 올라갑니다.</div>'
+            ? '<div class="myd-note">GitHub 의 App 설치 화면에서 Repository permissions 의 Contents 를 ' +
+              'Read &amp; write 로 바꾸고 승인하세요. ' +
+              '못 보낸 기록은 이 기기에 남아 있습니다.</div>'
             : '') +
           '<div class="myd-row"><button class="myd-btn ghost" data-retry="1">다시 시도</button></div>' +
           '</div>'

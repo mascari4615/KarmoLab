@@ -598,7 +598,7 @@ export function buildCalendarView(
                 </div>
                 <form class="pl-modal-body">
                     <div class="pl-modal-fields">
-                    ${localRepeat || googleInstance ? `<label class="pl-field"><span class="pl-label">${esc(t('planner.groupScope'))}</span><select class="pl-input" name="event-scope"><option value="day">${esc(t('planner.groupDay'))}</option>${ev?.extendedProps.seriesStart ? `<option value="series">${esc(t('planner.groupSeries'))}</option>` : ''}</select></label>` : ''}
+                    ${localRepeat || googleInstance ? `<label class="pl-field"><span class="pl-label">${esc(t('planner.groupScope'))}</span><select class="pl-input" name="event-scope" title="${esc(t('planner.groupDayHint'))}"><option value="day">${esc(t('planner.groupDay'))}</option>${ev?.extendedProps.seriesStart ? `<option value="series">${esc(t('planner.groupSeries'))}</option>` : ''}</select></label>` : ''}
                     <label class="pl-field"><span class="pl-label">${esc(t('planner.t19'))}</span><input type="text" name="event-title" class="pl-input pl-modal-name" required value="${esc(ev?.title ?? '')}"></label>
                     <fieldset class="pl-event-colors"><legend class="pl-label">${esc(t('planner.eventColor'))}</legend>
                         <div class="pl-color-options">${[['', t('planner.colorDefault')], ...Object.keys(EVENT_COLORS).map(id => [id, t('planner.color' + id)])].map(([id, name]) => { const value = currentCal === LOCAL_CALENDAR_ID || isLocal(ev?.id || '') ? EVENT_COLORS[id] || '' : id; return `<label class="pl-color-option" title="${esc(name)}"><input type="radio" name="event-color" value="${esc(value)}" ${value === selectedColor ? 'checked' : ''}><span style="--pl-color:${id ? EVENT_COLORS[id] : calendars.find(c => c.id === currentCal)?.backgroundColor || LOCAL_COLOR}"></span><span class="pl-color-name">${esc(name)}</span></label>`; }).join('')}</div>
@@ -635,19 +635,16 @@ export function buildCalendarView(
                     <div class="pl-repeat-options" hidden>
                         <label class="pl-field"><span class="pl-label pl-repeat-interval-label"></span><input type="number" name="event-repeat-interval" class="pl-input" required min="1" max="52" step="1" value="${localRepeat?.interval ?? 1}"></label>
                         <label class="pl-field"><span class="pl-label pl-repeat-until-label">${esc(t('planner.repeatUntil'))}</span><input type="date" name="event-repeat-until" class="pl-input" min="${ymd(startDate)}" value="${esc(localRepeat?.until ?? '')}"></label>
-                        <label class="pl-check"><input type="checkbox" name="event-repeat-exclude-holidays" ${localRepeat?.excludeHolidays ? 'checked' : ''}><span>${esc(t('planner.repeatExcludeHolidays'))}</span></label>
-                        <p class="pl-repeat-note pl-holiday-hint" hidden>${esc(t('planner.repeatHolidayHint').replace('{from}', String(HOLIDAY_YEARS[0])).replace('{to}', String(HOLIDAY_YEARS[HOLIDAY_YEARS.length - 1])))}</p>
+                        <label class="pl-check" title="${esc(t('planner.repeatHolidayHint').replace('{from}', String(HOLIDAY_YEARS[0])).replace('{to}', String(HOLIDAY_YEARS[HOLIDAY_YEARS.length - 1])))}"><input type="checkbox" name="event-repeat-exclude-holidays" ${localRepeat?.excludeHolidays ? 'checked' : ''}><span>${esc(t('planner.repeatExcludeHolidays'))}</span></label>
                     </div>
                     </div>
                     <details class="pl-linked-settings" ${commonLinks.length ? 'open' : ''}><summary>${esc(t('planner.groupLinks'))}</summary>
-                        <p class="pl-repeat-note">${esc(t('planner.groupHint'))}</p>
                         ${(['before', 'after'] as const).map(side => { const link = commonLinks.find(x => x.side === side); return `<fieldset class="pl-link-row" data-side="${side}"><legend><label class="pl-check"><input type="checkbox" name="link-${side}" ${link ? 'checked' : ''}><span>${esc(t(side === 'before' ? 'planner.groupBefore' : 'planner.groupAfter'))}</span></label></legend>
                             <label class="pl-field"><span class="pl-label">${esc(t('planner.t19'))}</span><input class="pl-input" name="link-${side}-title" maxlength="100" required value="${esc(link?.title || t(side === 'before' ? 'planner.groupCommuteIn' : 'planner.groupCommuteOut'))}"></label>
                             <div class="pl-link-times"><label class="pl-field"><span class="pl-label">${esc(t('planner.groupMinutes'))}</span><input class="pl-input" type="number" name="link-${side}-minutes" required min="1" max="1440" step="1" value="${link?.minutes ?? 30}"></label><label class="pl-field"><span class="pl-label">${esc(t('planner.groupGap'))}</span><input class="pl-input" type="number" name="link-${side}-gap" required min="0" max="1440" step="1" value="${link?.gap ?? 0}"></label></div></fieldset>`; }).join('')}
                         <p class="pl-repeat-note pl-linked-allday" hidden>${esc(t('planner.groupTimedOnly'))}</p>
                     </details>
                     ${localRepeat ? `<section class="pl-exceptions" hidden><h4 class="pl-label">${esc(t('planner.groupExceptions'))}</h4>${Object.entries(ev!.extendedProps.exceptions || {}).map(([date, change]) => `<div class="pl-exception-row"><span>${esc(date)} ${esc(t((change as { cancelled?: boolean }).cancelled ? 'planner.groupSkipped' : 'planner.groupChanged'))}</span><button type="button" class="btn btn-ghost" data-restore="${esc(date)}">${esc(t('planner.groupRestore'))}</button></div>`).join('') || `<p class="pl-repeat-note">${esc(t('planner.groupNoExceptions'))}</p>`}</section>` : ''}
-                    ${localRepeat || googleInstance ? `<p class="pl-repeat-note pl-scope-note">${esc(t('planner.groupDayHint'))}</p>` : ''}
                     </div>
                     <div class="pl-modal-footer">
                     <p class="pl-form-error" role="alert" hidden></p>
@@ -700,7 +697,6 @@ export function buildCalendarView(
         const syncHoliday = (): void => {
             const excluding = !repeatOptions.hidden && excludeHolidays.checked;
             repeatUntil.required = excluding;
-            wrap.querySelector<HTMLElement>('.pl-holiday-hint')!.hidden = !excluding;
             wrap.querySelector<HTMLElement>('.pl-repeat-until-label')!.textContent = t(excluding ? 'planner.repeatUntilRequired' : 'planner.repeatUntil');
             repeatStartInput.min = excluding ? `${HOLIDAY_YEARS[0]}-01-01` : '';
             repeatStartInput.max = repeatUntil.max = excluding ? `${HOLIDAY_YEARS[HOLIDAY_YEARS.length - 1]}-12-31` : '';
@@ -747,7 +743,7 @@ export function buildCalendarView(
             wrap.querySelector<HTMLInputElement>('[name="event-start-date"]')!.value = ymd(at);
             wrap.querySelector<HTMLInputElement>('[name="event-end"]')!.value = localInputValue(finish);
             const exceptions = wrap.querySelector<HTMLElement>('.pl-exceptions'); if (exceptions) exceptions.hidden = !whole;
-            wrap.querySelector<HTMLElement>('.pl-scope-note')!.textContent = t(whole ? 'planner.groupSeriesHint' : 'planner.groupDayHint');
+            scope!.title = t(whole ? 'planner.groupSeriesHint' : 'planner.groupDayHint');
             syncAllDay(); syncRepeat(); syncLinked();
         });
         wrap.querySelectorAll<HTMLButtonElement>('[data-restore]').forEach(button => button.addEventListener('click', async () => {

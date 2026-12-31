@@ -253,7 +253,6 @@ import plannerCss from './planner.css';
         .pl-diary-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
         .pl-diary-date { margin: 0; font-size: var(--font-size-md); color: var(--text-primary); }
         .pl-diary-head-right { display: flex; align-items: center; gap: 8px; }
-        .pl-diary-count { font-size: var(--font-size-xs); color: var(--text-tertiary); }
         .pl-diary-text { flex: 1; min-height: 240px; resize: none; padding: 14px 16px; border: 0; background: var(--dash-field); color: var(--text-primary); font-size: var(--font-size-sm); line-height: 1.8; font-family: inherit; }
         .pl-diary-text:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
         .pl-diary-saved { margin: 0; min-height: 1.2em; font-size: var(--font-size-xs); color: var(--text-tertiary); }
@@ -389,7 +388,7 @@ import plannerCss from './planner.css';
         syncStatus.className = 'pl-note';
         syncStatus.setAttribute('role', 'status');
         root.before(syncStatus);
-        const paintSync = (): void => { syncStatus.textContent = plannerSyncState().message; };
+        const paintSync = (): void => { const now = plannerSyncState(); syncStatus.textContent = now.message; /* 잘 되고 있으면 안 적음 */ syncStatus.hidden = now.phase === 'synced'; };
         paintSync();
         window.addEventListener('planner-sync-status', paintSync);
         onDispose(() => window.removeEventListener('planner-sync-status', paintSync));

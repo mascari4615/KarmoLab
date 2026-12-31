@@ -164,7 +164,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
       void done.finished.catch(() => undefined).then(() => { target?.style.removeProperty('view-transition-name'); if (turn !== turns) return; delete html.dataset.jr; moving = false; begin(); });
     } else put();
     bar.set(p, next.days);
-    if (p.view === 'day' && drafts.has(p.d)) bar.say('고치던 것이 남아 있음. 연필을 누르면 이어짐');
+    if (p.view === 'day' && drafts.has(p.d)) bar.say('고치던 것이 남아 있음');
   }
   /** 고친 것이 생기거나 늦게 왔을 때. 지금 화면에 그날이 있을 때만 다시 그림 */
   function fresh(days: string[]): void {
