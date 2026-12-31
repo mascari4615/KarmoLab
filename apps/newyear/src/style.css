@@ -160,7 +160,10 @@ dialog label { position: relative; cursor: pointer; }
 dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px; }
 /* 무엇인지와 아이디어의 출처 */
 #about p { max-width: 62ch; margin: 0 0 14px; line-height: 1.5; }
-#about p + .origin { margin-top: 24px; }
+#about > div { margin-top: 24px; }
+#about > div + div { padding-top: 20px; border-top: 1px solid #2a2a2a; }
+#about p:last-child { margin-bottom: 0; }
+#about [lang="ko"] { word-break: keep-all; }
 #about p a { color: inherit; text-underline-offset: 3px; }
 #about .origin { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: center; gap: 28px; color: #fff; text-decoration: none; }
 #about .still { position: relative; display: block; }
