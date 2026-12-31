@@ -9,7 +9,7 @@ test('두 언어의 글이 짝이 맞고 화면이 쓰는 글이 다 있다', ()
   assert.deepEqual(Object.keys(TEXT.ko).sort(), Object.keys(TEXT.en).sort());
   const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
   const used = [
-    ...[...read('index.html').matchAll(/data-[tl]="(\w+)"/g)],
+    ...[...read('index.html').matchAll(/data-[tlp]="(\w+)"/g)],
     ...[...(read('app.mjs') + read('lib/maker.mjs')).matchAll(/\btxt\('(\w+)'/g)],
   ].map((m) => m[1]);
   assert.ok(used.length > 40);

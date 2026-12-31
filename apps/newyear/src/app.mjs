@@ -315,19 +315,24 @@ async function keepAwake() {
 /** 꺼져 있으면 막대는 0. 채운 만큼은 CSS 가 그림 */
 function showVolume() {
   const value = state.soundOn ? state.volume : 0;
-  $('volume').value = String(value);
-  $('volume').style.setProperty('--fill', `${value}%`);
+  for (const el of document.querySelectorAll('.volume')) {
+    el.value = String(value);
+    el.style.setProperty('--fill', `${value}%`);
+  }
 }
 
 /** 막대를 0 으로 내리면 소리 끄기, 올리면 켜기 */
-function onVolume() {
-  const value = Number($('volume').value);
-  if (value > 0) {
-    state.volume = value;
-    store.write('newyear.volume', value);
-  }
+function onVolume(e) {
+  const value = Number(e.target.value);
+  if (value > 0) state.volume = value;
   state.mutedByHand = value === 0;
   setSound(value > 0);
+}
+
+/** 막대를 놓음. 0 까지 내려 껐으면 내리기 전 크기를 남겨 다시 켤 때 씀 */
+function keepVolume() {
+  if (state.soundOn) store.write('newyear.volume', state.volume);
+  else state.volume = Number(store.read('newyear.volume', 100)) || 100;
 }
 
 /** 아이폰은 웹에서 음량을 못 바꿈. 움직여도 그대로인 막대는 두지 않음 */
@@ -346,9 +351,7 @@ function showSound() {
 }
 
 function showFullscreen() {
-  const on = Boolean(document.fullscreenElement);
-  $('fullscreen').replaceChildren(icon(on ? 'shrink' : 'expand'));
-  label($('fullscreen'), on ? txt('fullscreenOff') : txt('fullscreen'));
+  $('fullscreen').textContent = document.fullscreenElement ? txt('fullscreenOff') : txt('fullscreen');
 }
 
 function setSound(on) {
@@ -444,7 +447,6 @@ function onTabKey(e) {
 function fillSettings() {
   $('face').elements.namedItem('face').value = state.face;
   $('face').elements.namedItem('test').value = String(state.testSec);
-  $('face').elements.namedItem('lang').value = state.lang;
   for (const name of Object.keys(state.show)) $('face').elements.namedItem(name).checked = state.show[name];
 }
 
@@ -456,29 +458,29 @@ function onSetting(e) {
   } else if (e.target.name === 'test') {
     state.testSec = Number(e.target.value);
     store.write('newyear.test', state.testSec);
-  } else if (e.target.name === 'lang') {
-    state.lang = e.target.value;
-    store.write('newyear.lang', state.lang);
-    translate();
   } else if (e.target.name in state.show) setShow(e.target.name, e.target.checked);
+}
+
+function setLang(lang) {
+  state.lang = lang;
+  store.write('newyear.lang', lang);
+  translate();
 }
 
 /** 화면에 박힌 글을 고른 언어로. 바뀌는 글은 다음 박자에 저절로 */
 function translate() {
   document.documentElement.lang = state.lang;
-  for (const el of document.querySelectorAll('[data-t]')) {
-    el.textContent = txt(el.dataset.t);
-    if (el.parentElement.localName === 'legend') el.parentElement.title = el.textContent;
-  }
-  // 그림만 보이는 것은 마우스를 올리면 이름이 뜸. 창 전체에는 뜨지 않게
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = txt(el.dataset.t, el.dataset.n);
+  // 마우스를 올리면 뜨는 말은 단추에만. 창 전체에 뜨지 않게
   for (const el of document.querySelectorAll('[data-l]')) {
-    const text = txt(el.dataset.l, el.dataset.n);
-    el.setAttribute('aria-label', text);
-    const tip = el.localName === 'button' ? el : el.closest('label');
-    if (tip) tip.title = text;
+    if (el.localName === 'button') label(el, txt(el.dataset.l));
+    else el.setAttribute('aria-label', txt(el.dataset.l));
   }
+  for (const el of document.querySelectorAll('[data-p]')) el.placeholder = txt(el.dataset.p);
+  for (const el of $('lang').querySelectorAll('button')) el.setAttribute('aria-pressed', String(el.value === state.lang));
   showSound();
   showFullscreen();
+  $('room-list').replaceChildren();
   state.arrived = null;
   buildScenes();
 }
@@ -613,7 +615,7 @@ function showFrom() {
   const own = $('make').elements.namedItem('from').value === 'own';
   $('scene-table').hidden = own;
   $('own').hidden = !own;
-  label($('make-go'), own ? txt('create') : txt('go'));
+  $('make-go').textContent = own ? txt('create') : txt('go');
   if (own) maker.show();
   else maker.stop();
 }
@@ -624,7 +626,7 @@ function wrong(input, text) {
   input.reportValidity();
 }
 
-const maker = createMaker({ $, askVideo, wrong, txt, icon });
+const maker = createMaker({ $, askVideo, wrong, txt });
 
 async function makeRoom(e) {
   e.preventDefault();
@@ -655,20 +657,16 @@ let copyTimer = 0;
 async function copyRoom() {
   try {
     await navigator.clipboard.writeText(location.href);
-    $('copy').replaceChildren(icon('check'));
-    label($('copy'), txt('copied'));
+    $('copy-text').textContent = txt('copied');
   } catch {
     // 복사가 막힌 브라우저에는 주소를 그대로 보임
-    $('copy').textContent = location.href;
-    label($('copy'), location.href);
+    $('copy-text').textContent = location.href;
   }
   clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => {
-    $('copy').replaceChildren(icon('link'));
-    label($('copy'), txt('copy'));
-  }, 3000);
+  copyTimer = setTimeout(() => ($('copy-text').textContent = txt('copy')), 3000);
 }
 
+/** 유튜브처럼 움직이면 단추와 채팅 칸이 나오고 잠시 멈추면 숨음 */
 function wake() {
   document.body.classList.remove('idle');
   clearTimeout(idleTimer);
@@ -761,8 +759,8 @@ function start() {
       room.move({ x: ((e.clientX - box.left) / box.width) * STAGE_W, y: ((e.clientY - box.top) / box.height) * STAGE_H });
     });
   }
-  // 화면을 누르면 소리만 켜짐. 끄는 것은 단추로만 (실수로 자정에 끄지 않게)
-  stage.addEventListener('click', () => (!state.soundOn || currentTile()?.player.forcedMute) && setSound(true));
+  // 화면을 누르면 소리만 켜짐. 끄는 것은 단추로만 (실수로 자정에 끄지 않게). 손으로 끈 소리는 단추를 꺼내려고 눌러도 그대로
+  stage.addEventListener('click', () => ((!state.soundOn && !state.mutedByHand) || currentTile()?.player.forcedMute) && setSound(true));
   $('test').addEventListener('click', () => {
     $('menu').close();
     startTest();
@@ -801,10 +799,14 @@ function start() {
     state.mutedByHand = !on;
     setSound(on);
   });
-  $('volume-row').hidden = !canSetVolume();
-  $('volume').addEventListener('input', onVolume);
+  $('volume-row').hidden = $('volume-hud').hidden = !canSetVolume();
+  for (const id of ['volume', 'volume-hud']) {
+    $(id).addEventListener('input', onVolume);
+    $(id).addEventListener('change', keepVolume);
+  }
+  $('lang').addEventListener('click', (e) => e.target.value && setLang(e.target.value));
   showVolume();
-  $('fullscreen').hidden = !document.documentElement.requestFullscreen;
+  $('fullscreen-row').hidden = !document.documentElement.requestFullscreen;
   $('fullscreen').addEventListener('click', () => {
     // 열린 창 뒤로 전체 화면이 올라와 가리지 않게
     $('menu').close();
@@ -819,7 +821,16 @@ function start() {
     keepAwake();
   });
   for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, keepAwake);
-  for (const type of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(type, wake);
+  let last = '';
+  document.addEventListener('pointermove', (e) => {
+    // 화면이 바뀌면 브라우저가 가만히 있는 마우스에도 보냄
+    const at = `${e.clientX},${e.clientY}`;
+    if (e.pointerType !== 'touch' && at !== last) wake();
+    last = at;
+  });
+  // 손가락과 펜은 숨은 동안 누르면 나오기만 함. 누르는 사이에 나온 단추가 눌리지 않게 뗀 뒤에
+  document.addEventListener('pointerdown', (e) => (e.pointerType === 'mouse' || !document.body.classList.contains('idle')) && wake());
+  for (const type of ['click', 'keydown', 'input']) document.addEventListener(type, wake);
 
   wake();
   tick();
