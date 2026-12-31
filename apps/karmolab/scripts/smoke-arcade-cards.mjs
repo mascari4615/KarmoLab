@@ -14,6 +14,7 @@ import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
 import { WAIT } from './lib/waits.mjs';
 import { readFile } from 'node:fs/promises';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 const presidentOpening = JSON.parse(await readFile(new URL('./fixtures/president-opening.json', import.meta.url), 'utf8'));
 
@@ -36,7 +37,7 @@ const check = (name, ok, detail = '') => {
 };
 
 const server = await smokeBase();
-const PAGE = `${server.base}/apps/karmolab/index.html?all=1#arcade`;
+const PAGE = `${server.base}${ARCADE_PAGE}?all=1`;
 let cantRun = '';
 
 const browser = await chromium.launch();
@@ -52,10 +53,10 @@ for (const g of TABLE_ONLY ? [] : GAMES) {
     // 실제 타이머는 유지, 내 첫 차례가 보장된 선택 검사 씨앗만 고정
     if (g === 'president') await page.clock.setFixedTime(new Date(presidentOpening.time));
     await page.route('**/__dev', (r) => r.abort());
+    await quietArcade(page);
     const res = await page.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
     if (!res || !res.ok()) { cantRun = `dev 서버가 안 뜬다 (${PAGE})`; await ctx.close(); break; }
-    await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-    await page.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
+    await arcadeReady(page, 30000);
     const inLobby = await page.waitForSelector(`[data-obj="${g}"]`, { timeout: 20000 }).then(() => true).catch(() => false);
     check(`${g}: 로비에 뜬다`, inLobby);
     if (!inLobby) { await ctx.close(); continue; }
@@ -163,12 +164,10 @@ if (!cantRun) {
     const page = await ctx.newPage();
     try {
       await page.route('**/__dev', (r) => r.abort());
-      await page.goto(PAGE.replace(/#.*$/, ''), { waitUntil: 'domcontentloaded', timeout: 20000 });
-      await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-      await page.evaluate(() => {
-        localStorage.setItem('karmolab.arcade.dim', '2d');
-        Toolbox.switchPage('arcade', { stay: true });
-      });
+      await quietArcade(page);
+      await page.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      await arcadeReady(page, 30000);
+      await page.evaluate(() => localStorage.setItem('karmolab.arcade.dim', '2d'));
       await page.click('[data-obj="blackjack"]');
       await page.click('[data-solo="blackjack"]');
       await page.waitForSelector('#acBjBar [data-do="pair"]');
@@ -188,13 +187,10 @@ if (!cantRun) {
   let measuring = '';
   try {
     await page.route('**/__dev', (r) => r.abort());
-    /* #arcade 로 먼저 열면 저장값을 넣기 전에 3D 기본 화면이 이미 mount 된다. */
-    await page.goto(PAGE.replace(/#.*$/, ''), { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-    await page.evaluate(() => {
-      localStorage.setItem('karmolab.arcade.dim', '2d');
-      Toolbox.switchPage('arcade', { stay: true });
-    });
+    await quietArcade(page);
+    await page.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await arcadeReady(page, 30000);
+    await page.evaluate(() => localStorage.setItem('karmolab.arcade.dim', '2d'));
     const overlaps = [];
     for (const game of TABLE_RUN) {
       measuring = game;
@@ -230,7 +226,7 @@ if (!cantRun) {
       if (hit) overlaps.push(game);
       await page.click('#acMenu');
       await page.evaluate(() => document.querySelector('#acQuit')?.click());
-      await page.waitForSelector('#acLobby:visible', { timeout: WAIT });
+      await page.waitForSelector('[data-obj]:visible', { timeout: WAIT });
     }
     check('내 자리 카드가 열 판의 손패와 행동 줄을 가리지 않는다', overlaps.length === 0, overlaps.join(', '));
   } catch (e) {

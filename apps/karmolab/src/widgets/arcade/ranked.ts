@@ -11,6 +11,7 @@
  * - 기기 열쇠는 폐기. 기기마다 다른 사람이 되어 점수를 옮길 길이 따로 필요했음
  */
 import { intervalWhileVisible } from '../../lib/tick';
+import { homePath } from './host';
 import {
   outcomeFromScores,
   supportsRanked as supportsRankedContract,
@@ -459,9 +460,9 @@ export function tapeFromUrl(): string | null {
   return q && /^[A-Za-z0-9_-]{6,16}$/.test(q) ? q : null;
 }
 
-/** 복기 링크. 방 이름과 같은 규칙으로 물음표 뒤에 (셸이 `#` 뒤를 덮어씀) */
+/** 복기 링크 */
 export function tapeLink(id: string): string {
-  return `${location.origin}${location.pathname}?g=${encodeURIComponent(id)}`;
+  return `${location.origin}${homePath()}?g=${encodeURIComponent(id)}`;
 }
 
 export interface PastGame {

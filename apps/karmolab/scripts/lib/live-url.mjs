@@ -12,6 +12,9 @@
  */
 export const defaultSite = 'https://lab.mascari4615.com';
 
+/** 오락실은 제 주소 (memo change.karmotoys). 미리보기를 볼 때만 `ARCADE_SITE` */
+export const liveArcade = (path = '/') => process.env.URL || (process.env.ARCADE_SITE || 'https://arcade.mascari4615.com').replace(/\/+$/, '') + path;
+
 /** 이 판이 보는 사이트 (프로토콜+호스트). */
 export const liveBase = () => process.env.BASE || defaultSite;
 

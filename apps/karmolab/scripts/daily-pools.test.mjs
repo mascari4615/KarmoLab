@@ -109,11 +109,11 @@ for (const { game, pool, extra } of [
 }
 
 test('배포가 뭉치를 만드는 단계에 지금 나가 있는 파일들의 폴더 주소를 줌', () => {
-  const steps = readFileSync(join(root, '../../.github/workflows/pages-deploy.yml'), 'utf8').split(/^      - (?=name:|uses:)/m);
-  const step = steps.find((s) => s.includes('run: npm run build:artifacts'));
-  /* 올리는 프로젝트 (`karmolab-$app`, lab) 와 싣는 자리 (`apps/karmolab/`) 가 이 주소와 맞나 */
-  assert.match(step, /^ +LIVE_POOLS: https:\/\/karmolab-lab\.pages\.dev\/apps\/karmolab\/src\/core$/m);
-  assert.ok(steps.some((s) => s.includes('rsync -a --exclude \'node_modules\' apps/karmolab/ apps/blog/_site/apps/karmolab/')));
-  assert.ok(steps.some((s) => s.includes('--project-name "karmolab-$app"')));
-  assert.match(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts['build:artifacts'], /gen:type-pool .*gen:word-pool .*node build\.mjs/);
+  const steps = readFileSync(join(root, '../../.github/workflows/deploy-arcade.yml'), 'utf8').split(/^      - (?=name:|uses:)/m);
+  const step = steps.find((s) => s.includes('npm run build:arcade'));
+  assert.match(step, /gen:type-pool .*gen:word-pool .*build:arcade/);
+  /* 나가는 폴더에 뭉치 파일이 그 주소로 실리나 */
+  assert.match(step, /^ +LIVE_POOLS: https:\/\/arcade\.mascari4615\.com\/apps\/karmolab\/src\/core$/m);
+  const build = readFileSync(join(root, 'scripts/build-arcade-site.mjs'), 'utf8');
+  for (const pool of [wordPool, typePool]) assert.ok(build.includes(`'src/core/${pool.file}'`));
 });

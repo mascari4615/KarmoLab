@@ -15,11 +15,11 @@ export interface GameCard {
   chunk: string;
   /** 입체 화면이 있나 (`games/<chunk>-view3d.ts` 실재). 있으면 2D/3D 를 사람이 고른다 */
   d3?: boolean;
-  /** 로비에 안 보인다. 주소로 들어온 방과 다시보기는 그대로 돈다 */
+  /** 첫 화면에 안 세움. 모든 게임 목록과 주소로는 열림 */
   hidden?: boolean;
 }
 
-/** 감춘 것까지 전부. 이름표를 찾을 때만 쓴다 */
+/** 전부. 모든 게임 목록이 봄 */
 export const ALL_CARDS: GameCard[] = [
   { id: 'reflex', icon: '⚡', kind: 'quick', seats: [2, 8], realtime: true, chunk: 'reflex', hidden: true },
   { id: 'speed', icon: '⚡', kind: 'quick', seats: [2, 2], realtime: true, chunk: 'speed', d3: true, hidden: true },
@@ -81,9 +81,10 @@ export const ALL_CARDS: GameCard[] = [
   { id: 'daily', icon: '🎯', kind: 'puzzle', seats: [1, 4], realtime: true, chunk: 'daily', hidden: true }
 ];
 
-/** 로비와 무작위가 보는 목록 (통과한 게임만) */
-/** 감춘 판도 검사와 개발에서는 열어 본다. 주소에 all=1 (감사 D8, 2026-09-03). 사람 로비는 그대로 */
-export const CARDS: GameCard[] =
-  typeof location !== 'undefined' && /[?&]all=1(?:&|$)/.test(location.search) ? ALL_CARDS : ALL_CARDS.filter((c) => !c.hidden);
+/** 첫 화면에 세우는 것 (통과한 게임만) */
+export const CARDS: GameCard[] = ALL_CARDS.filter((c) => !c.hidden);
+
+/** 주소에 all=1. 검사가 모든 게임을 쪽 없이 한 번에 펴 봄 (감사 D8, 2026-09-03) */
+export const SHOW_ALL = typeof location !== 'undefined' && /[?&]all=1(?:&|$)/.test(location.search);
 
 export const cardById = (id: string): GameCard | undefined => ALL_CARDS.find((c) => c.id === id);

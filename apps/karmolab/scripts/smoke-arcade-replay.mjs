@@ -10,13 +10,14 @@
  */
 import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 /* ★ **dev 서버가 없으면 스스로 띄운다** (2026-08-14). 사람이 켜는 `npm run dev`(8813)만 보다가
    CI 에서는 늘 못 돌림이었다. 그 서버를 CI 는 한 번도 안 켠다. 못 도는 검사는 없는 검사다. */
 /* 잴 자리는 한 곳에서 정한다. `lib/smoke-base.mjs` (시키지 않으면 늘 자기 서버). */
 const server = await smokeBase();
 const BASE = server.base;
-const PAGE = `${BASE}/apps/karmolab/index.html`;
+const PAGE = `${BASE}${ARCADE_PAGE}?all=1`;
 const fails = [];
 const check = (name, cond, detail = '') => {
   console.log(`  [${cond ? 'O' : 'X'}] ${name}${cond || !detail ? '' : '. ' + detail}`);
@@ -29,6 +30,7 @@ const p = await (await br.newContext()).newPage();
 p.setDefaultTimeout(60000);
 try {
   await p.route('**/__dev', (r) => r.abort());
+  await quietArcade(p);
   const res = await p.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 45000 });
   if (!res || !res.ok()) cantRun = `dev 서버가 안 뜬다 (${PAGE})`;
 } catch (e) {
@@ -36,15 +38,7 @@ try {
 }
 
 if (!cantRun) {
-  await p.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 60000 });
-  await p.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
-  await p.waitForSelector('[data-obj]', { timeout: 60000 });
-  if (!(await p.locator('[data-obj="reflex"]').count())) {
-    await p.evaluate(() => {
-      const card = document.querySelector('[data-obj]');
-      if (card instanceof HTMLElement) card.dataset.obj = 'reflex';
-    });
-  }
+  await arcadeReady(p, 60000);
   await p.waitForSelector('[data-obj="reflex"]', { timeout: 60000 });
   await p.click('[data-obj="reflex"]');
   await p.click('[data-solo="reflex"]');

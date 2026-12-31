@@ -1,6 +1,28 @@
 # 오락실 (apps/arcade)
 
-링크로 모여 버튼 셋으로 짧은 게임을 이어 하는 파티게임 사이트. 최대 8명, 빈자리는 봇, 최대 열 판에 3분 남짓.
+`arcade.mascari4615.com`. 첫 화면 하나에서 파티게임과 보드, 카드, 기록 게임을 고름 (memo change.karmotoys). 배포는 하나 (Worker `karmo-arcade`), 코드는 두 자리.
+
+| 자리 | 담는 것 |
+|---|---|
+| 여기 `src/` | 첫 화면 (`index.html`) 과 파티게임. 묶지 않고 그대로 나감 |
+| 여기 `worker/` | 파티게임의 방 서버 |
+| `apps/karmolab/src/arcade-lobby.ts` | 첫 화면의 고르기 (세운 게임, 최근에 한 게임, 모든 게임, 열린 방) 와 링크 나누기 |
+| `apps/karmolab/src/widgets/arcade/` | 보드, 카드, 기록 게임 58개와 그 상세, 방, 등급전, 복기. 묶음의 시작은 `src/arcade-app.ts`. 게임을 고른 다음에 받음 |
+| `apps/karmolab/scripts/build-arcade-site.mjs` | 둘을 `dist/` 로. 게임마다의 장 (`/gomoku/`), 사이트맵도 |
+
+첫 화면에 바로 세우는 게임은 `widgets/arcade/catalog.ts` 에서 `hidden` 이 없는 것. 나머지는 모든 게임 안에.
+
+주소
+
+- `/?r=` 여섯 글자는 파티게임의 방, 다섯 글자는 판의 방 (방 서버 없이 브라우저끼리). `widgets/arcade/host.ts` 의 `boardCode`
+- `/?g=` 복기, `/?m=` 편지로 두는 판, `/<게임>/` 그 게임의 상세, `#pack=` KarmoLab 의 내 표에서 들고 온 표
+- `/en/`, `/ja/` 판이 그 말로. 파티게임은 한국어뿐
+
+고치며 볼 때는 `npm --prefix ../karmolab run build:arcade -- --bundles` 뒤 저장소 뿌리를 내주는 서버 (`apps/karmolab/scripts/serve-static.mjs`) 로 `/apps/arcade/src/index.html`. 방 서버까지면 `npm run serve`.
+
+## 파티게임
+
+링크로 모여 버튼 셋으로 짧은 게임을 이어 함. 최대 8명, 빈자리는 봇, 최대 열 판에 3분 남짓.
 
 - `src/games.mjs` 게임 열 개의 규칙과 봇. 같은 씨앗과 같은 누름이면 어디서나 같은 결과
 - `src/party.mjs` 방의 진행 (제목, 요령, 하기, 결과, 시상대), 하트와 부활
@@ -15,8 +37,9 @@
 
 시험
 
+- 보드, 카드, 기록 게임은 `apps/karmolab` 의 `test:arcade*`, `smoke:arcade*`. 전부는 `npm run gates:arcade` (주 1회 `karmolab-arcade-checks.yml`). 나갈 폴더 그대로는 `test:arcade:lobby`
 - `npm test` 규칙, 봇 솜씨 차이, 진행, 글자
-- `npm run serve` 를 켠 뒤 `node test/room.mjs http://localhost:8824/` 끊김, 자리, 쏟아붓는 연결, 방 마흔 개
+- `npm run serve` (짓고 켬) 를 켠 뒤 `node test/room.mjs http://localhost:8824/` 끊김, 자리, 쏟아붓는 연결, 방 마흔 개
 - `npm run serve` 를 켠 뒤 `node test/screen.mjs http://localhost:8824/ <사진 폴더>` 브라우저 셋이 한 방에서. 끝에 `full` 을 붙이면 시상대까지
 - `node test/gallery.mjs http://localhost:8824/ <사진 폴더>` 게임마다 그림
 - `node test/card.mjs` 링크 미리보기 그림 `src/card.jpg` 를 다시 구움. 첫 화면을 고친 뒤

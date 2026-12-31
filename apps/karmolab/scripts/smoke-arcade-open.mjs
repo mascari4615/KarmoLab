@@ -12,13 +12,14 @@
 import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
 import { WAIT } from './lib/waits.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 /* 잴 자리는 한 곳에서 정한다. `lib/smoke-base.mjs` (시키지 않으면 늘 자기 서버).
    전에는 8813 이 떠 있으면 그걸 썼는데, CI 에는 그 서버가 없어 `ERR_CONNECTION_REFUSED` 로
    죽었다. 내 자리에서만 초록인 검사였다(2026-08-14 실측). */
 const server = await smokeBase();
 const BASE = server.base;
-const PAGE = `${BASE}/apps/karmolab/index.html`;
+const PAGE = `${BASE}${ARCADE_PAGE}`;
 const API = 'https://bot.mascari4615.com/kl/arcade/rooms';
 const fails = [];
 const check = (name, cond, detail = '') => {
@@ -39,9 +40,9 @@ const ctx = await br.newContext();
 const open = async () => {
   const p = await ctx.newPage();
   await p.route('**/__dev', (r) => r.abort());
+  await quietArcade(p);
   await p.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await p.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-  await p.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
+  await arcadeReady(p, 30000);
   await p.waitForSelector('[data-obj="gomoku"]', { timeout: 30000 });
   return p;
 };

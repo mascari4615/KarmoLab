@@ -1,10 +1,10 @@
-name: "KarmoLab 오락실 검사"
+name: "오락실 검사 (보드, 카드, 기록 게임)"
 
 # 왜 따로 있나 (2026-11-16 사용자 결정: 지금 안 쓰는 오락실의 검사는 끈다)
 #
 # 오락실 검사 21개가 CI verify 검사 시간의 약 44% (직렬 577초 / 1300초) 를 썼다.
-# verify 묶음 (data/gate-list.json) 에서 빼고 주 1회 여기서만 돈다. 배포도 verify 도 안 막는다.
-# 목록은 `apps/karmolab/package.json` 의 `gates:arcade`. 오락실을 다시 쓰면 그 이름들을 gate-list 로 되돌린다.
+# verify 묶음 (data/gate-list.json) 에서 빼고 주 1회 여기서 전부 돈다. 배포가 도는 것은 규칙과 첫 화면뿐 (deploy-arcade.yml).
+# 목록은 `apps/karmolab/package.json` 의 `gates:arcade`. 화면은 KarmoLab 셸이 아니라 오락실 장 (`apps/arcade/src/index.html`)
 
 on:
   schedule:
@@ -24,7 +24,7 @@ jobs:
   arcade:
     name: 오락실 검사
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup Node.js
@@ -40,12 +40,10 @@ jobs:
         with:
           node-version: '20'
           chromium: 'true'
-      - name: Build (게이트 제외)
+      - name: Build
         working-directory: apps/karmolab
-        env:
-          KL_GATES_DEFER: '1'
-        run: npm run build:direct
-      - name: 오락실 검사 21개
+        run: npm run gen:arcade-catalog && npm run build:arcade
+      - name: 오락실 검사
         working-directory: apps/karmolab
         env:
           KL_GATE_JOBS: '2'

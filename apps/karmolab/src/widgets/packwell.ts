@@ -14,10 +14,10 @@
  * 오늘의 표: 어느 우물을 뜨는지는 **서버가 정한다**(날짜 KST). 화면이 따로 세면 자정 언저리에
  * 사람마다 다른 표가 뜨고, 그러면 오늘 이거 해 봤어?도 순위판도 성립하지 않는다.
  */
-import { loadPacks, putPack, type Pack, type PackField, type PackItem } from './pack-store';
-import { putPick } from './pack-pick';
+import { loadPacks, packToCode, putPack, type Pack, type PackField, type PackItem } from './pack-store';
+import { arcadeUrl } from '../lib/site-hosts';
 import { t, loadNamespace, locale } from '../lib/i18n';
-import { appHash, appPath } from '../lib/site-base';
+import { appHash } from '../lib/site-base';
 
 const API_BASE = 'https://bot.mascari4615.com';
 const TIMEOUT_MS = 30000;
@@ -48,6 +48,9 @@ interface WellPack {
   stale: boolean;
   well: string;
 }
+
+/** 오락실은 다른 주소. 표를 링크에 실어 보내 그 게임에서 이미 골라져 있게 (`pack-store.ts` absorbFromUrl) */
+const toArcade = (game: string, pack: Pack): string => arcadeUrl(game, '', 'pack=' + packToCode(pack));
 
 (function (): void {
   const esc = (v: string): string =>
@@ -323,16 +326,13 @@ interface WellPack {
                   `<span style="font-size:var(--font-size-sm);color:var(--error);">${esc(t('packwell.t13'))}</span>`;
                 return;
               }
-              // 놀이가 열릴 때 **이 표가 이미 골라져 있게** 밀어 넣는다 (내 표가 쓰는 길과 같다).
-              putPick(saved.id);
               Toolbox.showToast?.(t('packwell.tookIt', { title: pack.title, n: pack.items.length }), 'success', undefined);
 
               const numbers = pack.fields.filter((f) => f.kind === 'number').length;
               const images = pack.items.filter((i) => i.img).length;
               /* 담고 나면 **어디서 노는지**가 바로 보여야 한다. 여기서 끊기면 담은 표가 잠든다.
                * 못 노는 놀이는 아예 안 보여 준다. 숫자 칸이 없으면 높은 쪽 고르기는 그 표를
-               * 안 받고, 그림이 없으면 월드컵은 화면이 텅 빈다. 주소는 앱 안 해시다(놀이 넷은
-               * 도구 상세 페이지가 안 찍힌다. 상세 주소로 걸면 전부 404). */
+               * 안 받고, 그림이 없으면 월드컵은 화면이 텅 빈다. */
               /* 티어표는 표를 못 먹는 유일한 놀이였다 (TASK-KL-190 ⑥). 그림을 한 장씩 다시
                * 올려야 했다. 쪽지를 놓아 두면 티어표가 열릴 때 한 번 읽어 표를 세운다. */
               if (images >= 2) {
@@ -350,8 +350,8 @@ interface WellPack {
               }
 
               const links = [
-                numbers > 0 ? `<a class="btn btn-primary" href="${appPath('t/arcade/higher/')}">${esc(t('packwell.t14'))}</a>` : '',
-                images >= 4 ? `<a class="btn btn-ghost" href="${appPath('t/arcade/worldcup/')}">${esc(t('packwell.t15'))}</a>` : '',
+                numbers > 0 ? `<a class="btn btn-primary" href="${toArcade('higher', saved)}">${esc(t('packwell.t14'))}</a>` : '',
+                images >= 4 ? `<a class="btn btn-ghost" href="${toArcade('worldcup', saved)}">${esc(t('packwell.t15'))}</a>` : '',
                 images >= 2 ? `<a class="btn btn-ghost" href="${appHash('tierlist')}">${esc(t('packwell.t16'))}</a>` : '',
                 `<a class="btn btn-ghost" href="${appHash('packs')}">${esc(t('packwell.t17'))}</a>`,
               ].filter(Boolean);
@@ -507,11 +507,10 @@ interface WellPack {
                       `<span style="font-size:var(--font-size-sm);color:var(--error);">${esc(t('packwell.t25'))}</span>`;
                     return;
                   }
-                  putPick(saved.id);
                   Toolbox.showToast?.(t('packwell.tookIt', { title: pack.title, n: pack.items.length }), 'success', undefined);
                   (view.querySelector('#pwLibAct') as HTMLElement).innerHTML =
-                    `<a class="btn btn-primary" href="${appPath('t/arcade/higher/')}">${esc(t('packwell.t14'))}</a>` +
-                    `<a class="btn btn-ghost" href="${appPath('t/arcade/worldcup/')}">${esc(t('packwell.t15'))}</a>`;
+                    `<a class="btn btn-primary" href="${toArcade('higher', saved)}">${esc(t('packwell.t14'))}</a>` +
+                    `<a class="btn btn-ghost" href="${toArcade('worldcup', saved)}">${esc(t('packwell.t15'))}</a>`;
                 });
               } catch {
                 if (root.isConnected) {

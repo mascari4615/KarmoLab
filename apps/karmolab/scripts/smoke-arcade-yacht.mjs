@@ -10,6 +10,7 @@
 import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
 import { WAIT } from './lib/waits.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 const failures = [];
 const check = (name, ok, detail = '') => {
@@ -21,7 +22,7 @@ const check = (name, ok, detail = '') => {
 };
 
 const server = await smokeBase();
-const PAGE = `${server.base}/apps/karmolab/index.html?all=1`;
+const PAGE = `${server.base}${ARCADE_PAGE}?all=1`;
 let cantRun = '';
 
 const browser = await chromium.launch({
@@ -33,6 +34,7 @@ page.on('pageerror', (e) => failures.push(`창에서 터졌다. ${e.message}`));
 
 try {
   await page.route('**/__dev', (r) => r.abort());
+  await quietArcade(page);
   const res = await page.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
   if (!res || !res.ok()) cantRun = `dev 서버가 안 뜬다 (${PAGE})`;
 } catch (e) {
@@ -40,7 +42,7 @@ try {
 }
 
 if (!cantRun) {
-  await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
+  await arcadeReady(page, 30000);
   /* 기록과 방은 이 창의 것이라 지운다. 앞 판의 기록이 남으면 결과 줄이 달라진다 */
   await page.evaluate(() => {
     try {
@@ -51,9 +53,9 @@ if (!cantRun) {
       /* 못 지워도 검사는 돈다 */
     }
   });
-  await page.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
   await page.waitForSelector('[data-obj="yacht"]', { timeout: WAIT });
   await page.click('[data-obj="yacht"]');
+  await page.waitForSelector('#acDetail [data-solo="yacht"]', { timeout: WAIT });
   check('야추 상세에 등급전 문이 있다', await page.locator('[data-rank="yacht"]').isVisible());
   await page.click('[data-solo="yacht"]');
 

@@ -1,6 +1,6 @@
 /**
  * 주소 셋 (memo change.site-split, 2026-09-22). 코드는 하나, 호스트가 셋.
- *   lab.mascari4615.com  KarmoLab (첫 화면 로비, 도구, 오락실, 커뮤니티)
+ *   lab.mascari4615.com  KarmoLab (첫 화면 로비, 도구, 커뮤니티)
  *   blog.mascari4615.com 글
  *   dash.mascari4615.com 대시보드
  * 셸은 지금 어느 호스트인지 알고, 서로 가는 링크는 절대 주소로
@@ -48,4 +48,12 @@ export function blogUrl(): string {
 /** 소개 주소. 소개와 포트폴리오는 한 장 (`apps/portfolio`), 옛 `/about/` 은 그리로 301 */
 export function aboutUrl(): string {
     return `https://about.${DOMAIN}/`;
+}
+
+/** 오락실. `arcadeUrl('gomoku')` 는 그 게임의 장. 로컬 (저장소를 그대로 내주는 서버) 은 원본 자리 */
+export function arcadeUrl(game = '', query = '', hash = ''): string {
+    const q = new URLSearchParams(query);
+    if (!onSplitHost() && game) q.set('play', game);
+    const base = onSplitHost() ? `https://arcade.${DOMAIN}/${game ? game + '/' : ''}` : '/apps/arcade/src/index.html';
+    return base + (q.size ? `?${q}` : '') + (hash ? `#${hash}` : '');
 }

@@ -1,8 +1,6 @@
 {
   "tools.apitest.description": "Reads an OpenAPI document, lists every request you can send, and builds example request bodies and responses straight from the schema.",
   "tools.apitest.lead": "Operation list, example request, example response, table for your mock server",
-  "tools.arcade.description": "An arcade where several mini games work alone or with others. Bots take the seats nobody fills, so \"solo\" and \"together\" are the same game, and a room opens with a single link.",
-  "tools.arcade.lead": "Nine mini games, solo or together, bots fill empty seats, rooms never stored on a server",
   "tools.ascii.description": "A table of the 0-127 ASCII characters with their decimal, hex and binary values. Control characters such as NUL, LF and ESC come with what they mean.",
   "tools.ascii.lead": "0-127, decimal, hex, binary, what the control codes mean",
   "tools.aspect.description": "Works out sizes while keeping the aspect ratio. Set one side and it fills in the other, and it lists common screen ratios and the letterbox margins.",

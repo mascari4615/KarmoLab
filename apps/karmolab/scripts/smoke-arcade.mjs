@@ -24,6 +24,7 @@ import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
 import { waitHydrated } from './lib/hydrated.mjs';
 import { untilSettled } from './lib/settle.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 /* 판이 뜨기를 기다리는 시간. 10초로 두었더니 274 게이트가 함께 도는 CI 에서 판마다 다른 자리가
    걸렸다 (speed, 오목 평면, 2026-09-03 세 판). 재는 것은 뜨나이지 몇 초 안에 뜨나가 아니다 */
@@ -41,14 +42,14 @@ async function quitRoom(page) {
   if (await menu.isVisible()) await menu.click({ timeout: WAIT });
   await page.locator('#acQuit').click({ timeout: WAIT });
   await page.locator('#acPlay').waitFor({ state: 'hidden', timeout: WAIT });
-  await page.locator('#acLobby').waitFor({ state: 'visible', timeout: WAIT });
+  await page.locator('[data-obj]').first().waitFor({ state: 'visible', timeout: WAIT });
 }
 
 const server = await smokeBase();
 const BASE = server.base;
 /* ARCADE_ALL=1 이면 감춘 판까지 로비에 세워 순회한다 (감사 D8). 평소 로비는 14판 */
 const ALL = !!process.env.ARCADE_ALL || process.argv.includes('--all');
-const PAGE = `${BASE}/apps/karmolab/index.html${ALL ? '?all=1' : ''}`;
+const PAGE = `${BASE}${ARCADE_PAGE}${ALL ? '?all=1' : ''}`;
 
 const failures = [];
 const check = (name, cond, detail = '') => {
@@ -79,6 +80,7 @@ try {
   /* 옆 세션이 파일을 고치면 이 창이 새로고침되어 판이 로비로 돌아간다. 그건 오락실의
      결함이 아니라 검사의 결함이다(실측: play:"none", status:""). 갈아 끼우기 통로를 막는다. */
   await page.route('**/__dev', (r) => r.abort());
+  await quietArcade(page);
   const res = await page.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
   if (!res || !res.ok()) cantRun = `dev 서버가 안 뜬다 (${PAGE})`;
 } catch (e) {
@@ -86,9 +88,7 @@ try {
 }
 
 if (!cantRun) {
-  /* 셸이 살아난 뒤에 도구를 부른다. `Toolbox` 는 전역 이름이지 `window` 의 것이 아니다. */
-  await page.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-  await page.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
+  await arcadeReady(page, 30000);
 
   try {
     await waitHydrated(page, '[data-obj]', { timeout: 30000 });
@@ -100,13 +100,12 @@ if (!cantRun) {
 let ids = [];
 if (!cantRun) {
   console.log('[arcade-ui] 로비');
-  /* 로비 게임 배너(`data-obj`). 추천 기능 재등장 검사 */
+  /* 첫 화면에 세운 게임 (`data-obj`). 추천 기능 재등장 검사 */
   const objs = await page.locator('[data-obj]').count();
-  check('로비에 게임 배너가 있다', objs >= 1, `${objs}개`);
+  check('첫 화면에 게임이 있다', objs >= 1, `${objs}개`);
   const gone = await page.locator('.ac-situation, .ac-recommend, .ac-today, .ac-recent, #acFind').count();
   check('추천과 오늘의 세 판이 없다', gone === 0, `${gone}개`);
-  const hello = await page.locator('.ac-homesay').count();
-  check('왼쪽 캐릭터 한마디', hello === 1);
+  check('파티게임과 모든 게임이 같은 화면에 있다', (await page.locator('#picks #party').count()) === 1 && (await page.locator('#picks #all').count()) === 1);
 
   /* **모든 게임을 한 번씩 열어 본다.** 51개가 되어도 이 고리가 알아서 늘어난다 . 
    * 새 게임을 넣을 때 화면 검사를 새로 짤 필요가 없다는 뜻이다.

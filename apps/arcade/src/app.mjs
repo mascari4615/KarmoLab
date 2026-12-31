@@ -1,4 +1,5 @@
-/** 오락실 화면, 입력, 연결. 방에 있으면 서버가, 혼자면 이 창이 진행을 맡고 받는 말은 똑같음 */
+/** 파티게임 화면, 입력, 연결. 방에 있으면 서버가, 혼자면 이 창이 진행을 맡고 받는 말은 똑같음
+ * 첫 화면에서 다른 게임을 고르는 일은 apps/karmolab/src/arcade-lobby.ts */
 import { GAMES, fresh, flow, push } from './games.mjs';
 import { Party, HEARTS, ROUNDS, problem, ranking } from './party.mjs';
 import { scene, WORKS, COMMON } from './draw.mjs';
@@ -24,6 +25,7 @@ let ws = null;
 let code = '';
 let tries = 0;
 let sat = false; // 이 방에 앉아 봤나
+let been = false; // 이 창에서 파티게임을 해 봤나
 let ver = ''; // 이 화면이 받아 온 판
 let touched = Date.now();
 /** 지금 장면 */
@@ -122,6 +124,7 @@ function changed() {
 
 /* ---------- 들어가고 나가기 ---------- */
 function show() {
+  been ||= mode !== 'home';
   $('home').hidden = mode !== 'home';
   $('leave').hidden = mode === 'home';
   $('pads').hidden = !padded();
@@ -188,6 +191,9 @@ function home(msg) {
   tries = 0;
   sat = false;
   $('make').textContent = asked() ? '들어가기' : '방 만들기';
+  const called = !!asked() && !been; // 부른 사람의 방부터. 다른 게임 고르기는 나온 다음에
+  $('lead').hidden = !called;
+  $('home').classList.toggle('called', called);
   show();
   note(msg || '');
   if (msg) setTimeout(() => mode === 'home' && note(''), 3500);
@@ -201,7 +207,7 @@ $('make').onclick = () => {
   history.replaceState(null, '', `?r=${r}`);
   room(r);
 };
-$('name').value = store.get('name') || '';
+$('name').value = store.get('name') || $('name').value;
 $('name').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) ($('make').hidden ? $('solo') : $('make')).click(); };
 $('leave').onclick = () => {
   if (ws?.readyState === 1) ws.send('{"t":"x"}'); // 정말 나감. 자리를 비움
@@ -223,7 +229,6 @@ $('copy').onclick = async () => {
   setTimeout(() => { $('copy').textContent = '링크 복사'; }, 1600);
   $('copy').blur();
 };
-if (asked()) $('lead').textContent = '친구가 불렀다. 버튼 셋이면 된다.';
 // 끊겼다가 돌아오면 앉던 자리와 하트를 그대로. 이 탭에서만 앎
 let seatKey = newCode() + newCode();
 try {
@@ -237,7 +242,7 @@ setMute();
 // 방 서버가 없는 곳 (미리보기) 에서는 봇이랑만
 fetch('/api/room').then(async (r) => r.status === 426 && ((ver = await r.text()), true), () => !!asked()).then((ok) => {
   if (ok) return;
-  $('make').hidden = $('name').hidden = true;
+  $('make').hidden = true;
   $('solo').className = 'b hot';
   $('solo').style.gridColumn = '1/-1';
 });
@@ -772,6 +777,7 @@ let slow = 0;
 let held = 0; // 그림을 기다린 시간
 function frame(ms) {
   requestAnimationFrame(frame); // 먼저. 한 장면이 탈이 나도 화면이 멎지 않게
+  if (window.arcadeAsleep) return; // 다른 게임의 판이 화면을 덮고 있음 (arcade-lobby.ts)
   const dt = Math.min(0.25, (ms - last) / 1000 || 0);
   last = ms;
   slow = dt > 0.04 ? slow + dt : Math.max(0, slow - dt);

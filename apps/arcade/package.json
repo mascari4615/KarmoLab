@@ -2,9 +2,10 @@
   "name": "arcade",
   "private": true,
   "type": "module",
-  "description": "오락실: 링크로 들어와 버튼 셋으로 짧은 게임을 이어 하는 8인 파티게임",
+  "description": "오락실: 버튼 셋으로 하는 8인 파티게임과 보드, 카드, 기록 게임의 첫 화면, 방 서버",
   "scripts": {
+    "build": "npm --prefix ../karmolab run build:arcade",
     "test": "node --test test/*.test.mjs",
-    "serve": "npx --yes wrangler@4 dev --port 8824"
+    "serve": "npm run build && npx --yes wrangler@4 dev --port 8824"
   }
 }

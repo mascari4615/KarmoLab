@@ -118,8 +118,12 @@ await page.locator('.kp-inline .kp-input').click();
 
 /* 현행 정본 apps/karmolab.md / systems/app-shell.md: 사용자 결정 2026-09-08.
  * 만든 것 다섯은 카드, 유틸 도구와 즐겨찾기는 그 아래 입구다. 둘 다 보존한다. */
-for (const id of ['karmograph', 'arcade', 'wm']) {
-  if (!(await page.locator(`.landing-cta-card[data-goto="${id}"]`).isVisible())) {
+for (const [id, selector] of [
+  ['karmograph', '[data-goto="karmograph"]'],
+  ['arcade', '[href*="arcade"]'],   /* 제 주소로 나가는 링크 (site-hosts arcadeUrl) */
+  ['wm', '[data-goto="wm"]'],
+]) {
+  if (!(await page.locator(`.landing-cta-card${selector}`).isVisible())) {
     problems.push(`첫 화면에서 ${id} 작품 카드가 사라졌다`);
   }
 }

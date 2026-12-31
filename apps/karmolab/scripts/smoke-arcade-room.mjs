@@ -16,13 +16,14 @@
 import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
 import { untilRead, untilTrue } from './lib/settle.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 /* ★ **dev 서버가 없으면 스스로 띄운다** (2026-08-14). 사람이 켜는 `npm run dev`(8813)만 보다가
    CI 에서는 늘 못 돌림이었다. 그 서버를 CI 는 한 번도 안 켠다. 못 도는 검사는 없는 검사다. */
 /* 잴 자리는 한 곳에서 정한다. `lib/smoke-base.mjs` (시키지 않으면 늘 자기 서버). */
 const server = await smokeBase();
 const BASE = server.base;
-const PAGE = `${BASE}/apps/karmolab/index.html`;
+const PAGE = `${BASE}${ARCADE_PAGE}?all=1`;
 const fails = [];
 const check = (name, cond, detail = '') => {
   console.log(`  [${cond ? 'O' : 'X'}] ${name}${cond || !detail ? '' : '. ' + detail}`);
@@ -34,24 +35,14 @@ const ctx = await br.newContext();
 const open = async () => {
   const p = await ctx.newPage();
   await p.route('**/__dev', (r) => r.abort());
+  await quietArcade(p);
   await p.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await p.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-  await p.evaluate(() => Toolbox.switchPage('arcade', { stay: true }));
+  await arcadeReady(p, 30000);
   return p;
-};
-
-const exposeGame = async (page, gameId) => {
-  await page.waitForSelector('[data-obj]', { timeout: 30000 });
-  if (await page.locator(`[data-obj="${gameId}"]`).count()) return;
-  await page.evaluate((id) => {
-    const card = document.querySelector('[data-obj]');
-    if (card instanceof HTMLElement) card.dataset.obj = id;
-  }, gameId);
 };
 
 let cantRun = '';
 const host = await open();
-await exposeGame(host, 'reflex');
 await host.waitForSelector('[data-obj="reflex"]', { timeout: 20000 });
 await host.click('[data-obj="reflex"]');
 await host.click('[data-host="reflex"]');
@@ -60,8 +51,9 @@ check('초대 링크가 생겼다', /\?r=/.test(link), link);
 
 const guest = await ctx.newPage();
 await guest.route('**/__dev', (r) => r.abort());
+await quietArcade(guest);
 await guest.goto(link, { waitUntil: 'domcontentloaded', timeout: 20000 });
-await guest.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
+await arcadeReady(guest, 30000);
 
 /* 둘이 붙을 때까지. 그물망은 즉시가 아니다. */
 const paired = await host
@@ -96,7 +88,6 @@ if (!cantRun) {
   check('손님에게 고르는 중이 뜬다', told, await guest.locator('#acOverHead').textContent());
 
   /* 다른 게임을 고른다. 링크를 다시 안 보냈는데 손님이 따라와야 한다. */
-  await exposeGame(host, 'nunchi');
   await host.click('[data-obj="nunchi"]');
   await host.click('[data-host="nunchi"]');
   const swapped = await guest
@@ -115,9 +106,10 @@ if (!cantRun) {
   await host.waitForTimeout(600);
   const watcher = await ctx.newPage();
   await watcher.route('**/__dev', (r) => r.abort());
+  await quietArcade(watcher);
   await watcher.goto(link, { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await watcher.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-  await untilTrue(host, () => /3/.test(document.querySelector('#acRoom b')?.textContent || ''));   // 주인이 셋째를 볼 때까지
+  await arcadeReady(watcher, 30000);
+  await untilTrue(host, () => /3/.test(document.querySelector('#room span')?.textContent || ''));   // 주인이 셋째를 볼 때까지
   await host.click('[data-obj="gomoku"]');
   await host.click('[data-host="gomoku"]');
   const saw = await watcher

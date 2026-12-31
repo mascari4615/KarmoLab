@@ -90,12 +90,12 @@ try {
   const mark = await page.$$eval('[data-goto]', (els) => els.map((e) => e.dataset.goto));
   if (mark.length === 0) problems.push('data-goto 자리가 하나도 없다. 위임이 받을 것이 없다');
 
-  /* 첫 화면 큰 단추(favorites, arcade, docs)는 **자바스크립트가 그린 뒤** 생긴다 . 
+  /* 첫 화면 큰 단추(favorites, docs)는 **자바스크립트가 그린 뒤** 생긴다 . 
      붙박이 표시와 같은 위임으로 먹는지 따로 본다(2026-08-17 에 그 넷을 옮겼다). */
   /* 제 주소가 있는 도구는 눌렀을 때 **그 주소로 실제 이동**한다 (change.tool-page-navigation).
      그건 새 문서라 같은 evaluate 안에서 못 읽는다. 주소가 바뀌었나로 재고 뿌리로 돌아온다 */
   const toolPages = await page.evaluate(() => window.KARMOLAB_TOOL_PAGES || []);
-  for (const place of ['community', 'plaza', 'arcade', 'favorites']) {
+  for (const place of ['community', 'plaza', 'favorites']) {
     if (!mark.includes(place)) continue;
     if (toolPages.includes(place)) {
       await page.evaluate(() => Toolbox.switchPage('home'));

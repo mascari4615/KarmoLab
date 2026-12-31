@@ -43,7 +43,7 @@ const DEFAULT_IDS = [
   'devtool', 'text', 'pdf', 'qr',
   'calc', 'time', 'color', 'unitconv', 'passgen',
   'recall', 'reference', 'emoji',
-  'randomgen', 'tierlist', 'arcade', 'memo', 'checklist',
+  'randomgen', 'tierlist', 'memo', 'checklist',
 ];
 const argv = process.argv.slice(2);
 const given = argv.filter((x) => !x.startsWith('--'));

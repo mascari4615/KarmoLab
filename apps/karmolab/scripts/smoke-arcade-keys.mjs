@@ -14,16 +14,17 @@ import { untilRead, untilTrue, untilSettled } from './lib/settle.mjs';
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
 import { WAIT } from './lib/waits.mjs';
+import { ARCADE_PAGE, arcadeReady, quietArcade } from './lib/arcade-page.mjs';
 
 /* ★ **dev 서버가 없으면 스스로 띄운다**. 사람이 켜는 `npm run dev`(8813)만 보면 CI 에서는
    늘 못 돌림이다. 그 서버를 CI 는 한 번도 안 켠다. 못 도는 검사는 없는 검사다. */
 let server = null;
 let BASE = process.env.ARCADE_BASE || 'http://127.0.0.1:8813';
-if (!(await fetch(`${BASE}/apps/karmolab/index.html`).then((r) => r.ok).catch(() => false))) {
+if (!(await fetch(`${BASE}${ARCADE_PAGE}`).then((r) => r.ok).catch(() => false))) {
   server = await serveRepo();
   BASE = server.base;
 }
-const PAGE = `${BASE}/apps/karmolab/index.html`;
+const PAGE = `${BASE}${ARCADE_PAGE}?all=1`;
 const fails = [];
 const check = (name, cond, detail = '') => {
   console.log(`  [${cond ? 'O' : 'X'}] ${name}${cond || !detail ? '' : '. ' + detail}`);
@@ -61,6 +62,7 @@ try {
     };
     window.cancelAnimationFrame = (id) => { realCancel(waiting.get(id)); waiting.delete(id); };
   });
+  await quietArcade(p);
   const res = await p.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
   if (!res || !res.ok()) cantRun = `dev 서버가 안 뜬다 (${PAGE})`;
 } catch (e) {
@@ -85,15 +87,6 @@ const openGame = async (id) => {
     if (over && over.style.display !== 'none') document.querySelector('#acQuit')?.click();
   });
   /* 로비가 돌아올 때까지 기다린다. 판을 끝내고 나오는 길은 놀이마다 몇 백 ms 씩 다르다. */
-  await p.waitForSelector('.ac-banner', { state: 'visible', timeout: 20000 });
-  /* 숨김 게임도 키 입력 회귀 대상이다. 기존 카드의 클릭 핸들러는 dataset을 누를 때 읽으므로
-     테스트에서만 첫 카드를 해당 id로 바꿔 숨김 게임의 상세 화면을 연다. */
-  if (!(await p.locator(`[data-obj="${id}"]`).count())) {
-    await p.evaluate((gameId) => {
-      const card = document.querySelector('[data-obj]');
-      if (card instanceof HTMLElement) card.dataset.obj = gameId;
-    }, id);
-  }
   /* 진열장의 물건을 집으면 시작 단추가 뜬다. 사람이 가는 길 그대로 두 번 누른다. */
   await p.waitForSelector(`[data-obj="${id}"]`, { state: 'visible', timeout: 20000 });
   await p.click(`[data-obj="${id}"]`);
@@ -121,11 +114,8 @@ const openGame = async (id) => {
 };
 
 if (!cantRun) {
-  await p.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-  await p.evaluate(() => {
-    localStorage.setItem('karmolab.arcade.dim', '2d');
-    Toolbox.switchPage('arcade', { stay: true });
-  });
+  await arcadeReady(p, 30000);
+  await p.evaluate(() => localStorage.setItem('karmolab.arcade.dim', '2d'));
   await p.waitForSelector('[data-obj="gomoku"]', { timeout: 30000 });
 
   await openGame('gomoku');
