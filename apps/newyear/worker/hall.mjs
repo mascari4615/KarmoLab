@@ -6,6 +6,8 @@
  *           {t:'c', id, text} 채팅   {t:'no', why, ms} 채팅을 받지 않음 (why 는 link 또는 fast, ms 는 다시 받을 때까지)
  * 이름, 주소, 지난 채팅은 어디에도 저장하지 않음
  */
+import { foul } from './blocked.mjs';
+
 export const MAX_MEMBERS = 300;
 export const MAX_PER_IP = 40; // 회사, 학교, 통신사는 여럿이 주소 하나를 나눠 씀
 export const MAX_TEXT = 60;
@@ -132,6 +134,8 @@ export class Hall {
       const text = cleanText(data.text);
       if (!text) return this.send(ws, { t: 'no', why: 'link' });
       if (!take(m.chat, this.now(), CHAT_BURST, CHAT_PER_SEC)) return this.send(ws, { t: 'no', why: 'fast', ms: Math.ceil(((1 - m.chat.left) / CHAT_PER_SEC) * 1000) });
+      // 보낸 사람에게만 보임. 막혔다고 알리면 고쳐서 다시 씀
+      if (foul(text)) return this.send(ws, { t: 'c', id: m.id, text });
       this.broadcast({ t: 'c', id: m.id, text });
     }
   }

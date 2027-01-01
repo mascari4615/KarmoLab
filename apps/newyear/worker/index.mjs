@@ -8,6 +8,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hall, placeOf } from './hall.mjs';
 import { Lobby } from './lobby.mjs';
+import { closed, foul, VIDEOS } from './blocked.mjs';
 import { HOME, readRoom } from '../src/lib/room.mjs';
 
 const SILENT_MS = 90000; // 화면은 25초마다 ping 을 보냄. 이만큼 조용하면 끊긴 연결
@@ -130,12 +131,13 @@ export default {
     if (url.pathname === '/api/time') return json({ now: Date.now() });
     if (url.pathname === '/api/rooms') {
       const rooms = await env.LOBBY.get(env.LOBBY.idFromName('all'), { locationHint: 'apac' }).list();
-      const shown = rooms.map((x) => ({ ...x, scene: readRoom(x.key, Date.now())?.scene })).filter((x) => x.scene);
-      return json(await Promise.all(shown.map(async ({ key, n, scene }) => (scene.own ? { key, n, title: (await videoInfo(scene.videoId)).title } : { key, n }))));
+      const shown = rooms.map((x) => ({ ...x, room: readRoom(x.key, Date.now()) })).filter((x) => x.room && !closed(x.room));
+      const named = await Promise.all(shown.map(async ({ key, n, room }) => (room.scene.own ? { key, n, title: (await videoInfo(room.scene.videoId)).title } : { key, n })));
+      return json(named.filter((x) => !foul(x.title)));
     }
     if (url.pathname === '/api/video') {
       const id = url.searchParams.get('id') || '';
-      if (!/^[\w-]{11}$/.test(id)) return json({ ok: false });
+      if (!/^[\w-]{11}$/.test(id) || VIDEOS.has(id)) return json({ ok: false });
       return json(await videoInfo(id), 300);
     }
     if (url.pathname === '/api/room') {
@@ -149,7 +151,7 @@ export default {
       }
       if (from !== url.host) return new Response('bad origin', { status: 403 });
       const room = readRoom(url.searchParams.get('r') || HOME, Date.now());
-      if (!room) return new Response('no such room', { status: 404 });
+      if (!room || closed(room)) return new Response('no such room', { status: 404 });
       let res;
       for (let i = 1; i <= FLOORS; i += 1) {
         const name = `${room.key}#${i}`;

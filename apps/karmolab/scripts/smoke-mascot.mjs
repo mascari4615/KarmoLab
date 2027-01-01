@@ -55,8 +55,10 @@ await page.waitForTimeout(1500);
 /* ① 부위가 붙었고 그림은 한 장만 받았다 */
 const partCount = await page.locator('.mdd-av-part').count();
 note(partCount >= 15, `부위가 ${partCount}개뿐이다 (아틀라스나 매니페스트가 안 왔다)`);
-note(imageRequests.length === 1 && imageRequests[0].startsWith('atlas'),
-  `마스코트 그림 요청이 ${imageRequests.length}건이다: ${imageRequests.join(', ')}`);
+/* 같은 그림을 바탕과 가리개가 따로 불러 요청은 여럿. 내려받는 것은 한 번 (2027-01-01 실주소에서 잼: 131KB, 그다음 0) */
+const pictures = [...new Set(imageRequests)];
+note(pictures.length === 1 && pictures[0].startsWith('atlas'),
+  `마스코트 그림이 ${pictures.length}장이다: ${pictures.join(', ')}`);
 
 /* ② 부위마다 다른 칸 */
 const positions = await page.evaluate(() => [...document.querySelectorAll('.mdd-av-part')]
