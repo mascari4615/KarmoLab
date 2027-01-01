@@ -156,6 +156,9 @@ html[data-site="dash"]:not([data-sidebar="rail"]) .myd:has(.bm) > .myd-menu { di
 .bm-chip .bm-lb { font-weight: 700; }
 .bm-chip .bm-n { font-weight: 600; color: var(--bm-text2); }
 .bm-chip:hover { background: var(--bm-soft); }
+/* 뺀 값: 빨간 테두리와 가운데 줄 */
+.bm .bm-chip[data-out], .bm .bm-f[data-out], .bm .bm-nav[data-out] { box-shadow: inset 0 0 0 2px var(--warning); text-decoration: line-through; }
+.bm .bm-f[data-out] .bm-lb, .bm .bm-f[data-out] .bm-n { display: inline; }
 .bm-qbox { flex: 1 1 200px; max-width: 520px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px; background: var(--bm-field); }
 .bm-qbox .bm-mk { width: 24px; height: 24px; }
 .bm .bm-qbox input[type="search"] { flex: 1; min-width: 0; height: 36px; min-height: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--bm-text); font-size: var(--f2); }

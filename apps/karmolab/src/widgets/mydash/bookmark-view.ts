@@ -177,9 +177,9 @@ export type RailData = {
   sort: string;
   sorts: Array<{ key: string; label: string }>;
   scopes: Array<{ key: string; label: string; n: number; on: boolean }>;
-  tags: Array<{ axis: string; label: string; chips: Array<{ key: string; label: string; n: number; on: boolean; /** 사실 카드가 든 덱 */ cards?: boolean; pic?: string }> }>;
+  tags: Array<{ axis: string; label: string; chips: Array<{ key: string; label: string; n: number; on: boolean; out?: boolean; /** 사실 카드가 든 덱 */ cards?: boolean; pic?: string }> }>;
   status: Array<{ key: string; label: string; n: string; zero: boolean; on: boolean }>;
-  srcs: Array<{ key: string; label: string; n: number; on: boolean }>;
+  srcs: Array<{ key: string; label: string; n: number; on: boolean; out?: boolean }>;
   bot: { n: number; on: boolean };
   periods: Array<{ key: string; label: string; on: boolean }>;
 };
@@ -189,12 +189,16 @@ export function toolsHtml(r: RailData): string {
 }
 
 /** 아이콘 버튼. 이름과 건수는 가리키거나 초점이 가면 뜨고, 켜지면 옆에 보임 */
-function iconChip(key: string, label: string, n: string, on: boolean, zero: boolean, icon: string): string {
-  return '<button type="button" class="bm-f" data-chip="' + esc(key) + '" aria-pressed="' + on + '" aria-label="' + esc(label) + ' ' + n + '" data-tip="' + esc(label) + ' ' + n + '"' + (zero && !on ? ' disabled' : '') + '>' +
+/** 뺀 상태의 표시와 읽어 주는 말 */
+const outAttr = (out: boolean): string => (out ? ' data-out' : '');
+const outName = (out: boolean): string => (out ? ' 제외' : '');
+
+function iconChip(key: string, label: string, n: string, on: boolean, zero: boolean, icon: string, out = false): string {
+  return '<button type="button" class="bm-f" data-chip="' + esc(key) + '" aria-pressed="' + on + '"' + outAttr(out) + ' aria-label="' + esc(label) + outName(out) + ' ' + n + '" data-tip="' + esc(label) + outName(out) + ' ' + n + '"' + (zero && !on && !out ? ' disabled' : '') + '>' +
     icon + '<span class="bm-lb">' + esc(label) + '</span><span class="bm-n">' + n + '</span></button>';
 }
-function textChip(key: string, label: string, text: string, n: string, on: boolean): string {
-  return '<button type="button" class="bm-chip" data-chip="' + esc(key) + '" aria-pressed="' + on + '" aria-label="' + esc(label + (n ? ' ' + n : '')) + '"><span class="bm-lb">' + esc(text) + '</span>' + (n ? '<span class="bm-n">' + n + '</span>' : '') + '</button>';
+function textChip(key: string, label: string, text: string, n: string, on: boolean, out = false): string {
+  return '<button type="button" class="bm-chip" data-chip="' + esc(key) + '" aria-pressed="' + on + '"' + outAttr(out) + ' aria-label="' + esc(label + outName(out) + (n ? ' ' + n : '')) + '"><span class="bm-lb">' + esc(text) + '</span>' + (n ? '<span class="bm-n">' + n + '</span>' : '') + '</button>';
 }
 function row(label: string, body: string, cls = ''): string {
   return '<div class="bm-row' + cls + '" role="group" aria-label="' + esc(label) + '"><b>' + esc(label) + '</b><div class="bm-chips">' + body + '</div></div>';
@@ -202,8 +206,8 @@ function row(label: string, body: string, cls = ''): string {
 
 /** 왼쪽 목록: 볼 곳과 덱. 첫 낱말이 같은 덱은 접는 묶음 하나, 낱개는 많은 순 여덟만 보이고 나머지는 "더 보기" */
 export function sideHtml(r: RailData, warn = false, opened: ReadonlySet<string> = new Set()): string {
-  const item = (attr: string, label: string, n: number, on: boolean, sub = false): string =>
-    '<button type="button" class="bm-nav' + (sub ? ' sub' : '') + '" ' + attr + ' aria-pressed="' + on + '"><span>' + esc(label) + '</span><span class="bm-n">' + n + '</span></button>';
+  const item = (attr: string, label: string, n: number, on: boolean, sub = false, out = false): string =>
+    '<button type="button" class="bm-nav' + (sub ? ' sub' : '') + '" ' + attr + ' aria-pressed="' + on + '"' + outAttr(out) + (out ? ' aria-label="' + esc(label) + ' 제외 ' + n + '"' : '') + '><span>' + esc(label) + '</span><span class="bm-n">' + n + '</span></button>';
   const all = (r.tags.find((g) => g.axis === 'deck')?.chips || []).filter((c) => c.key);
   const chips = all.filter((c) => !c.cards);
   const head = (k: string): string => k.split(' ')[0];
@@ -215,7 +219,7 @@ export function sideHtml(r: RailData, warn = false, opened: ReadonlySet<string> 
     '<details class="bm-fgroup" data-g="' + esc(key) + '"' + (hasOn || opened.has(key) ? ' open' : '') + '><summary><span>' + esc(label) + '</span>' + (n ? '<span class="bm-n">' + n + '</span>' : '') + '</summary>' + inner + '</details>';
   /* 가져오기 실패는 조건 목록에 숨기지 않음 */
   /* 카드 덱은 접지 않고 먼저. 그림이 있는 덱은 그 그림으로 */
-  const hand = (c: (typeof all)[number]): string => '<button type="button" class="bm-nav is-hand" data-nav="' + esc(c.key) + '" aria-pressed="' + c.on + '"><span>' + (c.pic ? '<img src="' + esc(c.pic) + '" alt="">' : '') + esc(c.label) + '</span><span class="bm-n">' + c.n + '</span></button>';
+  const hand = (c: (typeof all)[number]): string => '<button type="button" class="bm-nav is-hand" data-nav="' + esc(c.key) + '" aria-pressed="' + c.on + '"' + outAttr(!!c.out) + (c.out ? ' aria-label="' + esc(c.label) + ' 제외 ' + c.n + '"' : '') + '><span>' + (c.pic ? '<img src="' + esc(c.pic) + '" alt="">' : '') + esc(c.label) + '</span><span class="bm-n">' + c.n + '</span></button>';
   let h = warn ? '<button type="button" class="bm-nav bm-navwarn" data-act="convo"><span><span class="bm-wm" aria-hidden="true">!</span> 가져오기 실패</span></button>' : '';
   h += r.scopes.map((s) => item('data-scope="' + s.key + '"', s.label, s.n, s.on && !all.some((c) => c.on))).join('');
   h += '<p class="bm-navh">덱</p>' + all.filter((c) => c.cards).map(hand).join('');
@@ -227,32 +231,32 @@ export function sideHtml(r: RailData, warn = false, opened: ReadonlySet<string> 
     for (const c of list) { const w = rest(c).split(' ')[0]; subs.set(w, [...(subs.get(w) || []), c]); }
     const parts: Array<{ n: number; html: string }> = [];
     for (const [w, sub] of subs) {
-      const leaf = (c: (typeof chips)[number], label: string): string => item('data-nav="' + esc(c.key) + '"', label, c.n, c.on, true);
+      const leaf = (c: (typeof chips)[number], label: string): string => item('data-nav="' + esc(c.key) + '"', label, c.n, c.on, true, c.out);
       if (sub.length < 3) { for (const c of sub) parts.push({ n: c.n, html: leaf(c, rest(c)) }); continue; }
       const inner = [...sub].sort((a, b) => b.n - a.n).map((c) => leaf(c, rest(c) === w ? '기타' : rest(c).slice(w.length + 1))).join('');
-      parts.push({ n: Infinity, html: fold(k + ' ' + w, w, 0, inner, sub.some((c) => c.on)) });
+      parts.push({ n: Infinity, html: fold(k + ' ' + w, w, 0, inner, sub.some((c) => c.on || c.out)) });
     }
-    h += fold(k, k, 0, parts.sort((a, b) => b.n - a.n).map((p) => p.html).join(''), list.some((c) => c.on));
+    h += fold(k, k, 0, parts.sort((a, b) => b.n - a.n).map((p) => p.html).join(''), list.some((c) => c.on || c.out));
   }
   const singles = [...(groups.get('') || [])].sort((a, b) => b.n - a.n);
-  const nav = (c: (typeof chips)[number]): string => item('data-nav="' + esc(c.key) + '"', c.label, c.n, c.on);
+  const nav = (c: (typeof chips)[number]): string => item('data-nav="' + esc(c.key) + '"', c.label, c.n, c.on, false, c.out);
   const rest = singles.slice(8);
   h += singles.slice(0, 8).map(nav).join('');
-  if (rest.length) h += fold('more', '더 보기', rest.length, rest.map(nav).join(''), rest.some((c) => c.on));
+  if (rest.length) h += fold('more', '더 보기', rest.length, rest.map(nav).join(''), rest.some((c) => c.on || c.out));
   return h;
 }
 
 /** 검색 칸 밑에 뜨는 조건 목록. 덱 단추로 열면 덱만 */
 export function railHtml(r: RailData, mode: 'cond' | 'deck'): string {
   const group = (axis: string): RailData['tags'][number] | undefined => r.tags.find((g) => g.axis === axis);
-  const texts = (g: RailData['tags'][number], chips = g.chips): string => chips.map((c) => textChip('t:' + g.axis + ':' + c.key, c.key ? c.label : g.label + ' 없음', c.label, String(c.n), c.on)).join('');
+  const texts = (g: RailData['tags'][number], chips = g.chips): string => chips.map((c) => textChip('t:' + g.axis + ':' + c.key, c.key ? c.label : g.label + ' 없음', c.label, String(c.n), c.on, c.out)).join('');
   const deck = group('deck'), topic = group('topic'), form = group('form');
   if (mode === 'deck') return deck ? row(deck.label, texts(deck)) : '<p class="bm-nothing">덱 없음</p>';
   let h = row('목록', r.scopes.map((s) => textChip('l:' + s.key, s.label, s.label, String(s.n), s.on)).join(''));
-  h += row('출처', r.srcs.map((s) => iconChip('r:' + s.key, s.label, String(s.n), s.on, !s.n, srcMark(s.key))).join('') +
+  h += row('출처', r.srcs.map((s) => iconChip('r:' + s.key, s.label, String(s.n), s.on, !s.n, srcMark(s.key), s.out)).join('') +
     (r.bot.n || r.bot.on ? iconChip('bot', '봇 포함', String(r.bot.n), r.bot.on, false, BOT_MARK) : ''));
   if (form) {
-    h += row(form.label, FORMS.map((k) => ({ k, c: form.chips.find((c) => c.key === k) })).filter((x) => x.c).map(({ k, c }) => c ? iconChip('t:form:' + k, c.label, String(c.n), c.on, !c.n, formMark(k)) : '').join('') +
+    h += row(form.label, FORMS.map((k) => ({ k, c: form.chips.find((c) => c.key === k) })).filter((x) => x.c).map(({ k, c }) => c ? iconChip('t:form:' + k, c.label, String(c.n), c.on, !c.n, formMark(k), c.out) : '').join('') +
       texts(form, form.chips.filter((c) => !FORMS.includes(c.key))), ' is-form');
   }
   h += row('상태', r.status.map((s) => iconChip('s:' + s.key, s.label, s.n, s.on, s.zero, mark(STATUS_MARK[s.key]))).join(''));

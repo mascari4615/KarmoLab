@@ -199,3 +199,44 @@ test('검색어와 거름을 켠 채 새 자료가 오면 조건은 그대로, �
   assert.equal(await page.locator('#bm-q').inputValue(), '새로 온');
   assert.deepEqual(errors, []);
 });
+
+test('태그 칩은 누를 때마다 이것만, 제외, 해제로 돌고 제외는 다시 열어도 남음', async (t) => {
+  const data = { ...summary, data: { items: [
+    item('x1', { axes: { intent: [], topic: ['NSFW'], status: 'unsorted' } }),
+    item('x2', { axes: { intent: [], topic: ['개발'], status: 'unsorted' } }),
+    item('x3', {}),
+  ] } };
+  const { page } = await open(t, { hash: '#bookmarks', data });
+  const ids = () => page.locator('.bm-card').evaluateAll((list) => list.map((c) => c.dataset.id).sort().join());
+  await page.locator('.bm-card').first().waitFor();
+  const chip = page.locator('[data-chip="t:topic:NSFW"]');
+  await page.locator('#bm-q').click();
+  await chip.click();
+  assert.equal(await ids(), 'x1');
+  await chip.click();
+  assert.equal(await ids(), 'card:aaaa1,x2,x3');
+  assert.equal(await chip.getAttribute('data-out'), '');
+  assert.equal(await page.locator('.bm-on').innerText(), 'NSFW 제외\n×');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.reload();
+  await page.locator('.bm-card').first().waitFor();
+  assert.equal(await ids(), 'card:aaaa1,x2,x3');
+  await page.locator('.bm-on').click();
+  assert.equal(await ids(), 'card:aaaa1,x1,x2,x3');
+});
+
+test('NSFW 태그가 달린 카드는 NSFW 덱에 들고, 덱에서 빼면 태그도 빠짐', async (t) => {
+  const data = { ...summary, data: { items: [item('x1', { axes: { intent: [], topic: ['NSFW'], status: 'unsorted' } }), item('x2', {})] } };
+  const nsfwAxes = { key: 'topic', label: '태그', values: [{ key: 'NSFW', label: 'NSFW' }] };
+  axes.axes.push(nsfwAxes);
+  t.after(() => { axes.axes.splice(axes.axes.indexOf(nsfwAxes), 1); });
+  const { page } = await open(t, { hash: '#bookmarks', data });
+  const deck = page.locator('.bm-side [data-nav="NSFW"]');
+  await deck.click();
+  assert.deepEqual(await page.locator('.bm-card').evaluateAll((list) => list.map((c) => c.dataset.id)), ['x1']);
+  await page.locator('.bm-card [data-open]').first().click();
+  await page.locator('[data-tag="deck"][data-value="NSFW"]').click();
+  assert.equal(await page.locator('[data-tag="topic"][data-value="NSFW"]').getAttribute('aria-pressed'), 'false');
+  await page.locator('[data-tag="topic"][data-value="NSFW"]').click();
+  assert.equal(await page.locator('[data-tag="deck"][data-value="NSFW"]').getAttribute('aria-pressed'), 'true');
+});

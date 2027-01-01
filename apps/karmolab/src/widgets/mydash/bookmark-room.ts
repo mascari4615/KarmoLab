@@ -25,12 +25,14 @@ import { TAG_AXES } from './bookmark-room-types';
 import type { RoomItem, RoomModel, TagAxis, Tagging } from './bookmark-room-types';
 import { createPicker } from './bookmark-pick';
 import { createGrid } from './bookmark-room-grid';
-import { activeFilters, compareItems, DEFAULT_SCOPE, inScope, isScope, matchItem, noTags, oneDeck, railData, SORTS, stripChips } from './bookmark-room-data';
-import type { Scope, Status } from './bookmark-room-data';
+import { activeFilters, compareItems, DEFAULT_SCOPE, inScope, isScope, matchItem, cycleChip, noOut, noTags, oneDeck, readOut, railData, SORTS, stripChips } from './bookmark-room-data';
+import type { OutAxis, OutFilter, Scope, Status } from './bookmark-room-data';
 
 const SORT_KEY = 'karmolab.mydash.bm.sort';
 const LOOK_KEY = 'karmolab.mydash.bm.look';
 const SCOPE_KEY = 'karmolab.mydash.bm.scope';
+/** 빼고 보는 값. 다음에 열어도 남음 (기기마다) */
+const OUT_KEY = 'karmolab.mydash.bm.out';
 /** PC 에서 필터 판을 접어 둠, 상세를 화면 가득 봄 */
 const WIDE_KEY = 'karmolab.mydash.bm.wide';
 const ROOM = 'bookmarks';
@@ -46,6 +48,11 @@ function savedScope(): Scope {
   return DEFAULT_SCOPE;
 }
 
+function savedOut(): OutFilter {
+  try { return readOut(localStorage.getItem(OUT_KEY)); } catch { return noOut(); }
+}
+function saveOut(out: OutFilter): void { try { localStorage.setItem(OUT_KEY, JSON.stringify(out)); } catch { /* 저장 막힘 */ } }
+
 function flag(key: string): boolean { try { return localStorage.getItem(key) === '1'; } catch { return false; } }
 function setFlag(key: string, on: boolean): void { try { localStorage.setItem(key, on ? '1' : ''); } catch { /* 저장 막힘 */ } }
 const isPhone = (): boolean => window.innerWidth <= 640;
@@ -58,7 +65,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   /** 사용자가 고른 목록. 줄의 칩이나 날짜 주소가 잠깐 모두 보기로 바꿔도 조건이 풀리면 여기로 */
   let homeScope = savedScope();
   const S = {
-    scope: homeScope, tags: noTags(),
+    scope: homeScope, tags: noTags(), out: savedOut(),
     status: [] as Status[], src: [] as string[], bot: false, botOnly: false, range: null as [string, string] | null, cyc: 0, q: '', qRaw: '',
     sort: 'new' as (typeof SORTS)[number], date: today, dateSet: false, cur: '', open: '', pushed: false, /** 상세를 열기 전 주소의 날짜 */ backTo: '', limit: FIRST_LIMIT,
     /** 덱 하나를 적힌 차례대로 볼지. 다른 정렬을 고르면 꺼짐 */ byDeck: true, deckView: '' as '' | 'on' | 'off',
@@ -602,8 +609,10 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (at >= 0) on.splice(at, 1); else on.push(value);
   }
   const toggleTag = (axis: TagAxis, value: string): void => toggleIn(S.tags[axis], value);
+  const cycleTag = (axis: TagAxis, value: string, single = false): void => cycleChip(S.tags[axis], S.out[axis], value, single);
   /** 조건이 바뀐 뒤 처음부터 다시 */
   function refilter(): void {
+    saveOut(S.out);
     if (!S.src.length && !S.range) S.scope = homeScope;
     S.limit = FIRST_LIMIT; S.cur = ''; S.keep.clear(); picker.clear();
     paintAll();
@@ -628,13 +637,17 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     else if (key.startsWith('s:')) toggleIn(S.status, key.slice(2) as Status);
     else if (key.startsWith('r:')) toggleIn(S.src, key.slice(2));
     else if (key === 'range') dropRange();
+    else if (key.startsWith('x:')) {
+      const rest = key.slice(2), at = rest.indexOf(':');
+      toggleIn(S.out[rest.slice(0, at) as OutAxis], rest.slice(at + 1));
+    }
     else { const t = tagKey(key.slice(2)); if (t) toggleTag(...t); }
     refilter();
     /* 끈 버튼은 사라지므로 다음 조건으로, 없으면 선택 버튼으로 */
     fbarEl.querySelector<HTMLElement>('.bm-on, [data-pa="start"]')?.focus({ preventScroll: true });
   }
   function resetFilters(): void {
-    S.scope = homeScope; S.tags = noTags();
+    S.scope = homeScope; S.tags = noTags(); S.out = noOut(); saveOut(S.out);
     S.status = []; S.range = null; S.src = []; S.bot = false; S.botOnly = false; S.cyc = 0; S.limit = FIRST_LIMIT; S.keep.clear(); S.cur = '';
     setQuery('', true);
     if (S.dateSet) { S.dateSet = false; S.date = today; writeHashParts(urlParts(), 'replace'); }
@@ -657,10 +670,10 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const v = key.slice(2);
     if (key.indexOf('c:') === 0) { dropRange(); S.cyc = Number(v); S.range = cycleRange(S.cyc, today); }
     else if (key.indexOf('l:') === 0) setScope(v as Scope);
-    else if (key.indexOf('t:') === 0) { const t = tagKey(v); if (t) toggleTag(...t); }
+    else if (key.indexOf('t:') === 0) { const t = tagKey(v); if (t) cycleTag(...t); }
     else if (key === 'bot') { if (S.botOnly) clearSrc(); S.bot = !S.bot; }
     else if (key.indexOf('s:') === 0) toggleIn(S.status, v as Status);
-    else if (key.indexOf('r:') === 0) { if (S.botOnly) clearSrc(); toggleIn(S.src, v); }
+    else if (key.indexOf('r:') === 0) { if (S.botOnly) clearSrc(); cycleChip(S.src, S.out.src, v); }
     refilter();
   }
   function move(dir: number): void {
@@ -715,11 +728,10 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (t.dataset.arr) return arrClick(t.dataset.arr);
     if (t.dataset.chip) return chipClick(t.dataset.chip);
     if (t.dataset.scope) { S.tags.deck = []; return chipClick('l:' + t.dataset.scope); }
-    /* 왼쪽 덱은 하나만 고름. Ctrl, Shift 를 누르면 더함. 다시 누르면 풀림 */
+    /* 왼쪽 덱은 하나만 고름. Ctrl, Shift 를 누르면 더함. 다시 누르면 빼고, 또 누르면 풀림 */
     if (t.dataset.nav !== undefined) {
       const k = t.dataset.nav;
-      if (e.ctrlKey || e.metaKey || e.shiftKey) toggleTag('deck', k);
-      else S.tags.deck = S.tags.deck.length === 1 && S.tags.deck[0] === k ? [] : [k];
+      cycleTag('deck', k, !(e.ctrlKey || e.metaKey || e.shiftKey));
       openPanel('');
       return refilter();
     }

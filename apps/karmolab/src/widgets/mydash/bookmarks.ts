@@ -47,7 +47,7 @@ import type { TagGroup } from './bookmark-detail';
 (function (): void {
   'use strict';
 
-  type AxisValue = { key: string; label?: string; hint?: string; retired?: boolean };
+  type AxisValue = { key: string; label?: string; hint?: string; retired?: boolean; /** 옛 이름 */ aliases?: string[] };
   type Axis = {
     key: string;
     label?: string;
@@ -127,7 +127,7 @@ import type { TagGroup } from './bookmark-detail';
     /** 항목 id 또는 `bundle:<묶음 열쇠>` */
     target: string;
     intent?: string[];
-    /** 주제 (성인 등). tag 이벤트에 실린다. 사용자 2026-09-19: 화면에서 분류를 못 하잖아 */
+    /** 주제 (NSFW 등). tag 이벤트에 실린다. 사용자 2026-09-19: 화면에서 분류를 못 하잖아 */
     topic?: string[];
     deck?: string[];
     domain?: string | null;
@@ -179,6 +179,8 @@ import type { TagGroup } from './bookmark-detail';
   const FILTER_AXES = ['intent', 'domain', 'form', 'topic'];
   /** 이벤트로 바뀌는 축. 값 목록은 axes.json 정의 전부 (0건이어도 칩을 세움) */
   const STATE_AXES = ['status', 'priority'];
+  /** 덱으로도 보이는 태그. 덱과 태그가 한 몸: 한쪽에서 넣고 빼면 다른 쪽도 */
+  const DECK_TOPIC = 'NSFW';
   /** 시트에서 고를 수 있는 생애주기. unsorted 와 tagged 는 사람이 직접 고르는 값 아님 */
   const PICKABLE_STATUS = ['opened', 'promoted', 'dropped'];
   /** 기본 목록에서 뺄 생애주기. 아카이브 무한 증식 방지, 필터로 켜야 보임 */
@@ -595,6 +597,11 @@ import type { TagGroup } from './bookmark-detail';
       }
       return value;
     }
+    /** 이름이 바뀐 값은 새 이름으로 (옛 이벤트는 고쳐 쓰지 않음) */
+    function valueName(axisKey: string, value: string): string {
+      const renamed = (axisByKey.get(axisKey)?.values || []).find((v) => v?.aliases?.includes(value));
+      return renamed ? renamed.key : value;
+    }
     /** `now` 상한. axes.json 의 값이 있으면 그것, 없으면 8 */
     function nowCap(): number {
       const a = axisByKey.get('priority');
@@ -642,7 +649,7 @@ import type { TagGroup } from './bookmark-detail';
       } else if (ev.type === 'tag') {
         if (Array.isArray(ev.intent)) s.intent = ev.intent.filter((x) => typeof x === 'string');
         if (Array.isArray(ev.topic)) {
-          s.topic = ev.topic.filter((x) => typeof x === 'string');
+          s.topic = [...new Set(ev.topic.filter((x) => typeof x === 'string').map((x) => valueName('topic', x)))];
           if (s.topic.length) s.topicByUser = true;
         }
         if (ev.domain !== undefined) s.domain = typeof ev.domain === 'string' ? ev.domain : null;
@@ -679,6 +686,8 @@ import type { TagGroup } from './bookmark-detail';
         const extra = [...s.intent.map((v) => valueLabel('intent', v)), ...(s.domain ? [valueLabel('domain', s.domain)] : [])];
         s.deck = [...new Set([...s.deck, ...extra])];
       }
+      s.deck = s.deck.filter((d) => d !== DECK_TOPIC);
+      if (s.topic.includes(DECK_TOPIC)) s.deck.push(DECK_TOPIC);
       return s;
     }
 
@@ -920,8 +929,15 @@ import type { TagGroup } from './bookmark-detail';
       const s = it ? stateOf(it) : null;
       const same = (a: string[], b: string[]): boolean => a.length === b.length && a.every((v) => b.indexOf(v) >= 0);
       const outs: Outgoing[] = [];
-      if (!s || !same(s.intent, tag.intent) || !same(s.topic, tag.topic) || s.domain !== tag.domain) outs.push(makeEvent('tag', id, { intent: tag.intent, topic: tag.topic, domain: tag.domain }));
-      if (!s || !same(s.deck, tag.deck)) outs.push(makeEvent('deck', id, { deck: tag.deck }));
+      /* 덱과 태그 중 바뀐 쪽을 따름. 덱 이벤트에는 안 적음 */
+      const was = !!s && s.topic.includes(DECK_TOPIC);
+      const inDeck = tag.deck.includes(DECK_TOPIC), inTopic = tag.topic.includes(DECK_TOPIC);
+      const want = inDeck !== was ? inDeck : inTopic;
+      const topic = [...tag.topic.filter((v) => v !== DECK_TOPIC), ...(want ? [DECK_TOPIC] : [])];
+      const plain = (list: string[]): string[] => list.filter((v) => v !== DECK_TOPIC);
+      const deck = plain(tag.deck);
+      if (!s || !same(s.intent, tag.intent) || !same(s.topic, topic) || s.domain !== tag.domain) outs.push(makeEvent('tag', id, { intent: tag.intent, topic, domain: tag.domain }));
+      if (!s || !same(plain(s.deck), deck)) outs.push(makeEvent('deck', id, { deck }));
       return outs;
     }
     function judgeOut(id: string, e: JudgeEvent): Outgoing {

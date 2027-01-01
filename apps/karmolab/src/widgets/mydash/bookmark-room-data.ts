@@ -30,14 +30,44 @@ export const noTags = (): TagFilter => ({ deck: [], topic: [], form: [] });
 /** 그 칸에 값이 하나도 없는 항목을 고르는 값 */
 export const NONE = '';
 
+/** 빼고 볼 값. 칸은 고르기와 같고 출처가 더 있음 */
+export type OutAxis = TagAxis | 'src';
+export const OUT_AXES: readonly OutAxis[] = [...TAG_AXES, 'src'];
+export type OutFilter = Record<OutAxis, string[]>;
+export const noOut = (): OutFilter => ({ deck: [], topic: [], form: [], src: [] });
+export function readOut(raw: string | null): OutFilter {
+  const out = noOut();
+  try {
+    const saved = JSON.parse(raw || '{}') as Partial<Record<OutAxis, unknown>>;
+    for (const axis of OUT_AXES) {
+      const list = saved?.[axis];
+      if (Array.isArray(list)) out[axis] = list.filter((v): v is string => typeof v === 'string');
+    }
+  } catch { /* 깨진 저장값 */ }
+  return out;
+}
+/** 한 번 누르면 이것만, 두 번 누르면 빼고, 세 번 누르면 해제. `single` 은 칸에서 하나만 고르는 목록 */
+export function cycleChip(want: string[], out: string[], value: string, single = false): void {
+  const at = out.indexOf(value);
+  if (at >= 0) { out.splice(at, 1); return; }
+  const on = want.indexOf(value);
+  if (on >= 0) { want.splice(on, 1); out.push(value); return; }
+  if (single) want.length = 0;
+  want.push(value);
+}
+const valuesOf = (m: RoomModel, it: RoomItem, axis: OutAxis): string[] => {
+  const have = axis === 'src' ? [it.src || ''] : m.tagsOf(it, axis);
+  return have.length ? have : [NONE];
+};
+
 export type RoomFilter = {
-  scope: Scope; tags: TagFilter;
+  scope: Scope; tags: TagFilter; out: OutFilter;
   status: Status[]; src: string[]; bot: boolean; botOnly: boolean; range: [string, string] | null; cyc: number;
   /** 카드 덱 하나를 고름. `on` 이면 덱 파일에 적힌 차례, `off` 면 다른 정렬을 고른 것 */
   deckView: '' | 'on' | 'off';
   q: string; qRaw: string; sort: (typeof SORTS)[number]; keep: Set<string>; date: string;
 };
-type Dim = 'bot' | 'scope' | 'src' | 'range' | 'q' | 'status' | TagAxis;
+type Dim = 'out' | 'bot' | 'scope' | 'src' | 'range' | 'q' | 'status' | TagAxis;
 
 function statusOk(m: RoomModel, f: RoomFilter, it: RoomItem): boolean {
   if (!f.status.length) return true;
@@ -52,6 +82,8 @@ function failing(m: RoomModel, f: RoomFilter, it: RoomItem): Dim | '' | null {
   let bad: Dim | '' = '';
   /** 안 맞는 칸을 적음. 두 번째면 true */
   const miss = (d: Dim): boolean => { if (bad) return true; bad = d; return false; };
+  /* 빼기는 방금 누른 카드에도 걸림 */
+  if (OUT_AXES.some((axis) => f.out[axis].length > 0 && valuesOf(m, it, axis).some((v) => f.out[axis].includes(v))) && miss('out')) return null;
   if (!kept && (f.botOnly ? !bot : bot && !f.bot) && miss('bot')) return null;
   if (!inScope(f.scope, it.src) && miss('scope')) return null;
   /* 원본 문서는 카드가 아니라서 "문서" 를 켜거나 찾을 때만 */
@@ -104,6 +136,10 @@ export function activeFilters(m: RoomModel, f: RoomFilter): Array<{ key: string;
   const out: Array<{ key: string; label: string }> = [];
   if (f.q) out.push({ key: 'q', label: '검색 ' + f.qRaw.trim() });
   for (const axis of TAG_AXES) for (const v of f.tags[axis]) out.push({ key: 't:' + axis + ':' + v, label: v === NONE ? m.axisLabel(axis) + ' 없음' : m.tagLabel(axis, v) });
+  for (const axis of OUT_AXES) for (const v of f.out[axis]) {
+    const name = axis === 'src' ? SRC_NAME[v] || v : v === NONE ? m.axisLabel(axis) + ' 없음' : m.tagLabel(axis, v);
+    out.push({ key: 'x:' + axis + ':' + v, label: name + ' 제외' });
+  }
   if (f.botOnly) out.push({ key: 'src', label: '봇' });
   else for (const s of f.src) out.push({ key: 'r:' + s, label: SRC_NAME[s] || s });
   if (f.bot && !f.botOnly) out.push({ key: 'bot', label: '봇 포함' });
@@ -126,13 +162,23 @@ export function railData(m: RoomModel, f: RoomFilter, pics = false): RailData {
   for (const it of m.items) {
     if (!it.doc) for (const v of m.tagsOf(it, 'deck')) {
       own.add(v);
-      if (it.fact && !hands.get(v)) hands.set(v, it.images?.length && !it.old ? it : null);
+      const hidden = OUT_AXES.some((axis) => axis !== 'deck' && valuesOf(m, it, axis).some((x) => f.out[axis].includes(x)));
+      if (it.fact && !hands.get(v)) hands.set(v, it.images?.length && !it.old && !hidden ? it : null);
     }
     const pressed = pressedOf(m.stateOf(it));
     if (pressed.includes('now')) nowAll++;
     for (const v of m.tagsOf(it, 'form')) forms.add(v);
     const bad = failing(m, f, it);
     if (bad === null) continue;
+    /* 뺀 값의 숫자는 그 값 때문에 가려진 건수 */
+    if (bad === 'out') {
+      for (const axis of TAG_AXES) for (const v of valuesOf(m, it, axis)) if (f.out[axis].includes(v)) {
+        const counts = byTag.get(axis) as Map<string, number>;
+        counts.set(v, (counts.get(v) || 0) + 1);
+      }
+      if (f.out.src.includes(it.src || '')) bySrc[it.src || ''] = (bySrc[it.src || ''] || 0) + 1;
+      continue;
+    }
     if (isBotItem(it) && (!bad || bad === 'bot')) bots++;
     if (!bad || bad === 'scope') { scope.all++; scope[it.src === 'kakao-group' ? 'collected' : 'personal']++; }
     if (!bad || bad === 'src') bySrc[it.src || ''] = (bySrc[it.src || ''] || 0) + 1;
@@ -146,20 +192,20 @@ export function railData(m: RoomModel, f: RoomFilter, pics = false): RailData {
   }
   const tags = TAG_AXES.map((axis) => {
     const counts = byTag.get(axis) as Map<string, number>;
-    const keys = new Set([...counts.keys(), ...f.tags[axis], ...(axis === 'form' ? forms : [])]);
+    const keys = new Set([...counts.keys(), ...f.tags[axis], ...f.out[axis], ...(axis === 'form' ? forms : [])]);
     keys.delete(NONE);
-    const chips: RailData['tags'][number]['chips'] = [...keys].filter((v) => axis !== 'deck' || own.has(v) || f.src.includes('doc') || f.tags.deck.includes(v))
-      .map((v) => { const it = axis === 'deck' && pics ? hands.get(v) : null; return { key: v, label: m.tagLabel(axis, v), n: counts.get(v) || 0, on: f.tags[axis].includes(v), cards: axis === 'deck' && hands.has(v), pic: it ? m.pic(it)?.url : '' }; })
+    const chips: RailData['tags'][number]['chips'] = [...keys].filter((v) => axis !== 'deck' || own.has(v) || f.src.includes('doc') || f.tags.deck.includes(v) || f.out.deck.includes(v))
+      .map((v) => { const it = axis === 'deck' && pics ? hands.get(v) : null; return { key: v, label: m.tagLabel(axis, v), n: counts.get(v) || 0, on: f.tags[axis].includes(v), out: f.out[axis].includes(v), cards: axis === 'deck' && hands.has(v), pic: it ? m.pic(it)?.url : '' }; })
       .sort((a, b) => Number(!!b.cards) - Number(!!a.cards) || (a.cards ? 0 : b.n - a.n) || a.label.localeCompare(b.label));
-    const none = { key: NONE, label: '없음', n: counts.get(NONE) || 0, on: f.tags[axis].includes(NONE) };
-    if (none.on || (chips.length && none.n)) chips.push(none);
+    const none = { key: NONE, label: '없음', n: counts.get(NONE) || 0, on: f.tags[axis].includes(NONE), out: f.out[axis].includes(NONE) };
+    if (none.on || none.out || (chips.length && none.n)) chips.push(none);
     return { axis, label: m.axisLabel(axis), chips };
   }).filter((g) => g.chips.length);
   return { sort: f.deckView === 'on' ? 'deck' : f.sort, sorts: [...(f.deckView ? [{ key: 'deck', label: '덱 순서' }] : []), ...SORTS.map((k) => ({ key: k, label: SORT_LABEL[k] }))],
     scopes: SCOPES.map(([key, label]) => ({ key, label, n: scope[key], on: f.scope === key })), tags,
     /* OK 부터 비추는 그렇게 정한 카드가 있을 때만 */
     status: STATUS_ROWS.filter(([key]) => !MARKS.includes(key as Mark) || status[key] || f.status.includes(key)).map(([key, label]) => ({ key, label, n: key === 'now' ? nowAll + '/' + m.nowCap() : String(status[key]), zero: !status[key], on: f.status.includes(key) })),
-    srcs: Object.keys(SRC_NAME).filter((k) => inScope(f.scope, k) || f.src.includes(k)).map((k) => ({ key: k, label: SRC_NAME[k], n: bySrc[k] || 0, on: !f.botOnly && f.src.includes(k) })),
+    srcs: Object.keys(SRC_NAME).filter((k) => inScope(f.scope, k) || f.src.includes(k) || f.out.src.includes(k)).map((k) => ({ key: k, label: SRC_NAME[k], n: bySrc[k] || 0, on: !f.botOnly && f.src.includes(k), out: f.out.src.includes(k) })),
     bot: { n: bots, on: f.bot },
     periods: CYCLE_DAYS.map((_, i) => ({ key: String(i), label: cycleLabel(i), on: i ? !!f.range && f.cyc === i : !f.range })) };
 }
