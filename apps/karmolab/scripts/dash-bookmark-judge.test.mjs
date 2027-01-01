@@ -54,29 +54,32 @@ test('옛 링크, 봇 링크, X 가 아닌 다른 출처는 대기가 아니다'
   assert.equal(J.isPending(link({ src: 'x' }), state()), false);
 });
 
-test('판정 한 번: 지금과 곧과 언젠가는 우선순위 이벤트 하나, 버림은 상태 이벤트', () => {
+test('판정 셋: 좋아와 아님은 verdict, 지금은 priority', () => {
+  assert.deepEqual(J.planJudge(state(), 'like'), [{ type: 'verdict', verdict: 'ok' }]);
+  assert.deepEqual(J.planJudge(state(), 'no'), [{ type: 'verdict', verdict: 'no' }]);
   assert.deepEqual(J.planJudge(state(), 'now'), [{ type: 'priority', priority: 'now' }]);
-  assert.deepEqual(J.planJudge(state(), 'soon'), [{ type: 'priority', priority: 'soon' }]);
-  assert.deepEqual(J.planJudge(state(), 'someday'), [{ type: 'priority', priority: 'someday' }]);
-  assert.deepEqual(J.planJudge(state(), 'drop'), [{ type: 'status', status: 'dropped' }]);
 });
 
-test('같은 판정을 다시 누르면 취소되고 대기로 돌아간다', () => {
+test('같은 판정을 다시 누르면 취소', () => {
+  assert.deepEqual(J.planJudge(state({ verdict: 'ok' }), 'like'), [{ type: 'verdict', verdict: null }]);
   assert.deepEqual(J.planJudge(state({ priority: 'now' }), 'now'), [{ type: 'priority', priority: null }]);
-  assert.deepEqual(J.planJudge(state({ status: 'dropped' }), 'drop'), [{ type: 'status', status: 'unsorted' }]);
-  assert.deepEqual(J.planJudge(state({ status: 'dropped', tagged: true }), 'drop'), [{ type: 'status', status: 'tagged' }]);
+  assert.deepEqual(J.planJudge(state({ status: 'dropped', tagged: true }), 'no'), [{ type: 'status', status: 'tagged' }]);
 });
 
-test('판정을 바꾸면 이전 판정이 남지 않는다', () => {
-  assert.deepEqual(J.planJudge(state({ priority: 'now' }), 'drop'), [{ type: 'priority', priority: null }, { type: 'status', status: 'dropped' }]);
-  assert.deepEqual(J.planJudge(state({ status: 'dropped' }), 'soon'), [{ type: 'priority', priority: 'soon' }, { type: 'status', status: 'unsorted' }]);
+test('좋아와 아님은 서로 바꾸고, 지금은 아님과 같이 못 켬', () => {
+  assert.deepEqual(J.planJudge(state({ verdict: 'ok' }), 'no'), [{ type: 'verdict', verdict: 'no' }]);
+  assert.deepEqual(J.planJudge(state({ priority: 'now' }), 'no'), [{ type: 'priority', priority: null }, { type: 'verdict', verdict: 'no' }]);
+  assert.deepEqual(J.planJudge(state({ verdict: 'no' }), 'now'), [{ type: 'priority', priority: 'now' }, { type: 'verdict', verdict: null }]);
+  assert.deepEqual(J.pressedOf(state({ priority: 'now', verdict: 'ok' })), ['like', 'now']);
 });
 
-test('판정 이름은 버림이 우선순위보다 앞선다', () => {
-  assert.equal(J.judgeOf(state()), null);
-  assert.equal(J.judgeOf(state({ priority: 'soon' })), 'soon');
-  assert.equal(J.judgeOf(state({ priority: 'now', status: 'dropped' })), 'drop');
-  assert.equal(J.judgeOf(state({ priority: 'mystery' })), null);
+test('옛 기록: 개추는 좋아, 비추와 버림은 아님, 곧과 언젠가는 안 보임', () => {
+  assert.deepEqual(J.pressedOf(state({ vote: 'up' })), ['like']);
+  assert.deepEqual(J.pressedOf(state({ vote: 'down' })), ['no']);
+  assert.deepEqual(J.pressedOf(state({ status: 'dropped', verdict: 'ok' })), ['no']);
+  assert.deepEqual(J.pressedOf(state({ priority: 'soon' })), []);
+  assert.deepEqual(J.planJudge(state({ vote: 'up' }), 'like'), [{ type: 'vote', vote: null }]);
+  assert.deepEqual(J.planJudge(state({ vote: 'down' }), 'like'), [{ type: 'verdict', verdict: 'ok' }, { type: 'vote', vote: null }]);
 });
 
 test('되돌리기는 달라진 칸만 이전 값으로 돌리는 이벤트를 낸다', () => {
@@ -92,7 +95,7 @@ test('지금 8칸 상한: 이미 지금인 것은 세지 않고 새로 지금이
   assert.equal(J.nowBlocked(state({ priority: 'now' }), 'now', 8, 8), false);
   assert.equal(J.nowBlocked(state(), 'now', 7, 8), false);
   assert.equal(J.nowBlocked(state(), 'now', 8, 8), true);
-  assert.equal(J.nowBlocked(state(), 'soon', 8, 8), false);
+  assert.equal(J.nowBlocked(state(), 'like', 8, 8), false);
 });
 
 test('생성기가 접은 항목: status 가 tagged 면 사람이 분류한 것이라 새 링크도 대기가 아니다', () => {
@@ -114,20 +117,12 @@ test('날짜 검사는 13월 같은 없는 날짜를 던지지 않고 거절한�
   assert.equal(J.validDay('abc'), false);
 });
 
-test('OK 와 아님은 서로 바뀌고, 개추와 비추는 따로. 같은 것을 다시 누르면 풀림', () => {
-  assert.deepEqual(J.planJudge(state(), 'ok'), [{ type: 'verdict', verdict: 'ok' }]);
-  assert.deepEqual(J.planJudge(state({ verdict: 'ok', vote: 'down' }), 'no'), [{ type: 'verdict', verdict: 'no' }]);
-  assert.deepEqual(J.planJudge(state({ verdict: 'ok' }), 'ok'), [{ type: 'verdict', verdict: null }]);
-  assert.deepEqual(J.planJudge(state({ vote: 'up' }), 'up'), [{ type: 'vote', vote: null }]);
-  assert.deepEqual(J.pressedOf(state({ priority: 'now', verdict: 'no', vote: 'up' })), ['now', 'no', 'up']);
-  assert.deepEqual(J.planRestore(state({ verdict: 'no', vote: 'up' }), state({ verdict: 'ok' })), [{ type: 'verdict', verdict: 'ok' }, { type: 'vote', vote: null }]);
-});
-
-test('사실 카드에서 대기는 AI 해석뿐. 개추로는 안 풀리고 OK 나 아님으로 풀림', () => {
+test('사실 카드에서 대기는 AI 해석뿐. 좋아나 아님으로 풀림', () => {
   assert.equal(J.isPending({ fact: true }, state()), true);
-  assert.equal(J.isPending({ fact: true }, state({ vote: 'up' })), true);
+  assert.equal(J.isPending({ fact: true }, state({ priority: 'now' })), true);
+  assert.equal(J.isPending({ fact: true }, state({ vote: 'up' })), false);
   assert.equal(J.isPending({ fact: true }, state({ verdict: 'no' })), false);
   assert.equal(J.isPending({ fact: true, said: true, src: 'memo', addedAt: '2026-12-31' }, state()), false);
   assert.equal(J.isPending({ fact: true, old: true }, state()), false);
-  assert.equal(J.isPending(link(), state({ verdict: 'ok' })), false, '링크도 OK 를 정하면 대기가 풀림');
+  assert.equal(J.isPending(link(), state({ verdict: 'ok' })), false, '링크도 좋아를 누르면 대기가 풀림');
 });

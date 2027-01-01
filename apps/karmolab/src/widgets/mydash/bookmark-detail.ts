@@ -98,7 +98,7 @@ export function detailParts(d: DetailData, wide: boolean): Record<DetailPart, st
     info += '<p class="bm-hint" role="status">' + esc(d.preview.message) + '</p><button type="button" class="bm-btn" data-act="x-preview"' + (d.preview.busy ? ' disabled' : '') + '>미리보기 다시 가져오기</button>';
   }
   return {
-    top: topHtml(wide, d.link), media: mediaHtml(d), judge: judgeBig(d.pressed, d.fact), info, convo: d.convo, tags: tagsHtml(d.tags, d.decks, d.deckAdd),
+    top: topHtml(wide, d.link), media: mediaHtml(d), judge: judgeBig(d.pressed), info, convo: d.convo, tags: tagsHtml(d.tags, d.decks, d.deckAdd),
     /* 편집기가 들어갈 자리. 글자가 같아야 다시 안 그려 편집 중인 내용이 남음 */
     body: '<div class="bm-doc" data-body="' + esc(d.id) + '" aria-label="본문"></div>',
   };

@@ -4,19 +4,19 @@
  * bookmark-room.ts 가 쥔 상태 `S` 중 거르기에 쓰는 칸만 `RoomFilter` 로 받음
  * 조건은 칸 (목록, 주제, 출처, 상태 등) 끼리는 모두 맞아야 하고, 한 칸 안에서 고른 것끼리는 하나만 맞으면 됨
  */
-import { isBotItem, judgeOf, MARKS, pressedOf } from './bookmark-judge';
+import { isBotItem, PRESSES, pressedOf } from './bookmark-judge';
 import { ARRIVALS, CYCLE_DAYS, cycleLabel, dayOf } from './bookmark-days';
 import { TAG_AXES } from './bookmark-room-types';
 import type { RoomItem, RoomModel, TagAxis } from './bookmark-room-types';
-import type { Mark } from './bookmark-judge';
+import type { Press } from './bookmark-judge';
 import { JUDGE_NAME, SRC_NAME } from './bookmark-view';
 import type { RailData, StripData } from './bookmark-view';
 
 /** 고른 상태가 없으면 전체 (새로 들어온 순 열람이 기본, 판정 대기는 눌러서 고름) */
-export type Status = 'pending' | 'now' | 'soon' | 'someday' | 'drop' | Mark;
-export const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ['now', '지금'], ['soon', '곧'], ['someday', '언젠가'], ['drop', '버림'], ...MARKS.map((k): [Status, string] => [k, JUDGE_NAME[k]])];
+export type Status = 'pending' | Press;
+export const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ...PRESSES.map((k): [Status, string] => [k, JUDGE_NAME[k]])];
 export const SORTS = ['new', 'old', 'title', 'priority'] as const;
-export const SORT_LABEL = { new: '최신순', old: '오래된순', title: '이름순', priority: '우선순위순' };
+export const SORT_LABEL = { new: '최신순', old: '오래된순', title: '이름순', priority: '판정순' };
 
 /** 내 북마크는 단체방 수집 링크를 뺀 나머지 (단체방이 전체의 3/4 이고 태그가 거의 없음) */
 export type Scope = 'personal' | 'collected' | 'all';
@@ -104,7 +104,7 @@ export function matchItem(m: RoomModel, f: RoomFilter, it: RoomItem): boolean {
   return failing(m, f, it) === '';
 }
 
-const RANK: Record<string, number> = { now: 0, soon: 1, someday: 2, drop: 4 };
+const RANK: Record<Press, number> = { now: 0, like: 1, no: 3 };
 export function compareItems(m: RoomModel, f: RoomFilter, a: RoomItem, b: RoomItem): number {
   if (!a.doc !== !b.doc) return a.doc ? 1 : -1;
   if (f.deckView === 'on') {
@@ -113,7 +113,8 @@ export function compareItems(m: RoomModel, f: RoomFilter, a: RoomItem, b: RoomIt
   }
   if (f.sort === 'title') return m.title(a).localeCompare(m.title(b), undefined, { numeric: true }) || a.id.localeCompare(b.id);
   if (f.sort === 'priority') {
-    const rank = (it: RoomItem): number => RANK[judgeOf(m.stateOf(it)) || ''] ?? 3;
+    /* 지금, 좋아, 판정 없음, 아님 차례 */
+    const rank = (it: RoomItem): number => Math.min(...pressedOf(m.stateOf(it)).map((k) => RANK[k]), 2) + (pressedOf(m.stateOf(it)).includes('no') ? 1 : 0);
     if (rank(a) !== rank(b)) return rank(a) - rank(b);
   }
   /* 들어온 날이 없는 항목은 날짜 정렬 끝 (섞이면 앞 날짜의 것처럼 보임) */
@@ -203,8 +204,7 @@ export function railData(m: RoomModel, f: RoomFilter, pics = false): RailData {
   }).filter((g) => g.chips.length);
   return { sort: f.deckView === 'on' ? 'deck' : f.sort, sorts: [...(f.deckView ? [{ key: 'deck', label: '덱 순서' }] : []), ...SORTS.map((k) => ({ key: k, label: SORT_LABEL[k] }))],
     scopes: SCOPES.map(([key, label]) => ({ key, label, n: scope[key], on: f.scope === key })), tags,
-    /* OK 부터 비추는 그렇게 정한 카드가 있을 때만 */
-    status: STATUS_ROWS.filter(([key]) => !MARKS.includes(key as Mark) || status[key] || f.status.includes(key)).map(([key, label]) => ({ key, label, n: key === 'now' ? nowAll + '/' + m.nowCap() : String(status[key]), zero: !status[key], on: f.status.includes(key) })),
+    status: STATUS_ROWS.map(([key, label]) => ({ key, label, n: key === 'now' ? nowAll + '/' + m.nowCap() : String(status[key]), zero: !status[key], on: f.status.includes(key) })),
     srcs: Object.keys(SRC_NAME).filter((k) => inScope(f.scope, k) || f.src.includes(k) || f.out.src.includes(k)).map((k) => ({ key: k, label: SRC_NAME[k], n: bySrc[k] || 0, on: !f.botOnly && f.src.includes(k), out: f.out.src.includes(k) })),
     bot: { n: bots, on: f.bot },
     periods: CYCLE_DAYS.map((_, i) => ({ key: String(i), label: cycleLabel(i), on: i ? !!f.range && f.cyc === i : !f.range })) };

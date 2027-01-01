@@ -5,7 +5,7 @@
  * 분류는 더하기: 의도와 주제는 기존 값에 합치고, 영역은 고른 값으로 바꿈
  */
 import { esc } from './kit';
-import { JUDGES, MARKS } from './bookmark-judge';
+import { PRESSES } from './bookmark-judge';
 import type { Press } from './bookmark-judge';
 import { JUDGE_NAME } from './bookmark-view';
 import type { RoomItem, RoomModel, Tagging } from './bookmark-room-types';
@@ -31,8 +31,6 @@ const emptyDraft = (): Tagging => ({ intent: [], topic: [], deck: [], domain: nu
 
 export function createPicker(o: PickOptions) {
   const ids = new Set<string>();
-  /** 고른 것이 모두 사실 카드면 OK 부터 비추 */
-  const kinds = (): readonly Press[] => (ids.size && [...ids].every(o.isFact) ? MARKS : JUDGES);
   let on = false, menu = false, busy = false, anchor = '';
   let draft = emptyDraft();
 
@@ -84,7 +82,7 @@ export function createPicker(o: PickOptions) {
       return '<div class="bm-pbar" role="toolbar" aria-label="여러 개 고르기"><b>' + (busy ? '저장 중' : ids.size + '건 선택') + '</b>' +
         '<button type="button" class="bm-btn" data-pa="all"' + (busy ? ' disabled' : '') + '>' + (o.fresh().length > PICK_MAX ? '앞 ' + PICK_MAX + '건' : '전체') + ' 선택</button>' +
         '<button type="button" class="bm-btn" data-pa="menu" aria-expanded="' + menu + '"' + off + '>분류</button>' +
-        kinds().map((k) => '<button type="button" class="bm-btn" data-pj="' + k + '"' + off + '>' + JUDGE_NAME[k] + '</button>').join('') +
+        PRESSES.map((k) => '<button type="button" class="bm-btn" data-pj="' + k + '"' + off + '>' + JUDGE_NAME[k] + '</button>').join('') +
         '<button type="button" class="bm-btn" data-pa="stop" title="선택 끝내기 (Esc)">끝내기</button>' + (menu && ids.size ? menuHtml() : '') + '</div>';
     },
     /** Esc: 분류 판부터 닫고, 다음에 선택을 끝냄 */

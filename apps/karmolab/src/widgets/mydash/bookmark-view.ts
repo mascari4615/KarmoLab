@@ -5,10 +5,10 @@
  * 시각 정본: memo changes/dash-feedback-20261202/bookmarks-visual-round-3/mock/index.html
  */
 import { esc } from './kit';
-import { JUDGES, MARKS } from './bookmark-judge';
+import { PRESSES } from './bookmark-judge';
 import type { Press } from './bookmark-judge';
 
-export const JUDGE_NAME: Record<Press, string> = { now: '지금', soon: '곧', someday: '언젠가', drop: '버림', ok: 'OK', no: '아님', up: '개추', down: '비추' };
+export const JUDGE_NAME: Record<Press, string> = { like: '좋아', no: '아님', now: '지금' };
 export const SRC_NAME: Record<string, string> = { x: 'X', edge: '브라우저', kakao: '내 채팅', 'kakao-group': '단체방', youtube: '유튜브', memo: '메모', task: '작업', doc: '문서' };
 
 export type CardPic = { url: string; more: number; w?: number; h?: number; video: boolean };
@@ -21,7 +21,7 @@ export type CardData = {
   text?: string;
   who: string;
   time: string;
-  /** 켜진 판단 (지금부터 버림, OK 와 아님, 개추와 비추) */
+  /** 켜진 판정 */
   pressed: Press[];
   /** 사실 카드. 카드에서 바로 누름 */
   fact: boolean;
@@ -57,7 +57,7 @@ const BOT_MARK = '<span class="bm-botmk" aria-hidden="true">' + mark('talk') + m
 /** 형태 버튼의 차례. 여기 없는 값은 글자 칩으로 */
 export const FORMS: readonly string[] = ['thread', 'video', 'note', 'article', 'image', 'tool', 'repo', 'doc'];
 const formMark = (form: string): string => mark(form === 'note' ? 'memo' : FORMS.includes(form) ? form : 'article');
-export const STATUS_MARK: Record<string, string> = { pending: 'inbox', now: 'now', soon: 'soon', someday: 'someday', drop: 'drop', ok: 'ok', no: 'no', up: 'up', down: 'down' };
+export const STATUS_MARK: Record<string, string> = { pending: 'inbox', like: 'up', no: 'down', now: 'now' };
 
 function srcInner(src: string, bot: boolean): string {
   let inner: string;
@@ -75,18 +75,17 @@ export function srcIcon(src: string, size: 's24' | 's32', bot = false): string {
   return '<span class="bm-pl ' + size + (bot ? ' dot' : '') + '" title="' + esc(SRC_NAME[src] || src) + '">' + srcInner(src, bot) + '</span>';
 }
 
-/** 상세의 큰 판정 버튼 (이름은 항상 글자, 숫자 키 1~4). 사실 카드는 OK 부터 비추, 나머지는 지금부터 버림이고 OK 부터 비추는 아래에 작게 */
-export function judgeBig(pressed: Press[], fact: boolean): string {
-  const keys: readonly Press[] = fact ? MARKS : JUDGES;
-  return '<div class="bm-jbig" role="group" aria-label="판정">' + keys.map((k, i) => {
+/** 상세의 큰 판정 버튼 (이름은 항상 글자, 숫자 키 1~3) */
+export function judgeBig(pressed: Press[]): string {
+  return '<div class="bm-jbig" role="group" aria-label="판정">' + PRESSES.map((k, i) => {
     const on = pressed.includes(k);
     return '<button type="button" class="bm-jb2' + (on ? ' on' : '') + '" data-j="' + k + '" aria-pressed="' + on + '" title="' + JUDGE_NAME[k] + ' (' + (i + 1) + ')"><i>' + (i + 1) + '</i>' + mark(STATUS_MARK[k]) + '<span>' + JUDGE_NAME[k] + '</span></button>';
-  }).join('') + '</div>' + (fact ? '' : marksHtml(pressed));
+  }).join('') + '</div>';
 }
 
-/** OK, 아님, 개추, 비추를 아이콘만으로. 사실 카드의 아랫줄과 다른 카드의 상세 */
+/** 사실 카드의 아랫줄, 아이콘만 */
 function marksHtml(pressed: Press[], tab = '0'): string {
-  return '<div class="bm-acts" role="group" aria-label="OK 와 개추">' + MARKS.map((k) =>
+  return '<div class="bm-acts" role="group" aria-label="판정">' + PRESSES.map((k) =>
     '<button type="button" class="bm-act" data-j="' + k + '" aria-pressed="' + pressed.includes(k) + '" tabindex="' + tab + '" aria-label="' + JUDGE_NAME[k] + '" title="' + JUDGE_NAME[k] + '">' + mark(STATUS_MARK[k]) + '</button>').join('') + '</div>';
 }
 

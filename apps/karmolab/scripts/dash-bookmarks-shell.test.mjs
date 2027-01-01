@@ -130,7 +130,7 @@ test('덱 파일의 카드가 진짜 셸에서 뜨고, 카드에서 누른 OK �
   const { page, errors } = await open(t, { hash: '#bookmarks' });
   const card = page.locator('.bm-card[data-id="card:aaaa1"]');
   await card.waitFor();
-  const [put] = await Promise.all([page.waitForRequest((r) => r.method() === 'PUT'), card.locator('[data-j="ok"]').click()]);
+  const [put] = await Promise.all([page.waitForRequest((r) => r.method() === 'PUT'), card.locator('[data-j="like"]').click()]);
   assert.match(put.url(), /\/contents\/bookmarks\/events\/\d{4}-\d{2}\/\d+-[0-9a-f]{6}-[0-9a-f]{4}\.json$/);
   const ev = JSON.parse(Buffer.from(put.postDataJSON().content, 'base64').toString('utf8'));
   assert.deepEqual([ev.type, ev.target, ev.verdict, ev.seen], ['verdict', 'card:aaaa1', 'ok', '한 줄이 한 장']);
@@ -155,7 +155,7 @@ const spot = (page, id) => page.locator(`.bm-card[data-id="${id}"]`).evaluate((e
 test('새 자료가 오면 묻지 않고 카드가 늘고, 보던 자리와 고른 카드, 연 상세, 누른 판정이 그대로', async (t) => {
   const { page, errors, go } = await late(t, '#bookmarks', grown());
   await page.locator('.bm-card [data-open]').nth(20).click();
-  await page.locator('.bm-jbig [data-j="soon"]').click();
+  await page.locator('.bm-jbig [data-j="like"]').click();
   const cur = await page.locator('.bm-card.is-sel').getAttribute('data-id');
   const before = await untilSettled(page, () => spot(page, cur));
   const top = await page.locator('.bm-scroll').evaluate((el) => el.scrollTop);
@@ -165,7 +165,7 @@ test('새 자료가 오면 묻지 않고 카드가 늘고, 보던 자리와 고�
   assert.equal(await page.locator('.bm-card.is-sel').getAttribute('data-id'), cur);
   assert.ok(Math.abs((await spot(page, cur)) - before) <= 2, '보던 카드가 화면의 같은 자리');
   assert.equal(await page.locator('.bm-detail').isVisible(), true);
-  assert.equal(await page.locator('.bm-jbig [data-j="soon"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.bm-jbig [data-j="like"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('text=새 판 있음').count(), 0);
   assert.deepEqual(errors, []);
 });

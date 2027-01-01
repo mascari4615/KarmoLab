@@ -1,23 +1,17 @@
 /**
  * 북마크 판정 규칙 (순수 함수, 화면과 저장 모름)
  *
- * 판정 넷: 지금, 곧, 언젠가는 우선순위 값 (now, soon, someday), 버림은 생애주기 값 (dropped)
- * 한 번 누르면 대기 해제, 같은 판정을 다시 누르면 취소 (대기 복귀)
+ * 판정 셋: 좋아 (OK 이자 마음에 듦), 아님 (쓰지 않음), 지금 (할 일 핀, 상한 8)
+ * 좋아와 아님은 서로 바꿈. 지금은 좋아와 같이 켤 수 있고 아님과는 같이 못 켬
+ * 저장은 옛 칸 그대로 (verdict, priority). 옛 개추는 좋아, 옛 비추와 버림은 아님으로 읽음. 옛 곧과 언젠가는 단추 없음
  * 이 파일의 몫: 대기 여부, 누른 뒤 낼 이벤트, 되돌리는 이벤트
  * 방 쪽 몫: 이벤트 전송, 지금 8칸 상한 알림
- *
- * 위 넷은 언제 볼지. 내용에 대한 판단은 따로 둘: OK 와 아님 (verdict, 이대로 할지), 개추와 비추 (vote, 마음에 드는지)
- * 둘은 서로 안 바꿈. "따르지만 별로" 와 "좋지만 이번에는 아님" 도 말이 됨
  */
 
-export type Judge = 'now' | 'soon' | 'someday' | 'drop';
-export const JUDGES: readonly Judge[] = ['now', 'soon', 'someday', 'drop'];
+export type Press = 'like' | 'no' | 'now';
+export const PRESSES: readonly Press[] = ['like', 'no', 'now'];
 export type Verdict = 'ok' | 'no';
 export type Vote = 'up' | 'down';
-export type Mark = Verdict | Vote;
-export const MARKS: readonly Mark[] = ['ok', 'no', 'up', 'down'];
-/** 누를 수 있는 판단 전부 */
-export type Press = Judge | Mark;
 
 /** 판정에 필요한 항목 상태. 이벤트를 덮은 뒤의 값 */
 export type JudgeState = {
@@ -67,12 +61,12 @@ export function isNewLink(it: JudgeItem): boolean {
 /**
  * 지금 판정 대기인지
  * 후보 둘: 생성기가 `pending` 을 표시한 항목 (X 시각 덩어리), 새 사람 링크
- * 해제 조건은 판정 한 번: 우선순위 지정, 버림, 승격
+ * 해제 조건은 판정 한 번: 좋아, 아님, 지금, 승격
  * 생성기 후보는 의도를 비워 둠, 그래서 의도가 있으면 사람이 정한 것
  * 새 링크는 생성기가 의도를 채워 오므로 사람의 tag 이벤트가 있을 때만 해제 (필드 없는 구 데이터도 같은 규칙)
  */
 export function isPending(it: JudgeItem, s: JudgeState): boolean {
-  if (s.verdict) return false;
+  if (s.verdict || s.vote) return false;
   /* 사실 카드에서 기다리는 것은 AI 가 해석해 적은 것과 물음. 사용자가 이미 말한 것은 다시 묻지 않음 */
   if (it.fact) return !it.old && (!it.said || !!it.ask);
   const own = !!it.pending;
@@ -83,39 +77,36 @@ export function isPending(it: JudgeItem, s: JudgeState): boolean {
   return own ? s.intent.length === 0 : !s.tagged;
 }
 
-/** 지금 판정 이름 (버림이 우선순위보다 앞) */
-export function judgeOf(s: Pick<JudgeState, 'priority' | 'status'>): Judge | null {
-  if (s.status === 'dropped') return 'drop';
-  if (s.priority === 'now' || s.priority === 'soon' || s.priority === 'someday') return s.priority;
-  return null;
-}
-
-/** 지금 켜진 판단 전부 */
 export type Judged = Pick<JudgeState, 'priority' | 'status' | 'verdict' | 'vote'>;
+
+/** 아님이 좋아보다 앞 (옛 기록은 둘 다 있을 수 있음) */
+const isNo = (s: Judged): boolean => s.verdict === 'no' || s.vote === 'down' || s.status === 'dropped';
+const isLike = (s: Judged): boolean => !isNo(s) && (s.verdict === 'ok' || s.vote === 'up');
+
+/** 지금 켜진 판정 전부 */
 export function pressedOf(s: Judged): Press[] {
-  return [judgeOf(s), s.verdict, s.vote].filter((x): x is Press => !!x);
+  const on: Record<Press, boolean> = { like: isLike(s), no: isNo(s), now: s.priority === 'now' && !isNo(s) };
+  return PRESSES.filter((k) => on[k]);
 }
 
-/** 버림을 풀 때 돌아갈 생애주기 */
-function livingStatus(s: Pick<JudgeState, 'tagged'>): string {
-  return s.tagged ? 'tagged' : 'unsorted';
-}
-
-/** 판정 하나를 누른 결과 이벤트 (같은 판정이면 취소: 우선순위 비움, 버림 해제) */
+/** 판정 하나를 누른 결과 이벤트 (켜진 것을 다시 누르면 취소) */
 export function planJudge(s: Judged & Pick<JudgeState, 'tagged'>, kind: Press): JudgeEvent[] {
-  if (kind === 'ok' || kind === 'no') return [{ type: 'verdict', verdict: s.verdict === kind ? null : kind }];
-  if (kind === 'up' || kind === 'down') return [{ type: 'vote', vote: s.vote === kind ? null : kind }];
+  const on = pressedOf(s).includes(kind);
   const out: JudgeEvent[] = [];
-  const dropped = s.status === 'dropped';
-  if (kind === 'drop') {
-    if (dropped) return [{ type: 'status', status: livingStatus(s) }];
-    if (s.priority) out.push({ type: 'priority', priority: null });
-    out.push({ type: 'status', status: 'dropped' });
+  /* 버림을 풀 때 돌아갈 생애주기 */
+  const revive = (): void => { if (s.status === 'dropped') out.push({ type: 'status', status: s.tagged ? 'tagged' : 'unsorted' }); };
+  const verdict = (v: Verdict | null): void => { if (s.verdict !== v) out.push({ type: 'verdict', verdict: v }); };
+  /* 옛 개추와 비추는 누를 때 지움 */
+  const unvote = (): void => { if (s.vote) out.push({ type: 'vote', vote: null }); };
+  if (kind === 'now') {
+    out.push({ type: 'priority', priority: on ? null : 'now' });
+    if (!on && isNo(s)) { verdict(null); unvote(); revive(); }
     return out;
   }
-  if (s.priority === kind && !dropped) return [{ type: 'priority', priority: null }];
-  out.push({ type: 'priority', priority: kind });
-  if (dropped) out.push({ type: 'status', status: livingStatus(s) });
+  if (kind === 'no' && !on && s.priority) out.push({ type: 'priority', priority: null });
+  verdict(on ? null : kind === 'like' ? 'ok' : 'no');
+  unvote();
+  revive();
   return out;
 }
 

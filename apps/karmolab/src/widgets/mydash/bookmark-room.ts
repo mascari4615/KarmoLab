@@ -10,8 +10,8 @@
  * - 칩 필터, 검색, 정렬, 판정은 주소가 없어 안 쌓음 (되돌리기는 Z)
  */
 import { hashParts, writeHashParts } from './nav-url';
-import { isBotItem, JUDGES, MARKS, nowBlocked, planJudge, planRestore, pressedOf } from './bookmark-judge';
-import type { Judged, JudgeEvent, Mark, Press } from './bookmark-judge';
+import { isBotItem, nowBlocked, planJudge, planRestore, PRESSES, pressedOf } from './bookmark-judge';
+import type { Judged, JudgeEvent, Press } from './bookmark-judge';
 import { ARRIVALS, arrivalTable, cycleRange, dayList, dayOf, daysBetween, kstDay } from './bookmark-days';
 import { convoHtml, createDayStore, focusFor, lastRunFailed, validDate } from './bookmark-kakao';
 import type { Day, Seen } from './bookmark-kakao';
@@ -502,11 +502,11 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     S.undo.push(step);
     const pressed = pressedOf(m.stateOf(it));
     if (pressed.length) S.keep.add(id); else S.keep.delete(id);
-    /* 개추만 준 카드는 아직 대기라 그 자리에 남음 */
+    /* 사실 카드에 지금만 누르면 아직 대기라 그 자리에 남음 */
     S.cur = m.isPending(it) ? id : next || id;
     repaint(S.cur);
     const on = pressed.includes(kind);
-    if (!on && MARKS.includes(kind as Mark)) showToast(JUDGE_NAME[kind] + ' 취소');
+    if (!on && kind !== 'now') showToast(JUDGE_NAME[kind] + ' 취소');
     else showToast((on ? JUDGE_NAME[kind] : '대기') + ' ' + (on && kind === 'now' ? countOf('now') + '/' + m.nowCap() : countOf(on ? kind : 'pending')));
     const result = await sending;
     if (result !== 'sent' && result !== 'queued') {
@@ -860,7 +860,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       e.preventDefault();
       /* 상세가 열려 있으면 보이는 그 항목. 위 칩으로 목록이 바뀌어도 다른 것을 판정하지 않음 */
       const target = S.open && S.open !== 'convo' ? S.open : S.cur;
-      if (target) void judge((byId.get(target)?.fact ? MARKS : JUDGES)[parseInt(k, 10) - 1], target);
+      if (target) void judge(PRESSES[parseInt(k, 10) - 1], target);
       return;
     }
     if ((k === 'f' || k === 'F') && S.open && !isPhone()) { setWide(!S.wide); return; }
