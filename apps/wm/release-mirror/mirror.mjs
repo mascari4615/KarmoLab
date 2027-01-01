@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { repository, sourceRepository } from '../official/release-data.mjs';
-import { guardPublic, isManifest, publicAssets, publicBody, publicManifest, publicTag, publicTitle, selectReleases } from './plan.mjs';
+import { checkedManifest, guardPublic, isManifest, publicAssets, publicBody, publicTag, publicTitle, selectReleases } from './plan.mjs';
 
 const wanted = process.argv[2] || 'latest';
 const readToken = process.env.WM_READ_TOKEN;
@@ -64,14 +64,17 @@ for (const release of selectReleases(source, wanted).reverse()) {
   const folder = await mkdtemp(join(tmpdir(), 'wm-release-'));
   try {
     const files = [];
+    let manifest = null;
     for (const asset of publicAssets(release)) {
       const file = join(folder, asset.name);
       await pipeline(Readable.fromWeb((await request(`releases/assets/${asset.id}`, 'application/octet-stream')).body), createWriteStream(file));
       if ((await stat(file)).size !== asset.size) throw new Error(`${asset.name}: size mismatch`);
       if (asset.digest && asset.digest !== `sha256:${await sha256(file)}`) throw new Error(`${asset.name}: digest mismatch`);
-      if (isManifest(asset)) await writeFile(file, JSON.stringify(publicManifest(JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, ''))), null, 2) + '\n');
+      if (isManifest(release, asset)) manifest = { file, data: JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, '')) };
       files.push(file);
     }
+    const checked = checkedManifest(release, manifest?.data, sha, forbiddenTerms);
+    if (checked) await writeFile(manifest.file, JSON.stringify(checked, null, 2) + '\n');
     const notes = join(folder, 'public-body.txt');
     await writeFile(notes, body);
     // 초안으로 다 올린 뒤 한 번에 공개. 중간에 죽으면 다음 실행이 초안을 지우고 다시 함
