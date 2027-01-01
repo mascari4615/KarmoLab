@@ -73,3 +73,12 @@ test('a development build leaves only with a manifest that proves it safe', () =
   assert.throws(() => check({ unityVersion: 'secret-name' }, ['secret-name']), /content guard/);
   assert.equal(checkedManifest(release('v1.0.0', '2026-01-01'), null, commit, []), null);
 });
+
+test('a development build cannot pass as stable, and its unattested apk stays private', () => {
+  const tag = 'v1.0.0-dev.1', zip = `WitchMendokusai-${tag}-windows.zip`;
+  const assets = name => [zip, name].map((item, id) => ({ id, name: item, size: 1, state: 'uploaded' }));
+  assert.throws(() => checkedManifest(release(tag, '2026-01-01'), null, commit, []), /disagree/);
+  assert.throws(() => checkedManifest(release('v1.0.0', '2026-01-01', { prerelease: true }), null, commit, []), /disagree/);
+  assert.deepEqual(publicAssets(release(tag, '2026-01-01', { prerelease: true, assets: assets(`WitchMendokusai-${tag}-android.apk`) })).map(a => a.name), [zip]);
+  assert.equal(publicAssets(release('v1.0.0', '2026-01-01', { assets: [{ name: 'WitchMendokusai-v1.0.0-android.apk', state: 'uploaded' }] })).length, 1);
+});

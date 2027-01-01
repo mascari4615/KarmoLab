@@ -4,7 +4,10 @@ const NOTES = /<!--\s*wm:public-notes:start\s*-->[\s\S]*?<!--\s*wm:public-notes:
 // 이름 규칙이 생기기 전의 세 판
 const OLD_FILES = { 'v0.0.1': 'WitchMendokusai.zip', 'v0.0.2': 'WM.zip', 'v0.0.3': 'WM_v0.0.3.zip' };
 const manifestName = tag => `WitchMendokusai-${tag}-windows.manifest.json`;
-const playerNames = tag => OLD_FILES[tag] ? [OLD_FILES[tag]] : [`WitchMendokusai-${tag}-windows.zip`, `WitchMendokusai-${tag}-android.apk`];
+// 개발판은 태그로 가림 (v1.2.3-dev.1). manifest 가 보증하는 것은 windows zip 뿐이라 apk 는 정식 판만
+const isDevelopment = tag => /^v\d+\.\d+\.\d+-/.test(tag);
+const playerNames = tag => OLD_FILES[tag] ? [OLD_FILES[tag]]
+  : [`WitchMendokusai-${tag}-windows.zip`, ...(isDevelopment(tag) ? [] : [`WitchMendokusai-${tag}-android.apk`])];
 const VERSION = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 export const publicTag = tag => tagPrefix + tag;
@@ -54,8 +57,9 @@ export function publicManifest(manifest) {
 /** 개발판은 manifest 가 안전하다고 말할 때만 공개. 디버그 설정, 기기 토큰, 디버그 기호, 다른 파일이면 멈춤. 정식 판은 manifest 가 없음 */
 export function checkedManifest(release, manifest, commit, forbiddenTerms) {
   const tag = release.tag_name;
+  if (!OLD_FILES[tag] && isDevelopment(tag) !== (release.prerelease === true)) throw new Error(`${tag}: tag and prerelease flag disagree`);
   if (!manifest) {
-    if (release.prerelease && !OLD_FILES[tag]) throw new Error(`${tag}: development build has no manifest`);
+    if (isDevelopment(tag)) throw new Error(`${tag}: development build has no manifest`);
     return null;
   }
   const result = publicManifest(manifest);
