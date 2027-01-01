@@ -9,4 +9,4 @@
 - 시험: `npm test` (지어낸 자료 사용)
 - 배포: `.github/workflows/deploy-portfolio.yml`. main 에 이 폴더가 바뀌면 자동. 자료만 바뀌었으면 `gh workflow run deploy-portfolio.yml --ref main`
 - 이름은 `apps/site-router` 가 받음 (`src/route.mjs`, `wrangler.toml`)
-- 자료만 바뀐 판의 마지막 배포: 2027-01-01 (상세 6개의 빈 설명)
+- 자료만 바뀐 판의 마지막 배포: 2027-01-01 (상세 6개의 빈 설명, 두 번째 손질)
