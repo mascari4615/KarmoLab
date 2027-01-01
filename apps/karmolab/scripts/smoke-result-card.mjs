@@ -86,7 +86,7 @@ const card = await page.evaluate(async () => {
 if (card.none) problems.push('답이 있는데 카드를 못 만들었다');
 else {
   if (card.w !== 1200 || card.h !== 630) problems.push(`카드 크기가 ${card.w}x${card.h} 다`);
-  if (card.bg !== '242,242,238') problems.push(`바탕색이 ${card.bg} 다`);
+  if (card.bg !== '248,245,236') problems.push(`바탕색이 ${card.bg} 다`);
   if (card.bar === card.bg) problems.push('왼쪽 띠가 없다');
   if (card.ink < 2000) problems.push(`글자가 거의 안 찍혔다 (어두운 화소 ${card.ink}개)`);
   if (card.rows < 1) problems.push('딸린 줄이 하나도 안 실렸다');

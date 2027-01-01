@@ -153,7 +153,14 @@ for (const known of [true, false]) {
   } else {
     await settled;
     // 다른 조각이 온 뒤에도 그대로여야 함
-    await late.addScriptTag({ url: 'data:text/javascript,' });
+    // data: 는 공개 주소의 CSP 가 막음
+    await late.evaluate(() => new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = URL.createObjectURL(new Blob([''], { type: 'text/javascript' }));
+      s.onload = ok;
+      s.onerror = no;
+      document.head.append(s);
+    }));
     if (await asks()) problems.push('서버가 없는데 하려는 일로 찾기가 떠 있다');
   }
   await late.close();

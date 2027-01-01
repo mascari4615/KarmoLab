@@ -238,7 +238,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
             style: {
               padding: '4px 12px',
               background: 'var(--accent)',
-              color: '#000',
+              color: 'var(--accent-fg)',
               border: 'none',
               borderRadius: 'var(--radius-sm, 4px)',
               cursor: 'pointer',
@@ -319,7 +319,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
         style: {
           padding: '8px 16px',
           background: 'var(--accent)',
-          color: '#000',
+          color: 'var(--accent-fg)',
           border: 'none',
           borderRadius: 'var(--radius-sm, 4px)',
           cursor: 'pointer',
@@ -396,7 +396,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
         style: {
           padding: '0 16px',
           background: 'var(--accent)',
-          color: '#000',
+          color: 'var(--accent-fg)',
           border: 'none',
           borderRadius: 'var(--radius-sm, 4px)',
           cursor: 'pointer',

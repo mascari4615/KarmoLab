@@ -52,3 +52,20 @@ test('Worker 가 원본 응답에 헤더를 얹고 http 는 돌려보낸다', as
   const home = await worker.fetch(new Request('https://mascari4615.com/'), { ASSETS: { fetch: async () => new Response('') } });
   assert.match(home.headers.get('strict-transport-security'), /max-age/);
 });
+
+test('이름에 지문이 박힌 파일만 오래 보관, 없는 파일과 장은 그대로', async () => {
+  const real = globalThis.fetch;
+  const ask = async (path, status, type) => {
+    globalThis.fetch = async () => new Response('', { status, headers: { 'content-type': type, 'cache-control': 'public, max-age=0, must-revalidate' } });
+    const res = await worker.fetch(new Request('https://toys.mascari4615.com' + path), {});
+    return /immutable/.test(res.headers.get('cache-control'));
+  };
+  try {
+    assert.equal(await ask('/apps/karmolab/js/mdd.e3beea05.js', 200, 'text/javascript'), true);
+    assert.equal(await ask('/apps/karmolab/img/mascot/parts/atlas.fa082122.webp', 200, 'image/webp'), true);
+    assert.equal(await ask('/apps/karmolab/js/widgets-loader.js', 200, 'text/javascript'), false);
+    assert.equal(await ask('/apps/karmolab/js/mdd.e3beea05.js', 404, 'text/html'), false);
+    assert.equal(await ask('/apps/karmolab/js/mdd.e3beea05.js', 200, 'text/html'), false);
+    assert.equal(await ask('/', 200, 'text/html'), false);
+  } finally { globalThis.fetch = real; }
+});

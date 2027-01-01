@@ -1712,10 +1712,10 @@ await step('첫 화면이 무엇을 만들 건가요 세 갈래를 크게 묻는
   const leadsWithQuestion = await page.evaluate(() => {
     const side = document.querySelector('.km-side');
     const q = side?.querySelector('label');
-    const hint = side?.querySelector('.km-hint');
-    if (!q || !hint) return false;
-    return (q.textContent || '').includes('무엇을 만들')
-      && (q.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    if (!(q?.textContent || '').includes('무엇을 만들')) return false;
+    // 안내 글은 치웠음 (2026-12-31). 다시 생겨도 묻는 말보다 앞에는 못 옴
+    const hint = side.querySelector('.km-hint');
+    return !hint || (q.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   });
   if (!leadsWithQuestion) throw new Error('빈 판인데 무엇을 만들 건가요가 맨 위가 아니다');
   // 첫 화면 안내는 **한 줄에 한 가지**여야 한다. 문장이 중간에서 끊기면 읽다 멈춘다.

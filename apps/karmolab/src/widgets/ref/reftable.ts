@@ -66,7 +66,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
 
     container.innerHTML = `
       <div class="field-group">
-        <input type="text" class="rt-search" placeholder="${spec.placeholder}" title="${esc(spec.note || t('reference.tapToCopy'))}">
+        <input type="text" class="rt-search" placeholder="${spec.placeholder}" aria-label="${spec.placeholder}" title="${esc(spec.note || t('reference.tapToCopy'))}">
         <div class="tool-chips rt-chips" style="margin-top:10px;">
           <button type="button" class="tool-chip active" data-group="">${esc(t('reference.t01'))}</button>
           ${groups.map((g) => `<button type="button" class="tool-chip" data-group="${g}">${g}</button>`).join('')}

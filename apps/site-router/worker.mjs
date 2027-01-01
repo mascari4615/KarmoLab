@@ -8,7 +8,7 @@
  */
 import { originPath, kindOf, originFor, EDIT_MOVED, arcadeMoved, emptyLab, isMovedPath, PAGE_HOSTS, LAUNCHER_LATEST, launcherSetup } from './src/route.mjs';
 import { privacyHtml } from './src/privacy.mjs';
-import { securityHeaders, httpsRedirect } from './src/headers.mjs';
+import { securityHeaders, httpsRedirect, isStamped, KEEP } from './src/headers.mjs';
 
 const PASS_REQ = ['accept', 'accept-language', 'accept-encoding', 'if-none-match', 'if-modified-since', 'range', 'user-agent'];
 
@@ -56,6 +56,7 @@ export default {
     // 원본이 자기 호스트로 보내는 리다이렉트는 이 호스트로 되돌린다 (/x -> /x/ 같은 것)
     const loc = out.get('location');
     if (loc && loc.startsWith(origin)) out.set('location', url.origin + loc.slice(origin.length));
+    if (res.status === 200 && isStamped(url.pathname) && !/html/.test(out.get('content-type') || '')) out.set('cache-control', KEEP);
     out.set('x-site-router', url.host.split('.')[0]);
     for (const [k, v] of Object.entries(sec)) out.set(k, v);
     return new Response(res.body, { status: res.status, headers: out });

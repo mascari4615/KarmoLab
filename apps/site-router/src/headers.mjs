@@ -41,3 +41,7 @@ export function httpsRedirect(url) {
   if (url.protocol !== 'http:') return null;
   return 'https://' + url.host + url.pathname + url.search;
 }
+
+/** 이름에 내용 지문 8자리가 박힌 파일 (apps/karmolab/scripts/stamp-assets.mjs). 내용이 바뀌면 이름이 바뀌니 다시 안 물음 */
+export const isStamped = (pathname) => /\.[0-9a-f]{8}\.(js|css|webp|png|svg|woff2)$/.test(pathname);
+export const KEEP = 'public, max-age=31536000, immutable';
