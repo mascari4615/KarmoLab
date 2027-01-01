@@ -1,0 +1,61 @@
+name: Mirror WM release
+
+# WM 저장소는 비공개 (2027-01-02). 빌드는 WM 저장소와 노트북이 하고, 여기는 완성된 릴리스만 공개 릴리스로 복사
+# 저장소가 공개라 WM 소스, 빌드 로그, 커밋 목록은 가져오지 않음. 무엇을 내보내는지는 apps/wm/release-mirror/plan.mjs
+# releases/latest 는 KarmoLab 앱 업데이터가 쓰는 자리라 WM 복사본은 전부 prerelease 로 올림 (GitHub 는 prerelease 를 latest 로 고르지 않음)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'WM 태그 (예 v0.0.9). latest = 받을 수 있는 가장 새 판, all = 빠진 판 전부'
+        type: string
+        default: latest
+  # 정식 판은 릴리스가 먼저 생기고 zip 이 한참 뒤에 붙는데, 파일이 붙는 것은 이벤트가 없음. 그 판을 여기서 챙김
+  schedule:
+    - cron: '12 0,8,16 * * *'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: mirror-wm-release
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Read public-content guard
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mascari4615/memo
+          ref: main
+          path: canon
+          token: ${{ secrets.MEMO_GITHUB_PAT }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /dotfiles/git-hooks/private-names.txt
+      - name: Copy public assets
+        id: mirror
+        env:
+          WM_READ_TOKEN: ${{ secrets.WM_READ_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          WM_TAG: ${{ inputs.tag || 'latest' }}
+          PORTAL_FORBIDDEN_LIST: ${{ github.workspace }}/canon/dotfiles/git-hooks/private-names.txt
+        run: node apps/wm/release-mirror/mirror.mjs "$WM_TAG"
+      # GITHUB_TOKEN 으로 만든 릴리스는 다른 워크플로를 깨우지 않아 직접 부름
+      - name: Refresh official site
+        if: ${{ !cancelled() && steps.mirror.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-wm-official.yml --repo "$GITHUB_REPOSITORY" --ref main

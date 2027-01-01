@@ -36,7 +36,9 @@ describe('signed WM portal upstream signals', () => {
     expect(await refresh(signal)).toEqual({ outcome: 'duplicate' });
     expect(post).toHaveBeenCalledTimes(1);
     const [url, init] = post.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://api.github.com/repos/mascari4615/KarmoLab/actions/workflows/deploy-wm-official.yml/dispatches');
+    expect(url).toBe('https://api.github.com/repos/mascari4615/KarmoLab/actions/workflows/mirror-wm-release.yml/dispatches');
+    await refresh({ event: 'push', payload: memo('wm/design/characters/yawn.md'), signatureVerified: true, deliveryId: 'delivery-2' });
+    expect((post.mock.calls[1] as unknown as [string])[0]).toBe('https://api.github.com/repos/mascari4615/KarmoLab/actions/workflows/deploy-wm-official.yml/dispatches');
     expect(init.method).toBe('POST');
     expect(init.body).toBe('{"ref":"main"}');
     expect(init.headers).toMatchObject({ Authorization: 'Bearer test-only-placeholder' });

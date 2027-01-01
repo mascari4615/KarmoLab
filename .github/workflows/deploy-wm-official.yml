@@ -75,18 +75,10 @@ jobs:
         run: node official/source-state.mjs
       - name: Read matching Unity records
         if: steps.state.outputs.changed == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: mascari4615/Witch-Mendokusai
-          ref: refs/tags/${{ steps.game.outputs.tag }}
-          path: game
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /Assets/_WitchMendokusai/**/*.meta
-            /Assets/_WitchMendokusai/Resources/*.json
-            /Assets/_WitchMendokusai/Core/Input/*.inputactions
-            /Assets/_WitchMendokusai/Domain/**/*.asset
+        env:
+          WM_READ_TOKEN: ${{ secrets.WM_READ_TOKEN }}
+          GAME_TAG: ${{ steps.game.outputs.tag }}
+        run: bash release-mirror/checkout-game.sh "$GITHUB_WORKSPACE/game" "$GAME_TAG"
       - name: Install three.js and the bundler
         if: steps.state.outputs.changed == 'true'
         run: npm ci --ignore-scripts

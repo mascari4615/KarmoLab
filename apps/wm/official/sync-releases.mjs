@@ -1,6 +1,6 @@
 import { readFile, writeFile, rename, appendFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { repository, normalizeReleases, selectDownload } from './release-data.mjs';
+import { repository, isGameRelease, normalizeReleases, selectDownload } from './release-data.mjs';
 
 export async function fetchCatalogue({ fetchImpl = fetch, forbiddenTerms = [], token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN } = {}) {
   const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'WM-official-release-sync' };
@@ -18,16 +18,13 @@ export async function fetchCatalogue({ fetchImpl = fetch, forbiddenTerms = [], t
     if (batch.length < 100) break;
     if (page >= 100) throw new Error('Release pagination did not terminate');
   }
-  const manifests = {}, commits = {};
-  for (const release of releases.filter(release => !release.draft)) {
-    const commit = await get(`https://api.github.com/repos/${repository}/commits/${encodeURIComponent(release.tag_name)}`);
-    if (!/^[a-f0-9]{40}$/i.test(commit.sha)) throw new Error('Cannot resolve release source commit');
-    commits[release.tag_name] = commit.sha;
+  const manifests = {};
+  for (const release of releases.filter(release => !release.draft && isGameRelease(release))) {
     const manifestAssets = release.assets?.filter(asset => /windows\.manifest\.json$/i.test(asset.name)) || [];
     if (manifestAssets.length > 1) throw new Error('Ambiguous development manifest');
     if (manifestAssets.length) manifests[release.id] = await get(manifestAssets[0].browser_download_url);
   }
-  return normalizeReleases(releases, { fetchedAt: new Date().toISOString(), manifests, commits, forbiddenTerms });
+  return normalizeReleases(releases, { fetchedAt: new Date().toISOString(), manifests, forbiddenTerms });
 }
 
 export async function syncReleases({ output = new URL('./data/releases.generated.json', import.meta.url), ...options } = {}) {

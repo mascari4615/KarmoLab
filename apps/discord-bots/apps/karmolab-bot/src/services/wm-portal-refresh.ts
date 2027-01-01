@@ -1,4 +1,5 @@
-const endpoint = 'https://api.github.com/repos/mascari4615/KarmoLab/actions/workflows/deploy-wm-official.yml/dispatches';
+// 게임 릴리스는 공개 복사를 먼저. 복사가 끝나면 그 워크플로가 사이트 배포를 부름
+const endpoint = (event: unknown): string => `https://api.github.com/repos/mascari4615/KarmoLab/actions/workflows/${event === 'release' ? 'mirror-wm-release.yml' : 'deploy-wm-official.yml'}/dispatches`;
 const releaseActions = new Set(['published', 'edited', 'deleted', 'unpublished', 'prereleased', 'released']);
 type ObjectValue = Record<string, unknown>;
 const object = (value: unknown): ObjectValue => value && typeof value === 'object' && !Array.isArray(value) ? value as ObjectValue : {};
@@ -48,7 +49,7 @@ export function createWmPortalRefresh({ env = process.env, fetchImpl = fetch }: 
     if (deliveryId) deliveries.set(deliveryId, now);
     while (deliveries.size > 256) deliveries.delete(deliveries.keys().next().value!);
     try {
-      const response = await fetchImpl(endpoint, { method: 'POST', headers: {
+      const response = await fetchImpl(endpoint(event), { method: 'POST', headers: {
         Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'karmolab-bot', 'Content-Type': 'application/json',
       }, body: JSON.stringify({ ref: 'main' }), signal: AbortSignal.timeout(10000) });

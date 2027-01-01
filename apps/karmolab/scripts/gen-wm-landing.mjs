@@ -20,7 +20,6 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BOOK_PATH = path.join(ROOT, 'data/worldbook.json');
 const OUT_PATH = path.join(ROOT, 'wm/index.html');
-const REPO_URL = 'https://github.com/Mascari4615/Witch-Mendokusai';
 
 const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -153,7 +152,6 @@ const body = `<section class="wm-hero">
         <a class="wm-btn" href="/#wm">세계 도감 보기</a>
         <a class="wm-btn" href="/?wb=news#wm">개발 소식</a>
         <a class="wm-btn" href="/?wb=board#wm">만드는 중</a>
-        <a class="wm-btn" href="${REPO_URL}" rel="noopener">개발 저장소</a>
       </div>
     </section>
 

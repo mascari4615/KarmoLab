@@ -62,8 +62,8 @@ export const generated = [
     npm: 'build:devlog',
     outputs: ['data/devlog.json'],
     why: '지금 뭘 만들고 있나 자리. 낡으면 며칠 전 소식이 걸린다',
-    nightly: true,
-    couldNotMeasure: '최근 120일 커밋이라 다시 구우면 늘 다르다'
+    // 게임 저장소가 비공개라 밤에 안 굽는다 (2027-01-02). 공개할 때만 손으로 `npm run build:devlog`
+    couldNotMeasure: '비공개 게임 저장소의 최근 120일 커밋이라 손으로만 굽는다'
   },
   {
     npm: 'gen:arcade-catalog',

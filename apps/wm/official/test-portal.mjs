@@ -140,7 +140,7 @@ test('key destinations are discoverable and download points to an actual release
   }
   assert.ok(tags(byPath.get('news/index.html').html, 'a').some(a => a.href === '/official/updates/'), 'News does not expose updates/');
   const download = byPath.get('download/index.html').html;
-  const zipLinks = tags(download, 'a').filter(a => /^https:\/\/github\.com\/Mascari4615\/Witch-Mendokusai\/releases\/download\/[^/]+\/[^/?#]+\.zip(?:[?#].*)?$/i.test(a.href || ''));
+  const zipLinks = tags(download, 'a').filter(a => /^https:\/\/github\.com\/Mascari4615\/KarmoLab\/releases\/download\/wm-v[^/]+\/[^/?#]+\.zip(?:[?#].*)?$/i.test(a.href || ''));
   assert.ok(zipLinks.length > 0, 'No release asset ZIP download; a release landing URL is insufficient');
   assert.match(visibleText(download), /\b[a-f0-9]{64}\b/i, 'No SHA-256 release checksum');
   const wiki = byPath.get('wiki/index.html').html;

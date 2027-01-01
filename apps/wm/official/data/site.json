@@ -34,7 +34,7 @@
   ],
   "links": {
     "game": "/play/",
-    "releases": "https://github.com/mascari4615/Witch-Mendokusai/releases",
+    "releases": "https://github.com/mascari4615/KarmoLab/releases?q=wm-v&expanded=true",
     "status": "/official/play-status.json"
   },
   "art": {

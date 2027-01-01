@@ -67,7 +67,7 @@ for (const item of generated) {
     continue;
   }
   if (item.couldNotMeasure) {
-    console.log(`[audit-generated] ${item.outputs.join(', ')}. 못 잰다(${item.couldNotMeasure}), 새벽 refresh-generated 가 굽는다`);
+    console.log(`[audit-generated] ${item.outputs.join(', ')}. 못 잰다(${item.couldNotMeasure})${item.nightly ? ', 새벽 refresh-generated 가 굽는다' : ''}`);
     continue;
   }
   /* 되돌릴 수 있게 먼저 담아 둔다. git 에 기대지 않는다(이 트리는 여러 세션이 함께 쓴다). */

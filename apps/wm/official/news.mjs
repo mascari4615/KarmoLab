@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { site, html, link, go, facts, icon } from './presentation.mjs';
-import { selectDownload, repositoryUrl } from './release-data.mjs';
+import { selectDownload, releasesUrl, repositoryUrl } from './release-data.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL('./data/' + name, import.meta.url), 'utf8'));
 const catalogue = read('releases.generated.json'), content = read('news.json');
@@ -65,13 +65,13 @@ function newsWindow(path, tab, title, description, picked, extra = {}) {
 
 function downloadPage() {
   const page = { path: 'download/', section: 'download', window: true, title: site.sections.find(([id]) => id === 'download')[2], description: L.downloadDescription };
-  if (!currentDownload) return { ...page, heading: site.name, panel: `<p>${html(L.noDownload)}</p><p>${link(repositoryUrl + '/releases', L.allReleases)}</p>` };
+  if (!currentDownload) return { ...page, heading: site.name, panel: `<p>${html(L.noDownload)}</p><p>${link(releasesUrl, L.allReleases)}</p>` };
   const { release, asset, isDevelopment } = currentDownload;
   return { ...page, heading: site.name, under: html([megabytes(asset), L.language, isDevelopment && L.development].filter(Boolean).join(', ')), aside: { art: site.art.game, alt: L.gameArt },
     panel: `<div class="get"><p class="only">${html(L.windowsOnly)}</p>${go(asset.url, L.get, 'download')}</div>
       ${facts([[L.published, time(release.date)]])}
       <h2>${html(L.install)}</h2>${steps()}<p>${html(L.start)}</p><p>${link(root + 'news/' + content.notices[0].id + '/', content.notices[0].title)}</p>
-      ${digest(asset, release.tag)}<p class="fine">${link(repositoryUrl + '/releases', L.allReleases)}</p>` };
+      ${digest(asset, release.tag)}<p class="fine">${link(releasesUrl, L.allReleases)}</p>` };
 }
 
 export function buildNews() {
